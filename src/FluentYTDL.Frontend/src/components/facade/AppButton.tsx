@@ -15,14 +15,14 @@ export interface AppButtonProps extends Omit<ComponentProps<'button'>, 'children
 }
 
 const WINUI_SIZES = {
-  sm: 'h-7 px-3 text-xs gap-1.5',
-  md: 'h-8 px-3.5 text-[13px] gap-2',
-  lg: 'h-10 px-5 text-sm gap-2',
+  sm: 'h-[30px] px-3 text-[13px] gap-1.5',
+  md: 'h-8 px-3.5 text-[14px] gap-2',
+  lg: 'h-10 px-5 text-[14px] gap-2',
 }
 
-const GLASS_SUBTLE_SIZES = {
+const GLASS_CSS_SIZES = {
   sm: 'h-8 gap-1.5 px-3.5 text-[13px] [&_svg]:size-3.5',
-  md: 'h-10 gap-2 px-4 text-sm [&_svg]:size-4',
+  md: 'h-9 gap-2 px-4 text-[14px] [&_svg]:size-4',
   lg: 'h-12 gap-2 px-5 text-[15px] [&_svg]:size-[18px]',
 }
 
@@ -44,12 +44,17 @@ export function AppButton({
   const tempo = useSkinStore((s) => s.tempo)
 
   if (skinMaterial === 'liquid_glass') {
-    if (variant === 'subtle') {
+    // Small neutral buttons are plain CSS: on a light sheet real glass has nothing to refract and turns into a grey ring.
+    if (variant === 'subtle' || variant === 'clear') {
+      const tone =
+        variant === 'clear'
+          ? 'border-[var(--pill-border)] bg-[var(--pill-bg)] shadow-[var(--pill-shadow)] hover:bg-[var(--pill-hover)]'
+          : 'border-transparent bg-transparent hover:bg-[var(--hover-pill)]'
       return (
         <button
           type={type}
           disabled={disabled || loading}
-          className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/[0.08] bg-white/75 font-medium whitespace-nowrap text-[var(--text-1)] shadow-[0_1px_2px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,0.80)] transition-[background-color,border-color,transform,opacity] duration-150 select-none hover:border-black/[0.14] hover:bg-white/95 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.12] dark:bg-white/[0.09] dark:shadow-none dark:hover:bg-white/[0.15] [&_svg]:shrink-0 ${GLASS_SUBTLE_SIZES[size]} ${block ? 'w-full' : ''} ${className}`}
+          className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border font-medium whitespace-nowrap text-[var(--text-1)] transition-[background-color,transform,opacity] duration-150 select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:shrink-0 ${tone} ${GLASS_CSS_SIZES[size]} ${block ? 'w-full' : ''} ${className}`}
           {...rest}
         >
           {icon && iconPosition === 'start' && icon}
@@ -94,16 +99,16 @@ export function AppButton({
       : variant === 'tinted'
         ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border-[var(--stroke-control-rest)] hover:bg-[var(--hover)] active:opacity-80'
         : variant === 'danger'
-          ? 'bg-[var(--critical-bg)] text-[var(--critical)] border-transparent hover:brightness-95 active:opacity-80'
+          ? 'bg-[var(--control-bg)] text-[var(--critical)] border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] hover:bg-[var(--critical-bg)] active:opacity-80'
           : variant === 'subtle'
             ? 'bg-transparent border-transparent text-[var(--text-1)] hover:bg-[var(--hover)] active:bg-[var(--pressed)] active:text-[var(--text-2)]'
-            : 'bg-[var(--control-bg)] text-[var(--text-1)] border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] shadow-[var(--shadow-card)] hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:border-b-[var(--stroke-control-rest)] active:text-[var(--text-2)]'
+            : 'bg-[var(--control-bg)] text-[var(--text-1)] border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:border-b-[var(--stroke-control-rest)] active:text-[var(--text-2)]'
 
   return (
     <button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[5px] border font-medium whitespace-nowrap transition-[background-color,border-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${WINUI_SIZES[size]} ${toneClass} ${block ? 'w-full' : ''} ${className}`}
+      className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[4px] border whitespace-nowrap transition-[background-color,border-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${WINUI_SIZES[size]} ${toneClass} ${block ? 'w-full' : ''} ${className}`}
       {...rest}
     >
       {icon && iconPosition === 'start' && icon}

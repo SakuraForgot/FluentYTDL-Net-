@@ -31,13 +31,13 @@ export function AppDataTable<Row extends { key: string }>({
   if (rows.length === 0 && emptyText) {
     if (isGlass) {
       return (
-        <AppCard variant="panel" className={`p-6 text-center text-sm text-[var(--text-2)] ${className}`}>
+        <AppCard variant="panel" className={`p-6 text-center text-[13px] text-[var(--text-2)] ${className}`}>
           {emptyText}
         </AppCard>
       )
     }
     return (
-      <div className={`rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 text-center text-sm text-[var(--text-2)] ${className}`}>
+      <div className={`rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 text-center text-[13px] text-[var(--text-2)] ${className}`}>
         {emptyText}
       </div>
     )
@@ -86,7 +86,7 @@ export function AppDataTable<Row extends { key: string }>({
                   key={c.key}
                   className={`px-3.5 py-2.5 whitespace-nowrap ${!isLast ? 'border-b border-[var(--divider)]' : ''} ${
                     c.align === 'right' ? 'text-right tabular-nums' : ''
-                  } ${c.mono ? 'font-mono text-xs' : ''}`}
+                  } ${c.mono ? 'font-mono text-[12px]' : ''}`}
                 >
                   {c.render(r)}
                 </td>

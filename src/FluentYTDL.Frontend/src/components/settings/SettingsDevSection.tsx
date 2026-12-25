@@ -13,7 +13,7 @@ import { presentRpcError } from '@/presentation/diagnostics'
 import { invokeCommand, isMockHost } from '@/services/hostBridge'
 import { triggerMockRateLimit } from '@/services/mock/mockHost'
 import { useAppStore } from '@/stores/useAppStore'
-import { AppButton, AppInput, AppSettingCard, AppSwitch } from '@/components/facade'
+import { AppButton, AppInput, AppSettingCard, AppSettingGroup, AppSwitch } from '@/components/facade'
 import { useSettingsContext } from './settingsContext'
 
 export function SettingsDevSection() {
@@ -62,8 +62,7 @@ export function SettingsDevSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.dev.groupTitle')}</h2>
+      <AppSettingGroup title={t('settings.dev.groupTitle')}>
         <AppSettingCard
           icon={<Code2 className="size-4" />}
           title={t('settings.dev.toggleTitle')}
@@ -77,11 +76,11 @@ export function SettingsDevSection() {
             onChange={(v) => void commitCard('devMode', (d) => ({ ...d, developerMode: v }))}
           />
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
 
       {settings.developerMode && (
         <>
-          <div className="flex flex-col gap-2.5">
+          <AppSettingGroup>
             <AppSettingCard
               icon={<ShieldCheck className="size-4" />}
               title={t('settings.dev.potCardTitle')}
@@ -94,7 +93,7 @@ export function SettingsDevSection() {
               error={cardErrors.devPot}
               below={
                 potStatus?.probeSteps.length ? (
-                  <div className="space-y-1 font-mono text-xs">
+                  <div className="space-y-1 font-mono text-[12px]">
                     {potStatus.probeSteps.map((step) => (
                       <div key={step.stepKey} className="flex items-center gap-2">
                         {step.passed ? (
@@ -133,10 +132,9 @@ export function SettingsDevSection() {
                 onChange={(v) => void commitCard('potEnabled', (d) => ({ ...d, potEnabled: v }))}
               />
             </AppSettingCard>
-          </div>
+          </AppSettingGroup>
 
-          <div className="flex flex-col gap-2.5">
-            <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.dev.sabrSectionTitle')}</h2>
+          <AppSettingGroup title={t('settings.dev.sabrSectionTitle')}>
 
             {SHOW_DEV_SABR_SIMULATION && activeYtProf && (
               <AppSettingCard
@@ -220,21 +218,19 @@ export function SettingsDevSection() {
               }
             />
             {argsVal && argsVal.downloadWarnings.length > 0 && (
-              <p className="text-xs text-[var(--caution)]">{argsVal.downloadWarnings.join(' · ')}</p>
+              <p className="text-[12px] text-[var(--caution)]">{argsVal.downloadWarnings.join(' · ')}</p>
             )}
-          </div>
+          </AppSettingGroup>
 
-          <div className="flex flex-col gap-2.5">
-            <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.dev.pathsTitle')}</h2>
+          <AppSettingGroup title={t('settings.dev.pathsTitle')}>
             <AppSettingCard
               title={t('settings.dev.appRootLabel', { path: appRoot })}
               description={t('settings.dev.dataRootLabel', { path: dataRoot })}
             />
-          </div>
+          </AppSettingGroup>
 
           {isMockHost() && (
-            <div className="flex flex-col gap-2.5">
-              <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.dev.mockSectionTitle')}</h2>
+            <AppSettingGroup title={t('settings.dev.mockSectionTitle')}>
               <AppSettingCard
                 title={t('settings.dev.mockRateLimitTitle')}
                 description={t('settings.dev.mockRateLimitDesc')}
@@ -257,7 +253,7 @@ export function SettingsDevSection() {
                   {t('settings.dev.mockOpenBtn')}
                 </AppButton>
               </AppSettingCard>
-            </div>
+            </AppSettingGroup>
           )}
         </>
       )}

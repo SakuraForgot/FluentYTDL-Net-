@@ -130,6 +130,11 @@ export interface TasksState {
   revealNewTasks: () => void
 }
 
+/** Newest first by creation, so progress updates never make running rows trade places. */
+function inStableOrder(list: readonly TaskRecord[]): TaskRecord[] {
+  return [...list].sort((a, b) => b.createdAtMs - a.createdAtMs || (a.id < b.id ? 1 : -1))
+}
+
 export const useTasksStore = create<TasksState>((set, get) => ({
   tasks: [],
   filterGroup: 'all',
@@ -150,7 +155,7 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     set(removeDialogOpen ? { removeDialogOpen } : { removeDialogOpen, pendingRemoveTask: null }),
 
   setInitialTasks: (list) => {
-    const nextTasks = [...list]
+    const nextTasks = inStableOrder(list)
     set({
       tasks: nextTasks,
       ...pruneSelectionForTasks(nextTasks, get()),
@@ -160,10 +165,12 @@ export const useTasksStore = create<TasksState>((set, get) => ({
   upsertSingleTask: (updated) => {
     const list = [...get().tasks]
     const idx = list.findIndex((t) => t.id === updated.id)
-    if (idx >= 0) list[idx] = updated
-    else list.unshift(updated)
-    list.sort((a, b) => b.updatedAtMs - a.updatedAtMs)
-    set({ tasks: list })
+    if (idx >= 0) {
+      list[idx] = updated
+      set({ tasks: list })
+      return
+    }
+    set({ tasks: inStableOrder([updated, ...list]) })
   },
 
   upsertManyTasks: (incoming) => {
@@ -171,9 +178,7 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     const map = new Map<string, TaskRecord>()
     for (const t of get().tasks) map.set(t.id, t)
     for (const t of incoming) map.set(t.id, t)
-    const merged = [...map.values()]
-    merged.sort((a, b) => b.updatedAtMs - a.updatedAtMs)
-    set({ tasks: merged })
+    set({ tasks: inStableOrder([...map.values()]) })
   },
 
   bindPushHandlers: () => {

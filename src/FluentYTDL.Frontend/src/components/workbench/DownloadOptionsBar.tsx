@@ -455,7 +455,7 @@ export function DownloadOptionsBar({
         <div className={gridColsClass}>
           {selectItems.map((item) => (
             <div key={item.key} className="flex min-w-0 items-center gap-2">
-              <span className="shrink-0 text-xs font-medium text-[var(--text-2)]">{item.label}</span>
+              <span className="shrink-0 text-[12px] font-medium text-[var(--text-2)]">{item.label}</span>
               <div className="min-w-0 flex-1">{item.render()}</div>
             </div>
           ))}
@@ -466,13 +466,7 @@ export function DownloadOptionsBar({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
           <div className="flex flex-wrap items-center gap-2.5">
             {showSubsOption && (
-              <div
-                className={`inline-flex h-9 items-center gap-2 rounded-full border px-2.5 ${
-                  skinMaterial === 'liquid_glass'
-                    ? 'border-white/60 bg-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_3px_rgba(15,23,42,0.05)] dark:border-white/14 dark:bg-white/[0.07] dark:shadow-none'
-                    : 'border-[var(--border)] bg-[var(--card-alt)]'
-                }`}
-              >
+              <div className="inline-flex h-9 items-center gap-2.5">
                 <AppSwitch
                   checked={value.subsOn}
                   onChange={(checked) => patch((d) => { d.subsOn = checked })}
@@ -498,7 +492,7 @@ export function DownloadOptionsBar({
                       <div className="flex items-center gap-2">
                         <span className="text-[14px] font-semibold text-[var(--text-1)]">{t('options.subs.title')}</span>
                         {value.subsOn && value.subLangs.length > 0 && (
-                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#007aff]/14 px-1.5 text-[11px] font-semibold text-[#0066d6] tabular-nums dark:bg-[#0a84ff]/22 dark:text-[#66b3ff]">
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#007aff]/14 px-1.5 text-[12px] font-semibold text-[#0066d6] tabular-nums dark:bg-[#0a84ff]/22 dark:text-[#66b3ff]">
                             {value.subLangs.length}
                           </span>
                         )}
@@ -519,7 +513,7 @@ export function DownloadOptionsBar({
                     <div className="flex flex-col gap-3">
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="flex min-w-0 flex-col gap-1">
-                          <span className="text-[11.5px] font-medium text-[var(--text-2)]">{t('options.subs.saveMode')}</span>
+                          <span className="text-[12px] font-medium text-[var(--text-2)]">{t('options.subs.saveMode')}</span>
                           <AppSelect
                             hideLabel
                             size="sm"
@@ -531,7 +525,7 @@ export function DownloadOptionsBar({
                           />
                         </div>
                         <div className="flex min-w-0 flex-col gap-1">
-                          <span className="text-[11.5px] font-medium text-[var(--text-2)]">{t('options.subs.format')}</span>
+                          <span className="text-[12px] font-medium text-[var(--text-2)]">{t('options.subs.format')}</span>
                           <AppSelect
                             hideLabel
                             size="sm"
@@ -545,7 +539,7 @@ export function DownloadOptionsBar({
                       </div>
 
                       <div className="flex items-center justify-between gap-3 rounded-xl border border-black/[0.06] bg-black/[0.03] px-3 py-2 dark:border-white/[0.08] dark:bg-white/[0.04]">
-                        <span className="text-xs font-medium text-[var(--text-1)]">{t('options.subs.useAsr')}</span>
+                        <span className="text-[12px] font-medium text-[var(--text-1)]">{t('options.subs.useAsr')}</span>
                         <AppSwitch
                           checked={value.subAsr}
                           onChange={(checked) => patch((d) => { d.subAsr = checked })}
@@ -578,7 +572,7 @@ export function DownloadOptionsBar({
                           )}
 
                           {filteredSubChoices.length === 0 ? (
-                            <p className="py-4 text-center text-xs text-[var(--text-2)]">{t('workbench.noSubtitlesAvailable')}</p>
+                            <p className="py-4 text-center text-[12px] text-[var(--text-2)]">{t('workbench.noSubtitlesAvailable')}</p>
                           ) : (
                             <div className="grid max-h-[216px] grid-cols-2 gap-1.5 overflow-y-auto pr-0.5">
                               {filteredSubChoices.map((item) => (
@@ -594,12 +588,12 @@ export function DownloadOptionsBar({
                           )}
                         </div>
                       ) : (
-                        <p className="text-xs text-[var(--text-2)]">{t('options.subs.noTracksOnVideo')}</p>
+                        <p className="text-[12px] text-[var(--text-2)]">{t('options.subs.noTracksOnVideo')}</p>
                       )}
                     </div>
 
                     <div className="mt-3 flex items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.08]">
-                      <span className="truncate text-xs text-[var(--text-2)]">{subsSummary}</span>
+                      <span className="truncate text-[12px] text-[var(--text-2)]">{subsSummary}</span>
                       <AppPopoverClose variant="quiet">{t('common.done')}</AppPopoverClose>
                     </div>
                   </AppPopoverContent>
@@ -619,7 +613,7 @@ export function DownloadOptionsBar({
                 </AppPopoverTrigger>
                 <AppPopoverContent side="top" align="start" className="w-[340px] p-4">
                   <div className="mb-3 flex items-center justify-between">
-                    <span className="text-sm font-semibold">{t('options.clip.title')}</span>
+                    <span className="text-[13px] font-semibold">{t('options.clip.title')}</span>
                     <AppSwitch
                       checked={value.clip.on}
                       size="sm"
@@ -694,7 +688,6 @@ export function DownloadOptionsBar({
                       checked={value.clip.precise}
                       onChange={(checked) => patch((d) => { d.clip.precise = checked })}
                       label={`${t('options.clip.precise')} · ${t('options.clip.preciseDesc')}`}
-                      size="sm"
                     />
                   </div>
                   <div className="mt-3 flex justify-between">
@@ -707,7 +700,7 @@ export function DownloadOptionsBar({
                         {t('options.clip.fullVideo')}
                       </AppButton>
                     ) : (
-                      <span className="text-xs text-[var(--text-2)]">
+                      <span className="text-[12px] text-[var(--text-2)]">
                         {t('options.clip.durationTotal', { duration: formatClock(durationSec) })}
                       </span>
                     )}
@@ -725,7 +718,6 @@ export function DownloadOptionsBar({
                   checked={value.meta}
                   onChange={(checked) => patch((d) => { d.meta = checked })}
                   label={t('options.meta.title')}
-                  size="sm"
                 />
               )}
 
@@ -734,7 +726,6 @@ export function DownloadOptionsBar({
                   checked={value.chapters}
                   onChange={(checked) => patch((d) => { d.chapters = checked })}
                   label={t('options.chapters.title')}
-                  size="sm"
                 />
               )}
 
@@ -743,7 +734,6 @@ export function DownloadOptionsBar({
                   checked={value.loudnorm}
                   onChange={(checked) => patch((d) => { d.loudnorm = checked })}
                   label={t('options.audioFmt.loudnorm')}
-                  size="sm"
                 />
               )}
             </div>

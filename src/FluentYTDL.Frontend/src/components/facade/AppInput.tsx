@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { useI18n } from '@/i18n'
 import { useSkinStore } from '@/stores/useSkinStore'
 
@@ -19,6 +18,9 @@ export interface AppInputProps {
   onEnter?: () => void
 }
 
+const FLUENT_FRAME =
+  'rounded-[4px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-2.5 transition-colors duration-[83ms] focus-within:bg-[var(--card-solid)] after:pointer-events-none after:absolute after:inset-x-[1px] after:bottom-[-1px] after:h-[2px] after:origin-center after:scale-x-0 after:rounded-b-[4px] after:bg-[var(--accent)] after:transition-transform after:duration-150 after:ease-[cubic-bezier(0,0,0,1)] focus-within:after:scale-x-100'
+
 export function AppInput({
   value,
   onChange,
@@ -34,34 +36,17 @@ export function AppInput({
   onEnter,
 }: AppInputProps) {
   const { t } = useI18n()
-  const skinMaterial = useSkinStore((s) => s.material)
+  const isGlass = useSkinStore((s) => s.material === 'liquid_glass')
 
-  if (skinMaterial === 'liquid_glass') {
-    return (
-      <GlassInput
-        size={size}
-        type={type}
-        value={value}
-        onValueChange={(next) => onChange(next)}
-        placeholder={placeholder}
-        aria-label={label}
-        clearLabel={t('common.close')}
-        start={start}
-        end={end}
-        disabled={disabled}
-        readOnly={readOnly}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') onEnter?.()
-        }}
-        className={className}
-      />
-    )
-  }
-
-  const hClass = size === 'lg' ? 'h-10' : size === 'sm' ? 'h-7' : 'h-8'
+  const hClass = isGlass
+    ? size === 'lg' ? 'h-11' : size === 'sm' ? 'h-8' : 'h-9'
+    : size === 'lg' ? 'h-10' : size === 'sm' ? 'h-[30px]' : 'h-8'
+  const frameClass = isGlass
+    ? 'rounded-full border border-[var(--pill-border)] bg-[var(--pill-bg)] px-3.5 shadow-[var(--pill-shadow)] transition-[border-color,box-shadow] duration-150 focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-soft)]'
+    : FLUENT_FRAME
   return (
     <div
-      className={`relative inline-flex items-center gap-2 rounded-[5px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-2.5 transition-colors duration-[83ms] focus-within:bg-[var(--card-solid)] after:pointer-events-none after:absolute after:inset-x-[1px] after:bottom-[-1px] after:h-[2px] after:origin-center after:scale-x-0 after:rounded-b-[5px] after:bg-[var(--accent)] after:transition-transform after:duration-150 after:ease-[cubic-bezier(0,0,0,1)] focus-within:after:scale-x-100 ${hClass} ${
+      className={`relative inline-flex items-center gap-2 ${frameClass} ${hClass} ${
         /(^|\s)w-/.test(className) ? className : `w-72 max-w-full ${className}`
       }`}
     >
@@ -77,7 +62,7 @@ export function AppInput({
         onKeyDown={(e) => {
           if (e.key === 'Enter') onEnter?.()
         }}
-        className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--text-1)] outline-none placeholder:text-[var(--text-3)]"
+        className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--text-1)] outline-none placeholder:text-[var(--text-3)]"
       />
       {end}
       {value && !disabled && !readOnly && (

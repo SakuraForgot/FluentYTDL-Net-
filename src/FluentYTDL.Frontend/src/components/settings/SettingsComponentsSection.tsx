@@ -35,6 +35,7 @@ import {
   AppQualityBadge,
   AppSelect,
   AppSettingCard,
+  AppSettingGroup,
   showToast,
   type SelectOption,
 } from '@/components/facade'
@@ -169,9 +170,9 @@ export function SettingsComponentsSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.components.toolsGroup')}</h2>
+      <AppSettingGroup
+        title={t('settings.components.toolsGroup')}
+        actions={
           <AppButton
             size="sm"
             icon={<RefreshCw className="size-3.5" />}
@@ -184,7 +185,8 @@ export function SettingsComponentsSection() {
           >
             {t('settings.components.checkAllBtn')}
           </AppButton>
-        </div>
+        }
+      >
 
         <AppSettingCard
           icon={<Package className="size-4" />}
@@ -199,7 +201,7 @@ export function SettingsComponentsSection() {
                   value={Math.round((progress.yt_dlp.progressRatio ?? 0) * 100)}
                   indeterminate={progress.yt_dlp.progressRatio === null}
                 />
-                <div className="flex justify-between text-xs text-[var(--text-2)]">
+                <div className="flex justify-between text-[12px] text-[var(--text-2)]">
                   <span>{t('settings.components.phaseDownloading')}</span>
                   <AppButton size="sm" variant="subtle" onClick={() => activeReqId.yt_dlp && cancelRequest(activeReqId.yt_dlp)}>
                     {t('common.cancel')}
@@ -223,6 +225,7 @@ export function SettingsComponentsSection() {
         </AppSettingCard>
 
         <AppSettingCard
+          nested
           title={t('settings.components.channelTitle')}
           description={t(`settings.components.channelDesc.${effChannel}`)}
           saved={savedCard === 'ytChannel'}
@@ -295,10 +298,9 @@ export function SettingsComponentsSection() {
             </AppSettingCard>
           )
         })}
-      </div>
+      </AppSettingGroup>
 
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.components.appGroup')}</h2>
+      <AppSettingGroup title={t('settings.components.appGroup')}>
 
         <AppSettingCard
           title={t('settings.components.appVersionTitle', { version: appVersion })}
@@ -326,7 +328,7 @@ export function SettingsComponentsSection() {
         >
           <AppButton size="sm" onClick={() => setLegacyOpen(true)}>{t('settings.components.legacyBtn')}</AppButton>
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
 
       <AppDialog
         open={legacyOpen}

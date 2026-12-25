@@ -204,10 +204,7 @@ export function InspectorView() {
           onDrop={onDrop}
         >
           <AppCard
-            variant="glass"
-            blur={8}
-            tint={0.66}
-            className={`flex flex-col items-center gap-4 border-dashed p-12 text-center transition-all ${
+            className={`flex flex-col items-center gap-4 border-dashed! border-[var(--border-strong)]! p-14 text-center transition-all ${
               dragOver ? 'ring-2 ring-[var(--accent)]' : ''
             }`}
           >
@@ -216,7 +213,7 @@ export function InspectorView() {
             </div>
             <div className="space-y-1">
               <h2 className="text-[17px] font-semibold text-[var(--text-1)]">{t('inspector.dropTitle')}</h2>
-              <p className="text-xs text-[var(--text-2)]">{t('inspector.dropDesc')}</p>
+              <p className="text-[12px] text-[var(--text-2)]">{t('inspector.dropDesc')}</p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               <AppButton variant="accent" icon={<FolderOpen className="size-4" />} onClick={() => void pickLocalFile()}>
@@ -224,14 +221,14 @@ export function InspectorView() {
               </AppButton>
 
               <AppPopover from="bottom">
-                <AppPopoverTrigger className="h-9! px-4! text-sm!">
+                <AppPopoverTrigger className="h-9! px-4! text-[13px]!">
                   <FileSearch2 className="size-4" aria-hidden="true" />
                   <span>{t('inspector.pickFromCompleted')}</span>
                 </AppPopoverTrigger>
                 <AppPopoverContent side="bottom" align="center" className="w-[360px] p-4">
-                  <div className="mb-2.5 text-sm font-semibold">{t('inspector.pickCompletedTitle')}</div>
+                  <div className="mb-2.5 text-[13px] font-semibold">{t('inspector.pickCompletedTitle')}</div>
                   {completedChoices.length === 0 ? (
-                    <p className="py-4 text-center text-xs text-[var(--text-2)]">{t('inspector.noCompletedFiles')}</p>
+                    <p className="py-4 text-center text-[12px] text-[var(--text-2)]">{t('inspector.noCompletedFiles')}</p>
                   ) : (
                     <div className="flex max-h-[260px] flex-col gap-1.5 overflow-y-auto">
                       {completedChoices.map((c) => (
@@ -241,8 +238,8 @@ export function InspectorView() {
                           onClick={() => void inspectPath(c.path)}
                           className="flex cursor-pointer flex-col rounded-xl border border-[var(--border)] bg-current/[0.03] px-3 py-2 text-left transition hover:bg-current/[0.08]"
                         >
-                          <span className="truncate text-xs font-medium">{c.title}</span>
-                          <span className="truncate text-[11px] opacity-65">{c.path}</span>
+                          <span className="truncate text-[12px] font-medium">{c.title}</span>
+                          <span className="truncate text-[12px] opacity-65">{c.path}</span>
                         </button>
                       ))}
                     </div>
@@ -257,12 +254,12 @@ export function InspectorView() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <AppCard variant="glass" blur={6} tint={0.62} className="p-4">
+          <AppCard className="p-4">
             <div className="flex flex-wrap items-center gap-4">
               <AppThumbnail src={null} width={150} />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <h2 className="truncate text-[17px] font-semibold text-[var(--text-1)]">{basename(report.filePath)}</h2>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-2)]">
                   <span className="truncate">{dirname(report.filePath)}</span>
                   <span className="tabular-nums">· {formatBytes(report.fileSizeBytes)}</span>
                 </div>
@@ -285,9 +282,9 @@ export function InspectorView() {
             </div>
           </AppCard>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <AppCard className="p-3.5">
-              <div className="text-xs text-[var(--text-2)]">{t('inspector.factVideo')}</div>
+          <AppCard className="grid grid-cols-2 gap-px overflow-hidden bg-[var(--divider)]! sm:grid-cols-3">
+            <div className="bg-[var(--card)] px-4 py-3.5">
+              <div className="text-[12px] text-[var(--text-2)]">{t('inspector.factVideo')}</div>
               <div className="mt-1 text-[16px] font-semibold text-[var(--text-1)]">
                 {primaryVideo
                   ? primaryVideo.effectiveShortEdge || primaryVideo.height
@@ -296,7 +293,7 @@ export function InspectorView() {
                   : t('inspector.noVideoStream')}
               </div>
               {primaryVideo && (
-                <div className="mt-0.5 text-xs text-[var(--text-2)]">
+                <div className="mt-0.5 text-[12px] text-[var(--text-2)]">
                   {[
                     primaryVideo.codecName.toUpperCase(),
                     primaryVideo.width && primaryVideo.height ? `${primaryVideo.width}×${primaryVideo.height}` : '',
@@ -306,68 +303,68 @@ export function InspectorView() {
                     .join(' · ')}
                 </div>
               )}
-            </AppCard>
+            </div>
 
-            <AppCard className="p-3.5">
-              <div className="text-xs text-[var(--text-2)]">{t('inspector.factAudio')}</div>
+            <div className="bg-[var(--card)] px-4 py-3.5">
+              <div className="text-[12px] text-[var(--text-2)]">{t('inspector.factAudio')}</div>
               <div className="mt-1 text-[16px] font-semibold text-[var(--text-1)]">
                 {audioStreams.length > 0
                   ? t('inspector.audioTrackCount', { count: audioStreams.length })
                   : t('inspector.noAudioStream')}
               </div>
               {audioStreams.length > 0 && (
-                <div className="mt-0.5 truncate text-xs text-[var(--text-2)]">
+                <div className="mt-0.5 truncate text-[12px] text-[var(--text-2)]">
                   {[...new Set(audioStreams.map((a) => languageName(a.language)))].join(' · ')}
                 </div>
               )}
-            </AppCard>
+            </div>
 
-            <AppCard className="p-3.5">
-              <div className="text-xs text-[var(--text-2)]">{t('inspector.factSubtitles')}</div>
+            <div className="bg-[var(--card)] px-4 py-3.5">
+              <div className="text-[12px] text-[var(--text-2)]">{t('inspector.factSubtitles')}</div>
               <div className="mt-1 text-[16px] font-semibold text-[var(--text-1)]">
                 {subtitleStreams.length > 0
                   ? t('inspector.subTrackCount', { count: subtitleStreams.length })
                   : t('inspector.noSubStream')}
               </div>
               {subtitleStreams.length > 0 && (
-                <div className="mt-0.5 truncate text-xs text-[var(--text-2)]">
+                <div className="mt-0.5 truncate text-[12px] text-[var(--text-2)]">
                   {[...new Set(subtitleStreams.map((s) => languageName(s.language)))].join(' · ')}
                 </div>
               )}
-            </AppCard>
+            </div>
 
-            <AppCard className="p-3.5">
-              <div className="text-xs text-[var(--text-2)]">{t('inspector.factDuration')}</div>
+            <div className="bg-[var(--card)] px-4 py-3.5">
+              <div className="text-[12px] text-[var(--text-2)]">{t('inspector.factDuration')}</div>
               <div className="mt-1 text-[16px] font-semibold text-[var(--text-1)] tabular-nums">
                 {formatClock(report.durationSeconds)}
               </div>
-              <div className="mt-0.5 text-xs text-[var(--text-2)]">
+              <div className="mt-0.5 text-[12px] text-[var(--text-2)]">
                 {report.chapterCount > 0
                   ? t('inspector.chaptersSummary', { count: report.chapterCount })
                   : t('inspector.noChapters')}
               </div>
-            </AppCard>
+            </div>
 
-            <AppCard className="p-3.5">
-              <div className="text-xs text-[var(--text-2)]">{t('inspector.factCover')}</div>
+            <div className="bg-[var(--card)] px-4 py-3.5">
+              <div className="text-[12px] text-[var(--text-2)]">{t('inspector.factCover')}</div>
               <div className="mt-1 text-[16px] font-semibold text-[var(--text-1)]">
                 {report.embeddedPictureCount > 0 ? t('inspector.coverEmbedded') : t('inspector.coverNone')}
               </div>
               {report.embeddedPictureCount > 0 && (
-                <div className="mt-0.5 text-xs text-[var(--text-2)]">
+                <div className="mt-0.5 text-[12px] text-[var(--text-2)]">
                   {t('inspector.coverCount', { count: report.embeddedPictureCount })}
                 </div>
               )}
-            </AppCard>
+            </div>
 
-            <AppCard className="p-3.5">
-              <div className="text-xs text-[var(--text-2)]">{t('inspector.factContainer')}</div>
+            <div className="bg-[var(--card)] px-4 py-3.5">
+              <div className="text-[12px] text-[var(--text-2)]">{t('inspector.factContainer')}</div>
               <div className="mt-1 truncate text-[16px] font-semibold text-[var(--text-1)]">{report.containerFormat}</div>
               {report.bitRate && (
-                <div className="mt-0.5 text-xs text-[var(--text-2)] tabular-nums">{formatMbps(report.bitRate / 1000)}</div>
+                <div className="mt-0.5 text-[12px] text-[var(--text-2)] tabular-nums">{formatMbps(report.bitRate / 1000)}</div>
               )}
-            </AppCard>
-          </div>
+            </div>
+          </AppCard>
 
           <AppDataTable columns={streamColumns} rows={streamRows} />
 
@@ -381,7 +378,7 @@ export function InspectorView() {
                   content: (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {tagEntries.map(([k, v]) => (
-                        <div key={k} className="rounded-lg border border-[var(--divider)] bg-[var(--card-alt)] px-3 py-2 text-xs">
+                        <div key={k} className="rounded-lg border border-[var(--divider)] bg-[var(--card-alt)] px-3 py-2 text-[12px]">
                           <span className="font-mono font-semibold text-[var(--text-2)]">{k}: </span>
                           <span className="text-[var(--text-1)]">{v}</span>
                         </div>

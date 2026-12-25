@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { GlassLayer, type GlassOptics } from '@/components/liquid-glass'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
   ChevronDown,
@@ -17,6 +16,7 @@ import { useI18n } from '@/i18n'
 import { presentRpcError, presentUrlDetection } from '@/presentation/diagnostics'
 import { enumLabel, tierCapLabel } from '@/presentation/enums'
 import { formatWhen } from '@/presentation/format'
+import { isTaskFileMissing, taskExtensionLabel, taskThumbnailUrl } from '@/presentation/tasks'
 import { invokeCommand, isMockHost } from '@/services/hostBridge'
 import { SAMPLE_URLS } from '@/services/mock/mockData'
 import { useAppStore } from '@/stores/useAppStore'
@@ -34,29 +34,16 @@ import {
   AppDropdownMenuTrigger,
   AppInfoBar,
   AppQualityBadge,
+  AppThumbnail,
   showToast,
 } from '@/components/facade'
 import { DownloadOptionsBar } from './DownloadOptionsBar'
 import { PlaylistResultView } from './PlaylistResultView'
 import { SingleResultView } from './SingleResultView'
 
-const URL_TEXTAREA_OPTICS: GlassOptics = {
-  outlineColor: '#000000',
-  outlineAlpha: 0.10,
-  outlineWidth: 0.75,
-  inner: 0.25,
-  reflection: 0.25,
-  caustic: 0.25,
-  rim: 0.75,
-  mirror: 0.25,
-  saturation: 1.8,
-  shadow: 0.4,
-  shadowFlush: true,
-}
-
 export function WorkbenchView() {
   const { t } = useI18n()
-  const skinMaterial = useSkinStore((s) => s.material)
+  const isGlass = useSkinStore((s) => s.material === 'liquid_glass')
   const settings = useAppStore((s) => s.settings)
   const defaultDownloadDir = useAppStore((s) => s.defaultDownloadDir)
   const pendingExternalUrl = useAppStore((s) => s.pendingExternalUrl)
@@ -65,6 +52,7 @@ export function WorkbenchView() {
 
   const tasks = useTasksStore((s) => s.tasks)
   const revealNewTasks = useTasksStore((s) => s.revealNewTasks)
+  const controlTask = useTasksStore((s) => s.controlTask)
 
   const rawInput = useWorkbenchStore((s) => s.rawInput)
   const mode = useWorkbenchStore((s) => s.mode)
@@ -94,7 +82,14 @@ export function WorkbenchView() {
   }, [pendingExternalUrl, setPendingExternalUrl, setRawInput, parseAndRoute])
 
   const detection = presentUrlDetection(parsedTargets)
-  const recentTasks = tasks.slice(0, 5)
+  const recentTasks = useMemo(
+    () =>
+      tasks
+        .filter((x) => x.status === 'completed' && !isTaskFileMissing(x))
+        .sort((a, b) => (b.completedAtMs ?? 0) - (a.completedAtMs ?? 0))
+        .slice(0, 5),
+    [tasks],
+  )
   const presetDir = presetConfig.outputDir || settings?.defaultPreset.outputDirectory || defaultDownloadDir
   const presetSummary = `${enumLabel('Deliver', presetConfig.deliver)} · ${tierCapLabel(presetConfig.tier)} · ${enumLabel('ContainerKind', presetConfig.container)}`
 
@@ -121,7 +116,8 @@ export function WorkbenchView() {
     setQuickBusy(true)
     try {
       const outcome = await quickDownload()
-      if (outcome) {
+      // 'opened_list': the user's policy is to review playlists first, so nothing was queued.
+      if (outcome && outcome.kind !== 'opened_list') {
         revealNewTasks()
         navigateTo('tasks')
         showToast(
@@ -164,8 +160,8 @@ export function WorkbenchView() {
 
   if (mode === 'loading') {
     return (
-      <div className="mx-auto w-full max-w-[920px] space-y-4 pt-2" aria-busy="true">
-        <AppCard variant="glass" blur={6} tint={0.62} className="flex items-center gap-4 p-5">
+      <div className="mx-auto w-full max-w-[1040px] space-y-4" aria-busy="true">
+        <AppCard className="flex items-center gap-4 p-4">
           <div className="h-[135px] w-[240px] shrink-0 animate-pulse rounded-2xl bg-[var(--muted)]" />
           <div className="flex-1 space-y-3">
             <div className="h-6 w-2/3 animate-pulse rounded-lg bg-[var(--muted)]" />
@@ -188,7 +184,7 @@ export function WorkbenchView() {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-[860px] flex-col gap-5 pt-2">
+    <section className="mx-auto flex w-full max-w-[1040px] flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-[24px] font-semibold tracking-tight text-[var(--text-1)]">
           {t('workbench.title')}
@@ -211,10 +207,10 @@ export function WorkbenchView() {
         />
       )}
 
-      <AppCard variant="glass" blur={8} tint={0.64} className="p-5">
+      <AppCard className="p-5">
         <div className="flex flex-col gap-3.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-2)]">
+            <div className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--text-2)]">
               <Link2 className="size-4 text-[var(--accent-text)]" aria-hidden="true" />
               <span>{t('workbench.inputLabel')}</span>
             </div>
@@ -257,36 +253,13 @@ export function WorkbenchView() {
             </div>
           </div>
 
-          {skinMaterial === 'liquid_glass' ? (
             <div
-              data-glass-host=""
-              className="relative rounded-2xl border border-black/10 bg-white/70 dark:border-white/15 dark:bg-neutral-900/65 has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-[#007aff]/45"
+              className={
+                isGlass
+                  ? 'rounded-2xl border border-[var(--pill-border)] bg-[var(--pill-bg)] transition-[border-color,box-shadow] duration-150 focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-soft)]'
+                  : 'relative rounded-[6px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] transition-colors duration-[83ms] focus-within:bg-[var(--card-solid)] after:pointer-events-none after:absolute after:inset-x-[1px] after:bottom-[-1px] after:h-[2px] after:origin-center after:scale-x-0 after:rounded-b-[6px] after:bg-[var(--accent)] after:transition-transform after:duration-150 after:ease-[cubic-bezier(0,0,0,1)] focus-within:after:scale-x-100'
+              }
             >
-              <GlassLayer
-                material="clear"
-                blur={4}
-                tint={0.78}
-                swell={false}
-                pull={false}
-                optics={URL_TEXTAREA_OPTICS}
-              />
-              <textarea
-                rows={3}
-                value={rawInput}
-                aria-label={t('workbench.inputLabel')}
-                placeholder={t('workbench.inputPlaceholder')}
-                onChange={(e) => setRawInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                    e.preventDefault()
-                    void handleAnalyze()
-                  }
-                }}
-                className="relative z-10 block w-full resize-none rounded-2xl bg-transparent px-4 py-3 text-[14px] leading-relaxed text-[var(--text-1)] outline-none placeholder:text-[var(--text-3)]"
-              />
-            </div>
-          ) : (
-            <div className="relative rounded-[6px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] transition-colors duration-[83ms] focus-within:bg-[var(--card-solid)] after:pointer-events-none after:absolute after:inset-x-[1px] after:bottom-[-1px] after:h-[2px] after:origin-center after:scale-x-0 after:rounded-b-[6px] after:bg-[var(--accent)] after:transition-transform after:duration-150 after:ease-[cubic-bezier(0,0,0,1)] focus-within:after:scale-x-100">
               <textarea
                 rows={3}
                 value={rawInput}
@@ -302,20 +275,19 @@ export function WorkbenchView() {
                 className="block w-full resize-none bg-transparent px-3.5 py-2.5 text-[14px] leading-relaxed text-[var(--text-1)] outline-none placeholder:text-[var(--text-3)]"
               />
             </div>
-          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <AppQualityBadge
-                badge={{
-                  key: 'detect',
-                  text: detection.text,
-                  tone: detection.tone === 'ok' ? 'green' : detection.tone === 'bad' ? 'red' : 'gray',
-                }}
-              />
-              {detection.hint && <span className="truncate text-xs text-[var(--text-2)]">{detection.hint}</span>}
+              {detection.tone === 'ok' || detection.tone === 'bad' ? (
+                <AppQualityBadge
+                  badge={{ key: 'detect', text: detection.text, tone: detection.tone === 'ok' ? 'green' : 'red' }}
+                />
+              ) : (
+                <span className="truncate text-[12px] text-[var(--text-2)]">{detection.text}</span>
+              )}
+              {detection.hint && <span className="truncate text-[12px] text-[var(--text-2)]">{detection.hint}</span>}
               {!detection.hint && (
-                <span className="hidden text-xs text-[var(--text-3)] sm:inline">{t('workbench.shortcutHint')}</span>
+                <span className="hidden text-[12px] text-[var(--text-3)] sm:inline">{t('workbench.shortcutHint')}</span>
               )}
             </div>
 
@@ -348,7 +320,7 @@ export function WorkbenchView() {
 
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('workbench.recentTitle')}</h2>
+          <h2 className="text-[14px] font-semibold text-[var(--text-1)]">{t('workbench.recentTitle')}</h2>
           {recentTasks.length > 0 && (
             <AppButton size="sm" variant="subtle" onClick={() => navigateTo('tasks')}>
               {t('workbench.viewTasks')}
@@ -357,25 +329,30 @@ export function WorkbenchView() {
         </div>
 
         {recentTasks.length > 0 ? (
-          <div className="flex flex-col gap-2">
+          <div className="app-sheet app-rows overflow-hidden">
             {recentTasks.map((task) => (
-              <AppCard
+              <button
                 key={task.id}
-                className="flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--overlay-hover)]"
-                onClick={() => navigateTo('tasks')}
+                type="button"
+                title={t('tasks.actOpenFolder')}
+                onClick={() => void controlTask(task.id, 'open_folder')}
+                className="flex w-full cursor-pointer items-center gap-3.5 px-4 py-2.5 text-left transition-colors duration-100 hover:bg-[var(--row-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13.5px] font-medium text-[var(--text-1)]">{task.title}</div>
-                  <div className="truncate text-xs text-[var(--text-2)]">{task.url}</div>
-                </div>
-                <span className="shrink-0 text-xs text-[var(--text-2)] tabular-nums">
+                <AppThumbnail src={taskThumbnailUrl(task)} width={72} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] text-[var(--text-1)]">{task.title}</span>
+                  <span className="block truncate text-[12px] text-[var(--text-2)]">
+                    {[task.channelName, taskExtensionLabel(task)].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[12px] text-[var(--text-2)] tabular-nums">
                   {formatWhen(task.completedAtMs ?? task.updatedAtMs)}
                 </span>
-              </AppCard>
+              </button>
             ))}
           </div>
         ) : (
-          <AppCard className="p-6 text-center text-sm text-[var(--text-2)]">
+          <AppCard className="p-6 text-center text-[13px] text-[var(--text-2)]">
             {t('workbench.recentEmptyHint')}
           </AppCard>
         )}
@@ -417,7 +394,7 @@ export function WorkbenchView() {
             inDrawer
           />
           <AppCard className="flex items-center justify-between gap-3 p-3.5">
-            <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--text-2)]">
+            <div className="flex min-w-0 items-center gap-2 text-[12px] text-[var(--text-2)]">
               <Folder className="size-4 shrink-0" aria-hidden="true" />
               <span className="truncate" title={presetDir}>
                 {t('workbench.saveTo')}: {presetDir}

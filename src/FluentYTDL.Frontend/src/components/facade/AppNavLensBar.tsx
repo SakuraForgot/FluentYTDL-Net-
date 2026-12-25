@@ -50,12 +50,12 @@ export function AppNavLensBar<T extends string>({
               role="radio"
               aria-checked={selected}
               onClick={() => onValueChange(item.value)}
-              className={`relative flex cursor-pointer items-center rounded-[5px] font-medium transition-colors duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${
+              className={`relative flex cursor-pointer items-center rounded-[4px] transition-colors duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${
                 isHorizontal
                   ? 'h-9 min-w-[78px] justify-center gap-2 px-3 text-[13px]'
                   : compact
                     ? 'h-9 justify-center px-0'
-                    : 'h-9 w-full justify-start gap-2.5 px-3 text-[13px]'
+                    : 'h-9 w-full justify-start gap-3 px-3 text-[14px]'
               } ${
                 selected
                   ? 'bg-[var(--hover)] text-[var(--text-1)]'
@@ -78,7 +78,7 @@ export function AppNavLensBar<T extends string>({
               {!compact && <span>{item.label}</span>}
               {!compact && item.badge ? (
                 <span
-                  className={`ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-medium ${
+                  className={`ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[12px] font-medium ${
                     item.badgeTone === 'critical'
                       ? 'bg-[var(--critical)] text-white'
                       : 'bg-[var(--accent)] text-[var(--accent-fg)]'
@@ -119,7 +119,7 @@ export function AppNavLensBar<T extends string>({
             aria-label={item.label}
             className={`relative inline-flex cursor-pointer font-medium tracking-[0.01em] whitespace-nowrap transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] [&_svg]:shrink-0 ${
               isHorizontal
-                ? 'h-[50px] min-w-[84px] flex-col items-center justify-center gap-0.5 rounded-full px-4 text-[12.5px]'
+                ? 'h-[50px] min-w-[84px] flex-col items-center justify-center gap-0.5 rounded-full px-4 text-[13px]'
                 : compact
                   ? 'h-10 items-center justify-center rounded-xl px-0'
                   : 'h-10 items-center justify-start gap-2.5 rounded-xl px-3 text-[13px]'
@@ -159,7 +159,7 @@ export function AppNavLensBar<T extends string>({
             {!compact && <span className="relative z-20">{item.label}</span>}
             {!isHorizontal && !compact && item.badge ? (
               <span
-                className={`relative z-20 ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold text-white ${
+                className={`relative z-20 ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[12px] font-semibold text-white ${
                   item.badgeTone === 'critical' ? 'bg-rose-500' : 'bg-[#007aff] dark:bg-[#0a84ff]'
                 }`}
               >

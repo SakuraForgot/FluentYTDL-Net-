@@ -127,6 +127,20 @@ let prefetchRunning = false
 let prefetchTimer: number | null = null
 let activePrefetchRequestId: string | null = null
 let prefetchGeneration = 0
+export function filterPlaylistItems<T extends { title: string; mediaId: string; channelName?: string | null }>(
+  items: readonly T[],
+  search: string,
+): readonly T[] {
+  const q = search.trim().toLowerCase()
+  if (!q) return items
+  return items.filter(
+    (i) =>
+      i.title.toLowerCase().includes(q) ||
+      i.mediaId.toLowerCase().includes(q) ||
+      (i.channelName?.toLowerCase().includes(q) ?? false),
+  )
+}
+
 let visibleRange: [number, number] = [0, 7]
 let pendingStreamItems: MediaSummary[] = []
 let streamRafId: number | null = null
@@ -328,12 +342,7 @@ async function pumpPrefetch(): Promise<void> {
     while (gen === prefetchGeneration) {
       const st = useWorkbenchStore.getState()
       if (st.mode !== 'list' || st.playlistStreaming || st.inspectingLoading || listAuthStale) break
-      const q = st.playlistSearch.trim().toLowerCase()
-      const items = q
-        ? st.playlistItems.filter(
-            (i) => i.title.toLowerCase().includes(q) || i.mediaId.toLowerCase().includes(q) || (i.channelName?.toLowerCase().includes(q) ?? false),
-          )
-        : st.playlistItems
+      const items = filterPlaylistItems(st.playlistItems, st.playlistSearch)
       const [start, end] = visibleRange
       const candidates = items.slice(Math.max(0, start), Math.min(items.length, end + 2))
       const targetItem = candidates.find((it) => !st.itemMediaMap[it.mediaId])
@@ -678,9 +687,16 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   },
 
   togglePlaylistSelectAll: () => {
-    const { playlistItems, playlistSelectedIds } = get()
-    const allSel = playlistItems.length > 0 && playlistSelectedIds.size === playlistItems.length
-    set({ playlistSelectedIds: allSel ? new Set() : new Set(playlistItems.map((i) => i.mediaId)) })
+    // Acts on the rows the user can see: with a filter on, hidden videos keep their state.
+    const { playlistItems, playlistSelectedIds, playlistSearch } = get()
+    const shown = filterPlaylistItems(playlistItems, playlistSearch)
+    const allSel = shown.length > 0 && shown.every((i) => playlistSelectedIds.has(i.mediaId))
+    const next = new Set(playlistSelectedIds)
+    for (const i of shown) {
+      if (allSel) next.delete(i.mediaId)
+      else next.add(i.mediaId)
+    }
+    set({ playlistSelectedIds: next })
     saveCurrentChannelTabSelection()
   },
 

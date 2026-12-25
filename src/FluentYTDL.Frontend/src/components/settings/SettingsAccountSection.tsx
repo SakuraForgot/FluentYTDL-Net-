@@ -17,6 +17,7 @@ import {
   AppInput,
   AppSelect,
   AppSettingCard,
+  AppSettingGroup,
   AppSwitch,
   showToast,
   type SelectOption,
@@ -161,10 +162,7 @@ export function SettingsAccountSection() {
           : t('settings.account.statusNotSignedDesc')
 
         return (
-          <div key={platform} className="flex flex-col gap-2.5">
-            <h2 className="text-sm font-semibold text-[var(--text-2)]">
-              {platform === 'youtube' ? t('settings.account.youtubeGroup') : t('settings.account.xGroup')}
-            </h2>
+          <AppSettingGroup key={platform} title={platform === 'youtube' ? t('settings.account.youtubeGroup') : t('settings.account.xGroup')}>
 
             <AppSettingCard
               icon={<User className="size-4" />}
@@ -222,10 +220,11 @@ export function SettingsAccountSection() {
                 {t('settings.account.pasteImportBtn')}
               </AppButton>
             </AppSettingCard>
-          </div>
+          </AppSettingGroup>
         )
       })}
 
+      <AppSettingGroup>
       <AppSettingCard
         title={t('settings.account.guestTitle')}
         description={t('settings.account.guestDesc')}
@@ -238,6 +237,7 @@ export function SettingsAccountSection() {
           onChange={(v) => void commitCard('guest', (d) => ({ ...d, temporaryAnonymousMode: v }))}
         />
       </AppSettingCard>
+      </AppSettingGroup>
 
       <AppDialog
         open={pasteOpen}
@@ -278,9 +278,9 @@ export function SettingsAccountSection() {
             value={pasteText}
             aria-label={t('settings.account.pasteInputLabel')}
             onChange={(e) => setPasteText(e.target.value)}
-            className="w-full rounded-xl border border-current/15 bg-current/[0.04] p-3 font-mono text-xs outline-none focus:border-[var(--accent)]"
+            className="w-full rounded-xl border border-current/15 bg-current/[0.04] p-3 font-mono text-[12px] outline-none focus:border-[var(--accent)]"
           />
-          {pasteError && <p className="text-xs text-[var(--critical)]">{pasteError}</p>}
+          {pasteError && <p className="text-[12px] text-[var(--critical)]">{pasteError}</p>}
         </div>
       </AppDialog>
     </div>

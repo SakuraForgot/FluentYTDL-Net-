@@ -63,7 +63,7 @@ export function AppAccordion({
           className="overflow-hidden rounded-[6px] border border-[var(--stroke)] bg-[var(--card-solid)] shadow-[var(--shadow-card)]"
         >
           <AccordionHeader className="m-0">
-            <AccordionTrigger className="group flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left text-[13.5px] font-medium text-[var(--text-1)] transition-colors duration-[83ms] ease-linear hover:bg-[var(--hover)] active:bg-[var(--pressed)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]">
+            <AccordionTrigger className="group flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left text-[14px] font-medium text-[var(--text-1)] transition-colors duration-[83ms] ease-linear hover:bg-[var(--hover)] active:bg-[var(--pressed)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]">
               <span className="min-w-0 flex-1">{item.title}</span>
               <ChevronDown
                 aria-hidden="true"

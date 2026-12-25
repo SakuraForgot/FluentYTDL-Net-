@@ -65,7 +65,7 @@ export function NotificationItemsList({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-[13px] font-semibold">{ui.title}</span>
-                  <span className="shrink-0 text-[11px] opacity-55 tabular-nums">
+                  <span className="shrink-0 text-[12px] opacity-55 tabular-nums">
                     {ui.timeText}
                   </span>
                 </div>
@@ -108,7 +108,7 @@ export function NotificationFlyout() {
       <AppPopoverTrigger
         className={
           material === 'fluent'
-            ? 'relative h-9! w-9! px-0!'
+            ? 'relative h-8! w-9! border-transparent! bg-transparent! px-0! hover:bg-[var(--hover)]!'
             : 'relative h-[34px]! w-[34px]! items-center! justify-center! p-0!'
         }
         aria-label={t('nav.notifications')}
@@ -128,7 +128,7 @@ export function NotificationFlyout() {
           <div className="flex items-center gap-2">
             <span className="text-[14px] font-semibold">{t('notifications.title')}</span>
             {unreadCount > 0 && (
-              <span className="rounded-full bg-[#007aff]/15 px-2 py-px text-[11px] font-semibold text-[#007aff] dark:text-[#5cb3ff]">
+              <span className="rounded-full bg-[#007aff]/15 px-2 py-px text-[12px] font-semibold text-[#007aff] dark:text-[#5cb3ff]">
                 {unreadCount}
               </span>
             )}

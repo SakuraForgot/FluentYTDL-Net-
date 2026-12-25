@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react'
+import { createContext, useContext, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu'
 import {
   GlassDropdownMenu,
@@ -9,23 +9,34 @@ import {
 } from '@/components/liquid-glass/glass-dropdown-menu'
 import { useSkinStore } from '@/stores/useSkinStore'
 
+const PlainMenuContext = createContext(false)
+
+/** Real glass grows out of a visible trigger. A `plain` menu (right click) has none, so it is a frosted sheet instead. */
+function useGlassMenu(): boolean {
+  const isGlass = useSkinStore((s) => s.material === 'liquid_glass')
+  return !useContext(PlainMenuContext) && isGlass
+}
+
 export function AppDropdownMenu({
   children,
   over,
   from = 'top',
+  plain = false,
   open,
   onOpenChange,
 }: {
   children: ReactNode
   over?: 'center' | 'edge'
   from?: 'top' | 'bottom'
+  /** For menus without a visible trigger. */
+  plain?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
   const skinMaterial = useSkinStore((s) => s.material)
   const tempo = useSkinStore((s) => s.tempo)
 
-  if (skinMaterial === 'liquid_glass') {
+  if (skinMaterial === 'liquid_glass' && !plain) {
     return (
       <GlassDropdownMenu over={over} from={from} tempo={tempo} open={open} onOpenChange={onOpenChange}>
         {children}
@@ -34,9 +45,11 @@ export function AppDropdownMenu({
   }
 
   return (
-    <Menu open={open} onOpenChange={onOpenChange}>
-      {children}
-    </Menu>
+    <PlainMenuContext.Provider value={plain}>
+      <Menu open={open} onOpenChange={onOpenChange}>
+        {children}
+      </Menu>
+    </PlainMenuContext.Provider>
   )
 }
 
@@ -45,10 +58,10 @@ export function AppDropdownMenuTrigger({
   children,
   ...rest
 }: ComponentPropsWithoutRef<typeof GlassDropdownMenuTrigger>) {
-  const skinMaterial = useSkinStore((s) => s.material)
-  if (skinMaterial === 'liquid_glass') {
+  const glassMenu = useGlassMenu()
+  if (glassMenu) {
     return (
-      <GlassDropdownMenuTrigger className={className} {...rest}>
+      <GlassDropdownMenuTrigger className={`[--glass-tint:#ffffff] dark:[--glass-tint:#2a3142] ${className}`} {...rest}>
         {children}
       </GlassDropdownMenuTrigger>
     )
@@ -63,7 +76,7 @@ export function AppDropdownMenuTrigger({
 
   return (
     <MenuTrigger
-      className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[5px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-3 text-[13px] font-medium text-[var(--text-1)] shadow-[var(--shadow-card)] transition-[background-color,color,opacity] duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:text-[var(--text-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
+      className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-3 text-[14px] text-[var(--text-1)] transition-[background-color,color,opacity] duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:text-[var(--text-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
       {...(domRest as ComponentPropsWithoutRef<typeof MenuTrigger>)}
     >
       {children}
@@ -79,8 +92,8 @@ export function AppDropdownMenuContent({
   sideOffset = 6,
   ...rest
 }: ComponentPropsWithoutRef<typeof GlassDropdownMenuContent>) {
-  const skinMaterial = useSkinStore((s) => s.material)
-  if (skinMaterial === 'liquid_glass') {
+  const glassMenu = useGlassMenu()
+  if (glassMenu) {
     return (
       <GlassDropdownMenuContent side={side} align={align} sideOffset={sideOffset} className={className} {...rest}>
         {children}
@@ -100,7 +113,7 @@ export function AppDropdownMenuContent({
       side={side}
       align={align}
       sideOffset={sideOffset}
-      className={`fluent-flyout-in z-50 min-w-[168px] overflow-hidden rounded-[7px] border border-[var(--stroke-surface)]/40 bg-[var(--flyout-bg)] p-1 text-[var(--text-1)] shadow-[var(--shadow-flyout)] outline-none transition-opacity duration-150 ease-[cubic-bezier(0,0,0,1)] data-[ending-style]:opacity-0 ${className}`}
+      className={`fluent-flyout-in z-50 min-w-[168px] overflow-hidden app-flyout p-1 text-[var(--text-1)] outline-none transition-opacity duration-150 ease-[cubic-bezier(0,0,0,1)] data-[ending-style]:opacity-0 ${className}`}
       {...(domRest as ComponentPropsWithoutRef<typeof MenuContent>)}
     >
       {children}
@@ -114,8 +127,8 @@ export function AppDropdownMenuItem({
   children,
   ...rest
 }: ComponentPropsWithoutRef<typeof GlassDropdownMenuItem>) {
-  const skinMaterial = useSkinStore((s) => s.material)
-  if (skinMaterial === 'liquid_glass') {
+  const glassMenu = useGlassMenu()
+  if (glassMenu) {
     return (
       <GlassDropdownMenuItem destructive={destructive} className={className} {...rest}>
         {children}
@@ -126,7 +139,7 @@ export function AppDropdownMenuItem({
   return (
     <MenuItem
       destructive={destructive}
-      className={`flex h-8 cursor-pointer items-center rounded-[5px] px-2.5 text-[13px] font-medium outline-none transition-colors duration-[83ms] ease-linear hover:bg-[var(--hover)] active:bg-[var(--pressed)] data-[highlighted]:bg-[var(--hover)] data-[disabled]:pointer-events-none data-[disabled]:opacity-40 ${
+      className={`app-flyout-item flex h-8 cursor-pointer items-center rounded-[4px] px-2.5 text-[14px] outline-none transition-colors duration-[83ms] ease-linear hover:bg-[var(--hover)] active:bg-[var(--pressed)] data-[highlighted]:bg-[var(--hover)] data-[disabled]:pointer-events-none data-[disabled]:opacity-40 ${
         destructive ? 'text-[#c42b1c] dark:text-[#ff99a4]' : 'text-[var(--text-1)]'
       } ${className}`}
       {...(rest as ComponentPropsWithoutRef<typeof MenuItem>)}
@@ -140,9 +153,9 @@ export function AppDropdownMenuSeparator({
   className = '',
   ...rest
 }: ComponentPropsWithoutRef<typeof GlassDropdownMenuSeparator>) {
-  const skinMaterial = useSkinStore((s) => s.material)
-  if (skinMaterial === 'liquid_glass') {
+  const glassMenu = useGlassMenu()
+  if (glassMenu) {
     return <GlassDropdownMenuSeparator className={className} {...rest} />
   }
-  return <MenuSeparator className={`my-1 h-px bg-[var(--stroke-divider)] ${className}`} {...(rest as ComponentPropsWithoutRef<typeof MenuSeparator>)} />
+  return <MenuSeparator className={`my-1 h-px bg-[var(--divider)] ${className}`} {...(rest as ComponentPropsWithoutRef<typeof MenuSeparator>)} />
 }

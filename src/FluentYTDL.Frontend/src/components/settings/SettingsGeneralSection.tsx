@@ -30,6 +30,7 @@ import {
   AppButton,
   AppSelect,
   AppSettingCard,
+  AppSettingGroup,
   AppSlider,
   AppSwitch,
   AppTabs,
@@ -116,8 +117,7 @@ export function SettingsGeneralSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.general.appearanceGroup')}</h2>
+      <AppSettingGroup title={t('settings.general.appearanceGroup')}>
 
         <AppSettingCard
           icon={<Palette className="size-4" />}
@@ -158,7 +158,6 @@ export function SettingsGeneralSection() {
         >
           <AppTabs<UiMaterialKind>
             aria-label={t('liquidGlass.materialTitle')}
-            variant="accent"
             options={materialOptions}
             value={skinMaterial}
             size="sm"
@@ -167,8 +166,9 @@ export function SettingsGeneralSection() {
         </AppSettingCard>
 
         {skinMaterial === 'liquid_glass' ? (
-          <div className="flex flex-col gap-2 pl-3 sm:pl-5">
+          <>
             <AppSettingCard
+              nested
               icon={<Layers className="size-4" />}
               title={t('liquidGlass.navLayoutTitle')}
               description={t('liquidGlass.navLayoutDesc')}
@@ -183,6 +183,7 @@ export function SettingsGeneralSection() {
             </AppSettingCard>
 
             <AppSettingCard
+              nested
               icon={<Gauge className="size-4" />}
               title={t('liquidGlass.tempoTitle')}
               description={t('liquidGlass.tempoDesc')}
@@ -197,6 +198,7 @@ export function SettingsGeneralSection() {
             </AppSettingCard>
 
             <AppSettingCard
+              nested
               icon={<Monitor className="size-4" />}
               title={t('liquidGlass.ambientModeTitle')}
               description={t('liquidGlass.ambientModeDesc')}
@@ -211,6 +213,7 @@ export function SettingsGeneralSection() {
             </AppSettingCard>
 
             <AppSettingCard
+              nested
               icon={<RotateCcw className="size-4" />}
               title={t('liquidGlass.resetDefaults')}
               description={t('liquidGlass.resetDesc')}
@@ -219,7 +222,7 @@ export function SettingsGeneralSection() {
                 {t('common.reset')}
               </AppButton>
             </AppSettingCard>
-          </div>
+          </>
         ) : (
           <AppSettingCard
             icon={<Layers className="size-4" />}
@@ -237,10 +240,9 @@ export function SettingsGeneralSection() {
             />
           </AppSettingCard>
         )}
-      </div>
+      </AppSettingGroup>
 
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.general.behaviorGroup')}</h2>
+      <AppSettingGroup title={t('settings.general.behaviorGroup')}>
 
         <AppSettingCard
           icon={<Clipboard className="size-4" />}
@@ -257,8 +259,9 @@ export function SettingsGeneralSection() {
         </AppSettingCard>
 
         {settings.clipboardMonitorEnabled && (
-          <div className="pl-3 sm:pl-5">
+          <>
             <AppSettingCard
+              nested
               icon={<MousePointerClick className="size-4" />}
               title={t('settings.general.clipboardActionTitle')}
               description={t('settings.general.clipboardActionDesc')}
@@ -273,7 +276,7 @@ export function SettingsGeneralSection() {
                 onChange={(v) => void commitCard('clipAction', (d) => ({ ...d, clipboardActionMode: v }))}
               />
             </AppSettingCard>
-          </div>
+          </>
         )}
 
         <AppSettingCard
@@ -327,10 +330,9 @@ export function SettingsGeneralSection() {
             className="w-52"
           />
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
 
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.general.systemGroup')}</h2>
+      <AppSettingGroup title={t('settings.general.systemGroup')}>
 
         <AppSettingCard
           icon={<Monitor className="size-4" />}
@@ -373,7 +375,7 @@ export function SettingsGeneralSection() {
             onChange={(v) => void commitCard('userPath', (d) => ({ ...d, addToolsToUserPath: v }), { toolsInUserPath: v })}
           />
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
     </div>
   )
 }

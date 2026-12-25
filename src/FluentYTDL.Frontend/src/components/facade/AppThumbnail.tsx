@@ -22,9 +22,7 @@ export function AppThumbnail({
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden border border-[var(--border)] bg-[var(--muted)] ${
-        isGlass ? 'shadow-sm' : ''
-      } ${radius} ${className}`}
+      className={`relative shrink-0 overflow-hidden bg-[var(--muted)] ${radius} ${className}`}
       style={{ width, aspectRatio: '16 / 9' }}
     >
       {src && !failed ? (
@@ -38,25 +36,13 @@ export function AppThumbnail({
       ) : (
         <div
           className="grid h-full w-full place-items-center text-[var(--text-3)]"
-          style={{
-            background:
-              'linear-gradient(135deg, rgba(0, 122, 255, 0.14) 0%, rgba(99, 102, 241, 0.14) 55%, rgba(14, 165, 233, 0.12) 100%)',
-          }}
         >
           <Film className="size-5 opacity-75" />
         </div>
       )}
-      {isGlass && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/45 dark:ring-white/15"
-        />
-      )}
       {duration && (
         <span
-          className={`absolute right-1.5 bottom-1.5 px-1.5 py-px font-mono text-[11px] leading-4 font-semibold text-white ${
-            isGlass ? 'rounded-full bg-black/60 backdrop-blur-sm' : 'rounded-[3px] bg-black/75'
-          }`}
+          className={`absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 text-[12px] leading-[17px] text-white tabular-nums`}
         >
           {duration}
         </span>

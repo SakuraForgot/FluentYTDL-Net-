@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import logoUrl from '@/assets/logo.png'
-import { useAppStore } from '@/stores/useAppStore'
 import { useSkinStore } from '@/stores/useSkinStore'
 import { useI18n } from '@/i18n'
 import { isWebViewHost, sendTitlebarRects } from '@/services/hostBridge'
@@ -9,7 +8,6 @@ import { NotificationFlyout } from './NotificationFlyout'
 
 export function TitleBar({ detached = false, detachedTitle }: { detached?: boolean; detachedTitle?: string }) {
   const { t } = useI18n()
-  const activeTab = useAppStore((s) => s.activeTab)
   const material = useSkinStore((s) => s.material)
   const inWebView = isWebViewHost()
   const captionSlotRef = useRef<HTMLDivElement | null>(null)
@@ -41,16 +39,6 @@ export function TitleBar({ detached = false, detachedTitle }: { detached?: boole
     }
   }, [material, inWebView])
 
-  const pageTitle = detached
-    ? (detachedTitle ?? t('common.appName'))
-    : activeTab === 'tasks'
-      ? t('nav.tasks')
-      : activeTab === 'inspector'
-        ? t('nav.inspect')
-        : activeTab === 'settings'
-          ? t('nav.settings')
-          : t('nav.download')
-
   return (
     <header
       className={`drag-region relative z-30 flex ${
@@ -59,17 +47,11 @@ export function TitleBar({ detached = false, detachedTitle }: { detached?: boole
     >
       {/* App brand & current active section */}
       <div className="flex min-w-0 items-center gap-3">
-        <img src={logoUrl} alt="" className="size-6 shrink-0 object-contain" draggable={false} />
+        <img src={logoUrl} alt="" className="size-5 shrink-0 object-contain" draggable={false} />
         <div className="flex items-center gap-2.5 truncate">
-          <span className="text-[14px] leading-none font-semibold tracking-tight text-[var(--text-1)]">
+          <span className="text-[13px] leading-none text-[var(--text-1)]">
             {t('common.appName')}
           </span>
-          {!detached && (
-            <>
-              <span aria-hidden="true" className="text-[var(--text-3)] leading-none">/</span>
-              <span className="text-[15px] leading-none font-semibold text-[var(--text-1)]">{pageTitle}</span>
-            </>
-          )}
           {detached && detachedTitle && (
             <>
               <span aria-hidden="true" className="text-[var(--text-3)] leading-none">/</span>

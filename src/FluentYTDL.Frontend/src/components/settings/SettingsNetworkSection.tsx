@@ -4,7 +4,7 @@ import type { ProxyModeKind } from '@/contracts/generated'
 import { useI18n } from '@/i18n'
 import { enumLabel } from '@/presentation/enums'
 import { useAppStore } from '@/stores/useAppStore'
-import { AppButton, AppInput, AppSelect, AppSettingCard, showToast, type SelectOption } from '@/components/facade'
+import { AppButton, AppInput, AppSelect, AppSettingCard, AppSettingGroup, showToast, type SelectOption } from '@/components/facade'
 import { useSettingsContext } from './settingsContext'
 
 function validateProxyInput(raw: string): boolean {
@@ -68,8 +68,7 @@ export function SettingsNetworkSection() {
   }
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.network.groupTitle')}</h2>
+    <AppSettingGroup title={t('settings.network.groupTitle')}>
 
       <AppSettingCard
         icon={<Globe className="size-4" />}
@@ -88,8 +87,9 @@ export function SettingsNetworkSection() {
       </AppSettingCard>
 
       {(settings.proxyMode === 'http' || settings.proxyMode === 'socks5') && (
-        <div className="pl-3 sm:pl-5">
+        <>
           <AppSettingCard
+            nested
             title={t('settings.network.proxyAddrTitle')}
             description={settings.proxyAddress ?? undefined}
             saved={savedCard === 'proxyAddr'}
@@ -108,7 +108,7 @@ export function SettingsNetworkSection() {
               {t('settings.network.proxyApplyBtn')}
             </AppButton>
           </AppSettingCard>
-        </div>
+        </>
       )}
 
       <AppSettingCard
@@ -158,6 +158,6 @@ export function SettingsNetworkSection() {
           onChange={(v) => void commitCard('retry', (d) => ({ ...d, retryBudget: v }))}
         />
       </AppSettingCard>
-    </div>
+    </AppSettingGroup>
   )
 }

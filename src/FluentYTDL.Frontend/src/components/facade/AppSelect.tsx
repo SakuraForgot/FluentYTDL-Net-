@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Select as SelectRoot, SelectContent, SelectItem, SelectLabel, SelectList, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
 import { ChevronDown } from 'lucide-react'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { useSkinStore } from '@/stores/useSkinStore'
@@ -60,12 +60,13 @@ export function AppSelect<T extends string | number>({
           } [&_[data-glass-host]]:text-[13px]! [&_[data-glass-host]]:leading-none! [&_[data-glass-host]_svg]:size-3.5!`
         : `[&_[data-glass-host]]:h-[36px]! [&_[data-glass-host]]:gap-2! ${
             align === 'center' ? '[&_[data-glass-host]]:px-3!' : '[&_[data-glass-host]]:px-3.5!'
-          } [&_[data-glass-host]]:text-[13.5px]! [&_[data-glass-host]]:leading-none! [&_[data-glass-host]_svg]:size-4!`
+          } [&_[data-glass-host]]:text-[14px]! [&_[data-glass-host]]:leading-none! [&_[data-glass-host]_svg]:size-4!`
     const alignClass =
       align === 'center'
         ? '[&_[data-glass-host]]:justify-center!'
         : '[&_[data-glass-host]]:justify-between!'
     const glassSelectClass = [
+      '[--glass-tint:#ffffff] dark:[--glass-tint:#2a3142]',
       hasCustomWidth ? '' : 'w-auto! min-w-[144px]',
       hideLabel ? 'gap-0! [&>:first-child]:sr-only [&>:first-child]:m-0' : 'gap-1.5!',
       sizeClasses,
@@ -94,7 +95,7 @@ export function AppSelect<T extends string | number>({
   }
 
   return (
-    <FluentSelectFallback
+    <FluentSelect
       value={value}
       options={options}
       onChange={onChange}
@@ -102,13 +103,14 @@ export function AppSelect<T extends string | number>({
       hideLabel={hideLabel}
       size={size}
       align={align}
+      placeholder={placeholder}
       disabled={disabled}
       className={className}
     />
   )
 }
 
-function FluentSelectFallback<T extends string | number>({
+function FluentSelect<T extends string | number>({
   value,
   options,
   onChange,
@@ -116,100 +118,51 @@ function FluentSelectFallback<T extends string | number>({
   hideLabel,
   size = 'md',
   align = 'left',
+  placeholder,
   disabled,
   className = '',
-}: {
-  value: T
-  options: readonly SelectOption<T>[]
-  onChange: (value: T) => void
-  label: string
-  hideLabel?: boolean
-  size?: 'sm' | 'md'
-  align?: 'left' | 'center'
-  disabled?: boolean
-  className?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const current = options.find((o) => o.value === value)
-
-  useEffect(() => {
-    if (!open) return
-    const onDocDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onDocDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDocDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
+}: AppSelectProps<T>) {
+  const centered = align === 'center'
   return (
-    <div ref={wrapRef} className={`relative flex flex-col gap-1.5 ${/(^|\s)w-/.test(className) ? className : `w-56 ${className}`}`}>
-      {!hideLabel && <span className="text-xs font-medium text-[var(--text-2)]">{label}</span>}
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label={label}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className={`flex w-full cursor-pointer items-center rounded-[5px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] font-medium text-[var(--text-1)] transition-colors duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-45 ${
-          align === 'center' ? 'justify-center gap-1.5' : 'justify-between gap-2'
-        } ${
-          size === 'sm'
-            ? align === 'center'
-              ? 'h-7 px-2 text-xs'
-              : 'h-7 px-2.5 text-xs'
-            : align === 'center'
-              ? 'h-8 px-2.5 text-[13px]'
-              : 'h-8 px-3 text-[13px]'
-        }`}
-      >
-        <span className="truncate">{current?.label ?? ''}</span>
-        <ChevronDown className={`size-3.5 text-[var(--text-2)] transition-transform duration-150 ease-[cubic-bezier(0,0,0,1)] ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div
-          role="listbox"
-          aria-label={label}
-          className="fluent-flyout-in absolute top-full right-0 left-0 z-50 mt-1 max-h-64 overflow-y-auto rounded-[7px] border border-[var(--stroke)] bg-[var(--flyout-bg)] p-1 shadow-[var(--shadow-flyout)]"
+    <SelectRoot
+      value={String(value)}
+      placeholder={placeholder}
+      disabled={disabled}
+      onValueChange={(next: unknown) => {
+        const matched = options.find((o) => String(o.value) === next)
+        if (matched && matched.value !== value) onChange(matched.value)
+      }}
+    >
+      <div className={`flex flex-col gap-1.5 ${/(^|\s)w-/.test(className) ? className : `w-52 ${className}`}`}>
+        <SelectLabel className={hideLabel ? 'sr-only' : 'text-[12px] text-[var(--text-2)]'}>{label}</SelectLabel>
+        <SelectTrigger
+          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[4px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] text-[14px] text-[var(--text-1)] outline-none transition-colors duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${
+            size === 'sm' ? 'h-[30px] px-2.5 text-[13px]' : 'h-8 px-3'
+          }`}
         >
-          {options.map((o) => {
-            const active = o.value === value
-            return (
-              <button
-                key={String(o.value)}
-                type="button"
-                role="option"
-                aria-selected={active}
-                disabled={o.disabled}
-                onClick={() => {
-                  onChange(o.value)
-                  setOpen(false)
-                }}
-                className={`relative flex h-8 w-full cursor-pointer items-center rounded-[5px] text-[13px] font-medium transition-colors duration-[83ms] hover:bg-[var(--hover)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] disabled:opacity-40 ${
-                  align === 'center' ? 'justify-center px-2 text-center' : 'pr-3 pl-4 text-left'
-                } ${
-                  active ? 'bg-[var(--hover)] text-[var(--text-1)]' : 'text-[var(--text-1)]'
-                }`}
-              >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-2 bottom-2 left-1 w-[3px] rounded-full border-l-[3px] border-solid border-[var(--accent)]"
-                  />
-                )}
-                <span className="truncate">{o.label}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </div>
+          <SelectValue className="min-w-0 truncate" />
+          <ChevronDown className="size-3.5 shrink-0 text-[var(--text-2)]" aria-hidden="true" />
+        </SelectTrigger>
+      </div>
+      <SelectContent
+        sideOffset={4}
+        className="fluent-flyout-in z-[90] min-w-[var(--anchor-width)] rounded-[8px] border border-[var(--stroke)] bg-[var(--flyout-bg)] p-1 text-[var(--text-1)] shadow-[var(--shadow-flyout)] outline-none"
+      >
+        <SelectList className="max-h-72 overflow-y-auto outline-none">
+          {options.map((o) => (
+            <SelectItem
+              key={String(o.value)}
+              value={String(o.value)}
+              disabled={o.disabled}
+              className={`relative flex h-8 cursor-pointer items-center rounded-[4px] text-[14px] outline-none select-none before:absolute before:left-0 before:h-4 before:w-[3px] before:rounded-full data-[highlighted]:bg-[var(--hover)] data-[selected]:bg-[var(--hover)] data-[selected]:before:bg-[var(--accent)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 ${
+                centered ? 'justify-center px-3 tabular-nums' : 'pr-4 pl-3'
+              }`}
+            >
+              <span className="truncate">{o.label}</span>
+            </SelectItem>
+          ))}
+        </SelectList>
+      </SelectContent>
+    </SelectRoot>
   )
 }

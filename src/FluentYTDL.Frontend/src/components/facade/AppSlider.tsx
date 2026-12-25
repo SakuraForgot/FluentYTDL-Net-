@@ -82,14 +82,14 @@ export function AppSlider({
     return (
       <div className={`flex w-60 max-w-full items-center gap-3 ${className}`}>
         {trackNode}
-        {showValue && <span className="w-7 shrink-0 text-right font-mono text-xs text-[var(--text-2)]">{value}</span>}
+        {showValue && <span className="w-7 shrink-0 text-right font-mono text-[12px] text-[var(--text-2)]">{value}</span>}
       </div>
     )
   }
 
   return (
     <div className={`flex w-64 max-w-full flex-col gap-1.5 ${className}`}>
-      <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
+      <div className="flex items-center justify-between text-[12px] text-[var(--text-2)]">
         <span>{label}</span>
         {showValue && <span className="font-mono">{value}</span>}
       </div>

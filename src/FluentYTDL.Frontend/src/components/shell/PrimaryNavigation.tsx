@@ -51,7 +51,7 @@ export function PrimaryNavigation() {
     <aside
       aria-label={t('nav.landmark')}
       className={`relative z-20 flex shrink-0 flex-col gap-2 px-3 pb-3 transition-[width] duration-200 ${
-        compact ? 'w-[74px]' : 'w-[214px]'
+        compact ? 'w-[64px]' : 'w-[200px]'
       }`}
     >
       <div className="flex-1">
@@ -78,12 +78,12 @@ export function PrimaryNavigation() {
         </div>
         <AppButton
           size="sm"
-          variant="clear"
+          variant="subtle"
           pull={false}
           aria-label={t('nav.toggle')}
           aria-expanded={!compact}
           onClick={() => setCompact((c) => !c)}
-          className="size-10! rounded-xl! px-0!"
+          className="size-9! px-0!"
         >
           {compact ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
         </AppButton>

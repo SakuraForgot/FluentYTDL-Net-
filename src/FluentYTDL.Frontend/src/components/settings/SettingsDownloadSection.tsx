@@ -16,6 +16,7 @@ import {
   AppInput,
   AppSelect,
   AppSettingCard,
+  AppSettingGroup,
   AppSwitch,
   type SelectOption,
 } from '@/components/facade'
@@ -122,8 +123,7 @@ export function SettingsDownloadSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.download.saveGroup')}</h2>
+      <AppSettingGroup title={t('settings.download.saveGroup')}>
 
         <AppSettingCard
           icon={<Folder className="size-4" />}
@@ -199,10 +199,9 @@ export function SettingsDownloadSection() {
             }}
           />
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
 
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.download.defaultsGroup')}</h2>
+      <AppSettingGroup title={t('settings.download.defaultsGroup')}>
 
         <AppSettingCard
           icon={<SlidersHorizontal className="size-4" />}
@@ -298,10 +297,9 @@ export function SettingsDownloadSection() {
             }
           />
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
 
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.download.playlistGroup')}</h2>
+      <AppSettingGroup title={t('settings.download.playlistGroup')}>
 
         <AppSettingCard
           icon={<ListChecks className="size-4" />}
@@ -342,7 +340,7 @@ export function SettingsDownloadSection() {
             onChange={(v) => void commitCard('conc', (d) => ({ ...d, maxConcurrentDownloads: v }))}
           />
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
     </div>
   )
 }

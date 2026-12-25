@@ -15,10 +15,10 @@ import { useAppStore } from '@/stores/useAppStore'
 import { useTasksStore } from '@/stores/useTasksStore'
 import {
   AppButton,
-  AppCard,
   AppInput,
   AppQualityBadge,
   AppSettingCard,
+  AppSettingGroup,
   AppTabs,
   showToast,
 } from '@/components/facade'
@@ -84,8 +84,7 @@ export function SettingsDiagSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.diag.groupTitle')}</h2>
+      <AppSettingGroup title={t('settings.diag.groupTitle')}>
         <AppSettingCard
           icon={<Bug className="size-4" />}
           title={t('settings.diag.exportTitle')}
@@ -104,30 +103,29 @@ export function SettingsDiagSection() {
             {t('settings.diag.openLogsBtn')}
           </AppButton>
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
 
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.diag.taskErrorsGroup')}</h2>
+      <AppSettingGroup title={t('settings.diag.taskErrorsGroup')}>
         {issues.length === 0 ? (
-          <AppCard className="p-4 text-xs text-[var(--text-2)]">{t('settings.diag.taskErrorsEmpty')}</AppCard>
+          <div className="px-4 py-3.5 text-[13px] text-[var(--text-2)]">{t('settings.diag.taskErrorsEmpty')}</div>
         ) : (
           issues.map(({ task, problem }) => (
-            <AppCard key={task.id} className="flex flex-wrap items-center justify-between gap-2 p-3.5">
+            <div key={task.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13.5px] font-medium text-[var(--text-1)]">{task.title}</div>
-                <div className="text-xs text-[var(--critical)]">{problem?.what}</div>
+                <div className="truncate text-[14px] font-medium text-[var(--text-1)]">{task.title}</div>
+                <div className="text-[12px] text-[var(--critical)]">{problem?.what}</div>
               </div>
               <AppButton size="sm" variant="subtle" onClick={() => navigateTo('tasks')}>
                 {t('settings.diag.viewInTasksBtn')}
               </AppButton>
-            </AppCard>
+            </div>
           ))
         )}
-      </div>
+      </AppSettingGroup>
 
-      <div className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.diag.logsGroup')}</h2>
+      <AppSettingGroup
+        title={t('settings.diag.logsGroup')}
+        actions={
           <div className="flex flex-wrap items-center gap-2">
             <AppTabs<LogFilter>
               aria-label={t('settings.diag.levelFilterLabel')}
@@ -150,31 +148,29 @@ export function SettingsDiagSection() {
               className="w-48"
             />
           </div>
-        </div>
-
-        <AppCard className="p-1">
-          <div className="max-h-[340px] divide-y divide-[var(--divider)] overflow-y-auto rounded-xl">
+        }
+      >
+          <div className="max-h-[340px] divide-y divide-[var(--divider)] overflow-y-auto">
             {filteredLogs.length === 0 ? (
-              <div className="p-6 text-center text-xs text-[var(--text-2)]">{t('settings.diag.logsEmpty')}</div>
+              <div className="p-6 text-center text-[12px] text-[var(--text-2)]">{t('settings.diag.logsEmpty')}</div>
             ) : (
               filteredLogs.map((entry) => {
                 const tone: BadgeTone =
                   entry.level === 'error' ? 'red' : entry.level === 'warning' ? 'orange' : entry.level === 'info' ? 'blue' : 'gray'
                 return (
-                  <div key={entry.seq} className="flex items-start gap-2.5 px-3 py-2 text-xs">
-                    <span className="shrink-0 font-mono text-[11px] text-[var(--text-3)] tabular-nums">
+                  <div key={entry.seq} className="flex items-start gap-2.5 px-3 py-2 text-[12px]">
+                    <span className="shrink-0 font-mono text-[12px] text-[var(--text-3)] tabular-nums">
                       {formatTime(entry.timestampUtc)}
                     </span>
                     <AppQualityBadge badge={{ key: 'lvl', text: entry.level.toUpperCase(), tone }} compact />
-                    <span className="shrink-0 font-mono text-[11px] text-[var(--text-2)]">[{entry.category}]</span>
+                    <span className="shrink-0 font-mono text-[12px] text-[var(--text-2)]">[{entry.category}]</span>
                     <span className="min-w-0 flex-1 break-words text-[var(--text-1)]">{entry.message}</span>
                   </div>
                 )
               })
             )}
           </div>
-        </AppCard>
-      </div>
+      </AppSettingGroup>
     </div>
   )
 }

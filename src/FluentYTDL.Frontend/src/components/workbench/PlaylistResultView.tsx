@@ -1,31 +1,33 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, Search, SlidersHorizontal, Square } from 'lucide-react'
+import { ArrowLeft, Search, Square } from 'lucide-react'
 import type { ChannelTabKind, PickFileSystemRequest, PickFileSystemResponse } from '@/contracts/generated'
-import { cloneConfig, isVideoDeliver } from '@/domain/mediaConfig'
-import { estimateBlind, estimatePlanSize, selectedAudio, selectedVideo } from '@/domain/mediaFacts'
+import { cloneConfig } from '@/domain/mediaConfig'
+import { estimateBlind, estimatePlanSize } from '@/domain/mediaFacts'
 import { resolvePlanNoteAction } from '@/domain/planActions'
 import { useI18n } from '@/i18n'
 import { presentRpcError } from '@/presentation/diagnostics'
-import { enumLabel, tierCapLabel } from '@/presentation/enums'
-import { formatApproxBytes, formatClock } from '@/presentation/format'
+import { formatApproxBytes } from '@/presentation/format'
 import { invokeCommand } from '@/services/hostBridge'
 import { useAppStore } from '@/stores/useAppStore'
 import { useTasksStore } from '@/stores/useTasksStore'
-import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
+import { filterPlaylistItems, useWorkbenchStore } from '@/stores/useWorkbenchStore'
 import {
   AppButton,
   AppCard,
   AppCheckbox,
   AppInfoBar,
   AppInput,
-  AppQualityBadge,
   AppTabs,
   AppThumbnail,
+  VirtualRows,
   showToast,
 } from '@/components/facade'
 import { DownloadOptionsBar } from './DownloadOptionsBar'
 import { DownloadSummaryCard } from './DownloadSummaryCard'
 import { PlaylistItemDrawer } from './PlaylistItemDrawer'
+import { PlaylistRow } from './PlaylistRow'
+
+const playlistKey = (item: { mediaId: string }) => item.mediaId
 
 export function PlaylistResultView() {
   const { t } = useI18n()
@@ -67,24 +69,23 @@ export function PlaylistResultView() {
     (isGuestNow !== listResolvedAsGuest || (!isGuestNow && listResolvedProfileId !== currentProfId))
 
   const setPlaylistSearch = useWorkbenchStore((s) => s.setPlaylistSearch)
-  const togglePlaylistSelect = useWorkbenchStore((s) => s.togglePlaylistSelect)
+  const setVisibleRange = useWorkbenchStore((s) => s.setVisibleRange)
+  const errorText = useWorkbenchStore((s) => s.errorText)
   const togglePlaylistSelectAll = useWorkbenchStore((s) => s.togglePlaylistSelectAll)
   const updateBatchConfig = useWorkbenchStore((s) => s.updateBatchConfig)
   const switchChannelTab = useWorkbenchStore((s) => s.switchChannelTab)
   const switchCompoundScope = useWorkbenchStore((s) => s.switchCompoundScope)
   const cancelPlaylistStream = useWorkbenchStore((s) => s.cancelPlaylistStream)
-  const inspectPlaylistItem = useWorkbenchStore((s) => s.inspectPlaylistItem)
   const enqueueSelectedListItems = useWorkbenchStore((s) => s.enqueueSelectedListItems)
   const reparseCurrentList = useWorkbenchStore((s) => s.reparseCurrentList)
   const resetWorkspace = useWorkbenchStore((s) => s.resetWorkspace)
 
   const [enqueueBusy, setEnqueueBusy] = useState(false)
 
-  const filteredItems = useMemo(() => {
-    const q = playlistSearch.trim().toLowerCase()
-    if (!q) return playlistItems
-    return playlistItems.filter((item) => item.title.toLowerCase().includes(q))
-  }, [playlistItems, playlistSearch])
+  const filteredItems = useMemo(
+    () => filterPlaylistItems(playlistItems, playlistSearch),
+    [playlistItems, playlistSearch],
+  )
 
   const allSelected =
     filteredItems.length > 0 && filteredItems.every((it) => playlistSelectedIds.has(it.mediaId))
@@ -161,7 +162,7 @@ export function PlaylistResultView() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-4">
       {listAuthStale && (
         <AppInfoBar
           tone="info"
@@ -176,13 +177,26 @@ export function PlaylistResultView() {
         />
       )}
 
-      <AppCard variant="glass" blur={6} tint={0.62} className="p-4">
+      {errorText && (
+        <AppInfoBar
+          tone="critical"
+          title={t('workbench.extractFailedTitle')}
+          message={errorText}
+          actions={
+            <AppButton size="sm" onClick={() => void reparseCurrentList()}>
+              {t('workbench.reparseNow')}
+            </AppButton>
+          }
+        />
+      )}
+
+      <AppCard className="p-4">
         <div className="flex flex-wrap items-center gap-4">
           <AppThumbnail src={heroThumb} width={160} />
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <h2 className="truncate text-[17px] font-semibold text-[var(--text-1)]">{displayTitle}</h2>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-2)]">
               <span>
                 {listKind === 'channel'
                   ? t('workbench.channelSource')
@@ -251,8 +265,8 @@ export function PlaylistResultView() {
 
       <AppCard className="p-4">
         <div className="mb-2.5 flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold">{t('workbench.listBarTitle')}</span>
-          <span className="text-xs text-[var(--text-2)]">
+          <span className="text-[13px] font-semibold">{t('workbench.listBarTitle')}</span>
+          <span className="text-[12px] text-[var(--text-2)]">
             {t('workbench.listBarDesc')}
             {customCount > 0 ? t('workbench.listBarCustomized', { count: customCount }) : ''}
           </span>
@@ -266,16 +280,15 @@ export function PlaylistResultView() {
         />
       </AppCard>
 
-      <AppCard className="p-3.5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <AppCard className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <AppCheckbox
               checked={allSelected ? true : someSelected ? 'indeterminate' : false}
               onChange={togglePlaylistSelectAll}
               label={t('workbench.selectAll')}
-              size="sm"
             />
-            <span className="text-xs text-[var(--text-2)] tabular-nums">
+            <span className="text-[12px] text-[var(--text-2)] tabular-nums">
               {t('workbench.selectedSummary', { selected: playlistSelectedIds.size, total: playlistItems.length })}
               {' · '}
               {t('workbench.selectedEstimate', { size: formatApproxBytes(selectedTotalBytes) })}
@@ -293,64 +306,27 @@ export function PlaylistResultView() {
         </div>
 
         {filteredItems.length === 0 ? (
-          <div className="py-10 text-center text-sm text-[var(--text-2)]">
+          <div className="py-10 text-center text-[13px] text-[var(--text-2)]">
             {playlistItems.length === 0 ? t('workbench.playlistEmpty') : t('workbench.listEmpty')}
           </div>
         ) : (
-          <div className="flex max-h-[520px] flex-col divide-y divide-[var(--divider)] overflow-y-auto">
-            {filteredItems.map((item) => {
-              const checked = playlistSelectedIds.has(item.mediaId)
-              const override = itemOverrides[item.mediaId]
-              const cfg = override ?? batchConfig
-              const media = itemMediaMap[item.mediaId]
-              const plan = itemPlanMap[item.mediaId]
-              const v = media && plan ? selectedVideo(media, plan) : undefined
-              const a = media && plan ? selectedAudio(media, plan)[0] : undefined
-              const specLabel = isVideoDeliver(cfg.deliver)
-                ? v
-                  ? `${v.nominalTier}p`
-                  : tierCapLabel(cfg.tier)
-                : enumLabel('Deliver', cfg.deliver)
-              const estBytes = media && plan
-                ? estimatePlanSize(media, plan, cfg)
-                : estimateBlind(cfg, item.durationSeconds, null)
-
-              return (
-                <div
-                  key={item.mediaId}
-                  className="flex items-center gap-3 px-2 py-2.5 transition-colors hover:bg-[var(--overlay-hover)]"
-                >
-                  <AppCheckbox
-                    checked={checked}
-                    ariaLabel={t('workbench.selectRow', { title: item.title })}
-                    onChange={() => togglePlaylistSelect(item.mediaId)}
-                    size="sm"
-                  />
-                  <AppThumbnail src={item.previewThumbnailUrl} width={96} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13.5px] font-medium text-[var(--text-1)]">{item.title}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      {item.durationSeconds && <span className="tabular-nums">{formatClock(item.durationSeconds)}</span>}
-                      <span>{specLabel}</span>
-                      {a?.audioBitrateKbps && <span>· {Math.round(a.audioBitrateKbps)} kbps</span>}
-                      <span className="tabular-nums">· {formatApproxBytes(estBytes)}</span>
-                      {override && (
-                        <AppQualityBadge badge={{ key: 'custom', text: t('workbench.rowCustomBadge'), tone: 'purple' }} compact />
-                      )}
-                    </div>
-                  </div>
-                  <AppButton
-                    size="sm"
-                    variant="subtle"
-                    icon={<SlidersHorizontal className="size-3.5" />}
-                    onClick={() => void inspectPlaylistItem(item)}
-                  >
-                    {t('receipt.compactDetails')}
-                  </AppButton>
-                </div>
-              )
-            })}
-          </div>
+          <VirtualRows
+            items={filteredItems}
+            getKey={playlistKey}
+            estimateSize={74}
+            onRangeChange={setVisibleRange}
+            className="border-t border-[var(--divider)]"
+            renderRow={(item) => (
+              <PlaylistRow
+                item={item}
+                checked={playlistSelectedIds.has(item.mediaId)}
+                override={itemOverrides[item.mediaId]}
+                batchConfig={batchConfig}
+                media={itemMediaMap[item.mediaId]}
+                plan={itemPlanMap[item.mediaId]}
+              />
+            )}
+          />
         )}
       </AppCard>
 

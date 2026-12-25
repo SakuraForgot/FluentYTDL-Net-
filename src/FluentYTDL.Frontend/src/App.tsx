@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { followGlass } from '@/components/liquid-glass'
-import { AppButton, AppCard, AppToaster } from '@/components/facade'
+import { ActionBarSlot, AppButton, AppCard, AppToaster } from '@/components/facade'
 import { useI18n } from '@/i18n'
 import { sendChromeReady } from '@/services/hostBridge'
 import { useAppStore } from '@/stores/useAppStore'
@@ -144,15 +144,13 @@ export default function App() {
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {!isBottomDock && <PrimaryNavigation />}
 
-            <main
-              className={`min-h-0 flex-1 overflow-y-auto px-5 pt-4 sm:px-7 ${
-                material === 'fluent'
-                  ? 'rounded-tl-[8px] border-t border-l border-[var(--stroke)] bg-[var(--surface)] pb-4 scroll-pb-28'
-                  : isBottomDock
-                    ? 'pb-[92px] scroll-pb-48'
-                    : 'pb-4 scroll-pb-28'
+            <div
+              data-nav={material === 'fluent' ? undefined : isBottomDock ? 'dock' : 'rail'}
+              className={`app-stage relative flex min-w-0 flex-1 flex-col ${
+                material === 'fluent' ? 'overflow-hidden rounded-tl-[8px] border-t border-l border-[var(--stroke)] bg-[var(--surface)]' : ''
               }`}
             >
+            <main className="app-main relative min-h-0 flex-1 overflow-y-auto px-5 pt-6 [scrollbar-gutter:stable] sm:px-7">
               <div className="mx-auto flex min-h-full w-full max-w-[1280px] flex-col gap-4">
                 <GlobalBanners />
 
@@ -174,6 +172,8 @@ export default function App() {
                 )}
               </div>
             </main>
+            <ActionBarSlot />
+            </div>
           </div>
         )}
 

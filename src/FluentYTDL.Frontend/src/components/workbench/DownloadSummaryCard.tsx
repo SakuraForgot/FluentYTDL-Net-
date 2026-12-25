@@ -9,16 +9,15 @@ import {
   selectedVideo,
 } from '@/domain/mediaFacts'
 import { useI18n } from '@/i18n'
-import type { QualityBadgeSpec } from '@/presentation/badges'
 import { presentBlockedReason } from '@/presentation/diagnostics'
 import { audioCodecLabel, enumLabel, languageName, roleLabel } from '@/presentation/enums'
 import { formatApproxBytes, formatClock } from '@/presentation/format'
 import { useAppStore } from '@/stores/useAppStore'
 import { useSkinStore } from '@/stores/useSkinStore'
 import {
+  ActionBar,
   AppActionButton,
   AppCard,
-  AppQualityBadge,
 } from '@/components/facade'
 
 export function DownloadSummaryCard({
@@ -46,8 +45,7 @@ export function DownloadSummaryCard({
   const { t } = useI18n()
   const settings = useAppStore((s) => s.settings)
   const defaultDownloadDir = useAppStore((s) => s.defaultDownloadDir)
-  const skinMaterial = useSkinStore((s) => s.material)
-  const navLayout = useSkinStore((s) => s.navLayout)
+  const isGlass = useSkinStore((s) => s.material === 'liquid_glass')
 
   const isBlind = plan?.factsState === 'deferred_blind_preset' || !media
   const blocked = Boolean(plan && !plan.isExecutable)
@@ -67,16 +65,6 @@ export function DownloadSummaryCard({
       : estSize > 0
         ? formatApproxBytes(estSize)
         : t('receipt.blockedSize')
-
-  const extBadgeTone: QualityBadgeSpec['tone'] = blocked
-    ? 'red'
-    : config.deliver === 'audio'
-      ? 'green'
-      : config.deliver === 'subs'
-        ? 'purple'
-        : config.deliver === 'cover'
-          ? 'gold'
-          : 'blue'
 
   const compactParts: string[] = []
   if (blocked && plan?.blockedReasonCode) {
@@ -135,57 +123,46 @@ export function DownloadSummaryCard({
   }
 
   const outputDir = config.outputDir || settings?.defaultPreset.outputDirectory || defaultDownloadDir
-  const isBottomDock = !inDrawer && skinMaterial === 'liquid_glass' && navLayout === 'bottom_dock'
-  const stickyDockClass = inDrawer
-    ? 'w-full'
-    : `sticky bottom-0 z-30 mt-auto w-full pt-1`
 
-  return (
-    <div className={stickyDockClass} data-bottom-dock={isBottomDock ? 'true' : undefined}>
-      <AppCard
-        variant="glass"
-        blur={inDrawer ? 8 : 12}
-        tint={inDrawer ? 0.78 : 0.88}
-        className="p-4 shadow-[var(--shadow-dock,var(--shadow-flyout))]"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <AppQualityBadge badge={{ key: 'ext', text: resolvedExt, tone: extBadgeTone }} />
-              <span className="truncate text-[14px] font-semibold text-[var(--text-1)]">{title}</span>
-              <span className="text-[13px] font-medium text-[var(--text-2)] tabular-nums">· {sizeDisplay}</span>
-            </div>
-
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--text-2)]">
-              <span>{compactParts.join(' · ') || t('receipt.liveHint')}</span>
-              <span className="inline-flex items-center gap-1.5">
-                <Folder className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="max-w-[420px] truncate sm:max-w-[520px]" title={outputDir}>
-                  {t('receipt.saveTo')}: {outputDir}
-                </span>
-                <button
-                  type="button"
-                  onClick={onChangeDir}
-                  className="cursor-pointer font-medium text-[var(--accent-text)] hover:underline"
-                >
-                  {t('common.change')}
-                </button>
-              </span>
-            </div>
-          </div>
-
-          <AppActionButton
-            material="tinted"
-            size="md"
-            disabled={blocked || busy}
-            icon={<Download className="size-4" />}
-            pendingLabel={t('common.loading')}
-            onAction={() => onDownload()}
-          >
-            {downloadLabel || t('receipt.download')}
-          </AppActionButton>
+  const bar = (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 text-[14px] text-[var(--text-1)]">
+          <span className="truncate font-semibold">{title}</span>
+          <span className="shrink-0 tabular-nums">{sizeDisplay}</span>
         </div>
-      </AppCard>
+        <div className="flex min-w-0 items-center gap-2 text-[12px] text-[var(--text-2)]">
+          <span className={`shrink-0 ${blocked ? 'text-[var(--critical)]' : ''}`}>
+            {[isBlind ? null : resolvedExt, ...compactParts].filter(Boolean).join(' · ') || t('receipt.liveHint')}
+          </span>
+          <Folder className="ml-2 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 truncate" title={outputDir}>
+            {outputDir}
+          </span>
+          <button
+            type="button"
+            onClick={onChangeDir}
+            className="shrink-0 cursor-pointer text-[var(--accent-text)] hover:underline"
+          >
+            {t('common.change')}
+          </button>
+        </div>
+      </div>
+
+      {/* The drawer's footer already has the button. */}
+      {!inDrawer && <AppActionButton
+        material="tinted"
+        size={isGlass ? 'md' : 'lg'}
+        disabled={blocked || busy}
+        icon={<Download className="size-4" />}
+        pendingLabel={t('common.loading')}
+        onAction={() => onDownload()}
+      >
+        {downloadLabel || t('receipt.download')}
+      </AppActionButton>}
     </div>
   )
+
+  if (inDrawer) return bar
+  return <ActionBar>{isGlass ? <AppCard variant="glass" blur={12} tint={0.82} className="px-5 py-3">{bar}</AppCard> : bar}</ActionBar>
 }

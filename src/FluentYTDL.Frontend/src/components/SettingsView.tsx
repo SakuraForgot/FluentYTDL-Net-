@@ -54,11 +54,11 @@ export function SettingsView() {
 
   return (
     <SettingsProvider>
-      <section className="mx-auto flex w-full max-w-[1100px] flex-col gap-5">
+      <section className="mx-auto flex w-full max-w-[1040px] flex-col gap-5">
         <h1 className="text-[24px] font-semibold tracking-tight text-[var(--text-1)]">{t('settings.title')}</h1>
 
         <div className="flex flex-col items-start gap-6 md:flex-row">
-          <div className="w-full shrink-0 md:sticky md:top-2 md:w-[216px]">
+          <div className="w-full shrink-0 md:sticky md:top-2 md:w-[184px]">
             <AppTabs<SettingsSection>
               aria-label={t('settings.navLabel')}
               orientation="vertical"

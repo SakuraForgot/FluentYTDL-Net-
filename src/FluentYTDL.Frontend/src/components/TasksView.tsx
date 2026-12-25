@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { GlassCounter } from '@/components/liquid-glass'
 import {
   ArrowDown,
@@ -54,6 +54,7 @@ import {
 } from '@/stores/useTasksStore'
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
 import {
+  ActionBar,
   AppButton,
   AppButtonGroup,
   AppButtonGroupItem,
@@ -72,9 +73,14 @@ import {
   AppSelect,
   AppTabs,
   AppThumbnail,
+  VirtualRows,
   showToast,
   type SelectOption,
 } from '@/components/facade'
+import { TaskMenu, type TaskMenuTarget } from './tasks/TaskMenu'
+import { TaskRow } from './tasks/TaskRow'
+
+const taskKey = (task: TaskRecord) => task.id
 
 export function TasksView() {
   const { t } = useI18n()
@@ -114,6 +120,8 @@ export function TasksView() {
   const [rememberChoice, setRememberChoice] = useState(false)
   const [barRendered, setBarRendered] = useState(selecting)
   const [barClosing, setBarClosing] = useState(false)
+  const [menuTarget, setMenuTarget] = useState<TaskMenuTarget | null>(null)
+  const closeMenu = useCallback(() => setMenuTarget(null), [])
 
   useEffect(() => {
     if (selecting) {
@@ -143,7 +151,11 @@ export function TasksView() {
 
   const counts = computeTaskCounts(tasks)
   const filtered = filterTaskList(tasks, filterGroup, searchQuery)
-  const queuedIds = tasks.filter((x) => x.status === 'queued').map((x) => x.id)
+  // The engine starts the oldest queued task first; the list shows newest first.
+  const queuePositions = useMemo(() => {
+    const queued = tasks.filter((x) => x.status === 'queued').reverse()
+    return new Map(queued.map((x, i) => [x.id, i + 1]))
+  }, [tasks])
 
   const filterOptions: { value: TaskFilterGroup; label: string }[] = [
     { value: 'all', label: `${t('tasks.groupAll')} (${counts.all})` },
@@ -161,47 +173,6 @@ export function TasksView() {
     if (!settings) return
     try {
       await saveSettings({ ...settings, maxConcurrentDownloads: val })
-    } catch (err) {
-      showToast(presentRpcError(err), 'critical')
-    }
-  }
-
-  async function copyLink(url: string) {
-    try {
-      await navigator.clipboard.writeText(url)
-      showToast(t('common.copied'), 'success')
-    } catch {
-      showToast(t('common.copyFailed'), 'info')
-    }
-  }
-
-  async function exportReport(task: TaskRecord) {
-    try {
-      const picked = await invokeCommand<PickFileSystemRequest, PickFileSystemResponse>('dialog.pick_fs', {
-        mode: 'save_file',
-        title: t('tasks.exportReportTitle'),
-        initialDirectory: null,
-        filter: 'ZIP (*.zip)|*.zip',
-        defaultFileName: `fluentytdl_report_${task.id}.zip`,
-      })
-      if (picked.cancelled || !picked.selectedPath) return
-      const res = await invokeCommand<ExportBugBundleRequest, ExportPathResponse>('diagnostics.export_bug_bundle', {
-        outputZipPath: picked.selectedPath,
-        focusTaskId: task.id,
-      })
-      showToast(t('tasks.exportSavedToast', { path: res.outputPath }), 'success')
-    } catch (err) {
-      showToast(presentRpcError(err), 'critical')
-    }
-  }
-
-  async function handleFix(task: TaskRecord, fixCode: string) {
-    try {
-      const res = await executeFixAction(task, fixCode)
-      if (res === 'retried') {
-        if (filterGroup === 'completed' || filterGroup === 'attention') setFilterGroup('all')
-        showToast(t('tasks.requeuedToast'), 'success')
-      }
     } catch (err) {
       showToast(presentRpcError(err), 'critical')
     }
@@ -268,7 +239,7 @@ export function TasksView() {
   const showGoDownload = !hasSearch && tasks.length === 0
 
   return (
-    <section className="mx-auto flex w-full max-w-[940px] flex-1 flex-col gap-4 px-2 sm:px-4">
+    <section className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-[24px] font-semibold tracking-tight text-[var(--text-1)]">{t('tasks.title')}</h1>
@@ -292,7 +263,7 @@ export function TasksView() {
           />
 
           <div className="flex items-center gap-2">
-            <span className="text-xs leading-none font-medium text-[var(--text-2)]">{t('tasks.concurrency')}</span>
+            <span className="text-[12px] leading-none font-medium text-[var(--text-2)]">{t('tasks.concurrency')}</span>
             <AppSelect
               hideLabel
               size="sm"
@@ -305,7 +276,7 @@ export function TasksView() {
             />
           </div>
 
-          <AppButtonGroup aria-label={t('tasks.batchToolbarLabel')} size="sm">
+          <AppButtonGroup aria-label={t('tasks.batchToolbarLabel')}>
             <AppButtonGroupItem disabled={!canPauseOrResumeAll} onClick={() => void pauseOrResumeAll()}>
               <span className="inline-flex items-center gap-1.5">
                 {counts.anyRunning ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
@@ -333,7 +304,7 @@ export function TasksView() {
           >
             {emptyIcon}
           </div>
-          <p className="text-sm font-medium text-[var(--text-2)]">{emptyText}</p>
+          <p className="text-[13px] font-medium text-[var(--text-2)]">{emptyText}</p>
           {showGoDownload && (
             <AppButton variant="accent" size="sm" onClick={() => navigateTo('workbench')}>
               {t('tasks.goDownload')}
@@ -341,278 +312,49 @@ export function TasksView() {
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-2.5">
-          {filtered.map((task) => {
-            const running = isTaskActiveStatus(task)
-            const paused = task.status === 'paused' || task.status === 'interrupted'
-            const attention = task.status === 'failed' || task.status === 'attention_needed'
-            const missing = isTaskFileMissing(task)
-            const expanded = expandedIds.has(task.id)
-            const problem = attention || expanded ? presentDiagnosis(task.diagnosisJson, task.statusDetailCode) : null
-            const planBadges = taskPlanBadges(task)
-            const streamBadge = taskStreamBadge(task, t)
-            const extLabel = taskExtensionLabel(task)
-            const queuePos = task.status === 'queued' ? queuedIds.indexOf(task.id) + 1 : 0
-            const pct = Math.round(Math.max(0, Math.min(1, task.progressRatio)) * 100)
-            const primaryArt = taskPrimaryArtifact(task)
-            const hasFile = Boolean(primaryArt?.existsOnDisk)
-            const selected = selectedIds.has(task.id)
+        <AppCard className="overflow-hidden">
+          <VirtualRows
+            items={filtered}
+            getKey={taskKey}
+            estimateSize={88}
+            renderRow={(task) => (
+              <TaskRow
+                task={task}
+                queuePosition={queuePositions.get(task.id) ?? 0}
+                expanded={expandedIds.has(task.id)}
+                selecting={selecting}
+                selected={selectedIds.has(task.id)}
+                onOpenMenu={setMenuTarget}
+              />
+            )}
+          />
+        </AppCard>
+      )}
 
-            return (
-              <AppCard
-                key={task.id}
-                variant="panel"
-                onClick={(e) => {
-                  if (selecting || e.shiftKey || e.ctrlKey || e.metaKey) {
-                    handleRowSelectClick(task, e.shiftKey, e.ctrlKey || e.metaKey)
-                  }
-                }}
-                className={`${skinMaterial === 'liquid_glass' ? 'rounded-2xl! px-4 py-3' : 'px-4 py-3'} transition-colors ${
-                  selecting ? 'cursor-pointer' : ''
-                } ${selecting && selected ? 'bg-[var(--accent-soft)]/45 ring-2 ring-[var(--accent)]/60' : ''}`}
-              >
-                <div className="flex flex-wrap items-center gap-3.5 sm:gap-4">
-                  {selecting && (
-                    <div className="flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
-                      <AppCheckbox
-                        checked={selected}
-                        ariaLabel={t('tasks.selectTaskAria', { title: task.title })}
-                        onChange={() => toggleTaskSelected(task.id)}
-                        size="sm"
-                      />
-                    </div>
-                  )}
-
-                  <div className={missing ? 'shrink-0 opacity-60' : 'shrink-0'}>
-                    <AppThumbnail
-                      src={taskThumbnailUrl(task)}
-                      width={140}
-                      duration={task.durationSeconds ? formatClock(task.durationSeconds) : null}
-                    />
-                  </div>
-
-                  <div className={`min-w-0 flex-1 space-y-1.5 ${missing ? 'opacity-60' : ''}`}>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-[14.5px] leading-snug font-semibold text-[var(--text-1)]">{task.title}</span>
-                      {extLabel && <AppQualityBadge badge={{ key: 'ext', text: extLabel, tone: 'gray' }} compact />}
-                      {planBadges.map((b) => (
-                        <AppQualityBadge key={`${b.key}-${b.text}`} badge={b} compact />
-                      ))}
-                      {streamBadge && <AppQualityBadge badge={streamBadge} compact />}
-                    </div>
-
-                    {(running || paused || attention) && (
-                      <AppProgressBar
-                        value={pct}
-                        indeterminate={task.status === 'queued' || task.status === 'extracting'}
-                        tone={attention ? 'error' : paused ? 'paused' : 'active'}
-                      />
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--text-2)]">
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        {task.status === 'completed' && !missing && (
-                          <CheckCircle2 className="size-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
-                        )}
-                        {(task.status === 'attention_needed' || missing) && (
-                          <TriangleAlert className="size-3.5 shrink-0 text-[var(--caution)]" aria-hidden="true" />
-                        )}
-                        {task.status === 'failed' && (
-                          <XCircle className="size-3.5 shrink-0 text-[var(--critical)]" aria-hidden="true" />
-                        )}
-                        <span className="truncate">
-                          {[task.channelName, presentTaskStatus(task, queuePos)].filter(Boolean).join(' · ')}
-                        </span>
-                      </div>
-                      {(running || paused || attention) && task.status !== 'queued' && task.status !== 'extracting' && (
-                        <span className="font-semibold text-[var(--text-1)] tabular-nums">{pct}%</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                    {running && (
-                      <AppButton
-                        size="sm"
-                        icon={<Pause className="size-3.5" />}
-                        onClick={() => void controlTask(task.id, 'pause')}
-                      >
-                        {t('tasks.actPause')}
-                      </AppButton>
-                    )}
-
-                    {paused && (
-                      <AppButton
-                        size="sm"
-                        variant="accent"
-                        icon={<Play className="size-3.5" />}
-                        onClick={() => void controlTask(task.id, 'resume')}
-                      >
-                        {t('tasks.actResume')}
-                      </AppButton>
-                    )}
-
-                    {task.status === 'completed' && !missing && hasFile && (
-                      <AppButton
-                        size="sm"
-                        icon={<FolderOpen className="size-3.5" />}
-                        onClick={() => void controlTask(task.id, 'open_folder')}
-                      >
-                        {t('tasks.actOpenFolder')}
-                      </AppButton>
-                    )}
-
-                    {attention && (
-                      <AppButton
-                        size="sm"
-                        variant="danger"
-                        icon={<TriangleAlert className="size-3.5" />}
-                        onClick={() => toggleExpanded(task.id)}
-                      >
-                        {expanded ? t('tasks.actHideProblem') : t('tasks.actShowProblem')}
-                      </AppButton>
-                    )}
-
-                    <AppDropdownMenu from="top">
-                      <AppDropdownMenuTrigger
-                        className={skinMaterial === 'liquid_glass' ? 'h-[32px]! w-[32px]! p-0!' : 'h-7! w-7! p-0!'}
-                        aria-label={t('tasks.actMore')}
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </AppDropdownMenuTrigger>
-                      <AppDropdownMenuContent align="end" className="w-[210px]">
-                        <AppDropdownMenuItem disabled={running} onSelect={() => void controlTask(task.id, 'retry')}>
-                          <RotateCw className="mr-2 size-3.5" />
-                          {task.status === 'completed' || task.status === 'cancelled'
-                            ? t('tasks.menuRedownload')
-                            : t('tasks.menuRetry')}
-                        </AppDropdownMenuItem>
-                        {(running || paused) && (
-                          <AppDropdownMenuItem onSelect={() => void controlTask(task.id, 'cancel')}>
-                            <XCircle className="mr-2 size-3.5" />
-                            {t('tasks.menuCancel')}
-                          </AppDropdownMenuItem>
-                        )}
-                        {attention && (
-                          <AppDropdownMenuItem onSelect={() => void retryLowerQuality(task)}>
-                            <ArrowDown className="mr-2 size-3.5" />
-                            {t('tasks.menuLowerQuality')}
-                          </AppDropdownMenuItem>
-                        )}
-                        <AppDropdownMenuItem
-                          disabled={selecting && selectedIds.size > 1}
-                          onSelect={() => void startReparseFromTask(task)}
-                        >
-                          <SlidersHorizontal className="mr-2 size-3.5" />
-                          {t('tasks.menuReparse')}
-                        </AppDropdownMenuItem>
-                        {hasFile && primaryArt?.fullPath && (
-                          <AppDropdownMenuItem onSelect={() => openInspectorForFile(primaryArt.fullPath)}>
-                            <FileSearch2 className="mr-2 size-3.5" />
-                            {t('tasks.menuInspect')}
-                          </AppDropdownMenuItem>
-                        )}
-                        <AppDropdownMenuItem onSelect={() => void copyLink(task.url)}>
-                          <Copy className="mr-2 size-3.5" />
-                          {t('tasks.menuCopyLink')}
-                        </AppDropdownMenuItem>
-                        {attention && (
-                          <AppDropdownMenuItem onSelect={() => void exportReport(task)}>
-                            <Bug className="mr-2 size-3.5" />
-                            {t('tasks.exportReport')}
-                          </AppDropdownMenuItem>
-                        )}
-                        <AppDropdownMenuSeparator />
-                        <AppDropdownMenuItem
-                          onSelect={() => {
-                            setRememberChoice(false)
-                            const outcome = requestRemoveTask(task)
-                            if (outcome === 'removed') {
-                              showToast(
-                                settings?.taskDeletionPolicy === 'delete_files'
-                                  ? t('tasks.deletedWithFilesToast')
-                                  : t('tasks.removedToast'),
-                                'info',
-                              )
-                            }
-                          }}
-                        >
-                          <Trash2 className="mr-2 size-3.5" />
-                          {t('tasks.menuRemoveRecord')}
-                        </AppDropdownMenuItem>
-                        {!running && !missing && task.artifacts.length > 0 && (
-                          <AppDropdownMenuItem
-                            destructive
-                            onSelect={() => {
-                              void controlTask(task.id, 'remove', true).then((res) => {
-                                if (res.accepted) showToast(t('tasks.deletedWithFilesToast'), 'info')
-                              })
-                            }}
-                          >
-                            <Trash2 className="mr-2 size-3.5" />
-                            {t('tasks.menuDeleteWithFiles')}
-                          </AppDropdownMenuItem>
-                        )}
-                      </AppDropdownMenuContent>
-                    </AppDropdownMenu>
-                  </div>
-                </div>
-
-                {expanded && problem && (
-                  <div className="mt-3">
-                    <AppInfoBar
-                      tone="critical"
-                      compact
-                      title={`${t('tasks.problemLabel')}${problem.what}`}
-                      message={`${t('tasks.suggestionLabel')}${problem.how}`}
-                      actions={
-                        <div className="flex flex-wrap items-center gap-2">
-                          {problem.primaryFixCode && problem.primaryFixLabel && (
-                            <AppButton size="sm" variant="accent" onClick={() => void handleFix(task, problem.primaryFixCode!)}>
-                              {problem.primaryFixLabel}
-                            </AppButton>
-                          )}
-                          {problem.hasSkipAlt && (
-                            <AppButton
-                              size="sm"
-                              onClick={() => void controlTask(task.id, 'remove', false).then(() => showToast(t('tasks.skippedToast'), 'info'))}
-                            >
-                              {t('tasks.altSkip')}
-                            </AppButton>
-                          )}
-                          <AppButton size="sm" variant="subtle" onClick={() => void exportReport(task)}>
-                            {t('tasks.exportReport')}
-                          </AppButton>
-                        </div>
-                      }
-                    />
-                  </div>
-                )}
-              </AppCard>
-            )
-          })}
-        </div>
+      {menuTarget && (
+        <TaskMenu
+          key={`${menuTarget.taskId}:${menuTarget.x}:${menuTarget.y}`}
+          target={menuTarget}
+          onClose={closeMenu}
+        />
       )}
 
       {barRendered && (
-        <div
-          className="tasks-batch-bar sticky bottom-0 z-30 mt-auto pt-2"
-          data-state={barClosing ? 'closing' : 'open'}
-        >
+        <ActionBar>
+        <div className="tasks-batch-bar" data-state={barClosing ? 'closing' : 'open'}>
           <AppCard
             variant="glass"
-            blur={14}
-            tint={0.86}
+            blur={12}
+            tint={0.82}
             role="toolbar"
             aria-label={t('tasks.batchToolbarLabel')}
-            className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 shadow-[var(--shadow-flyout)] ${
-              skinMaterial === 'liquid_glass' ? 'rounded-2xl!' : 'rounded-[8px]'
+            className={`flex flex-wrap items-center justify-between gap-2 ${
+              skinMaterial === 'liquid_glass' ? 'px-4 py-2.5' : 'border-0! bg-transparent! shadow-none!'
             }`}
           >
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <span onClick={(e) => e.stopPropagation()} className="flex shrink-0 items-center">
                 <AppCheckbox
-                  size="sm"
                   checked={allSelected ? true : someSelected ? 'indeterminate' : false}
                   ariaLabel={t('tasks.selectAllGroup')}
                   onChange={() => toggleSelectAllFiltered(filtered)}
@@ -636,11 +378,11 @@ export function TasksView() {
               })()}
 
               {hiddenSelectedCount > 0 ? (
-                <span className="hidden truncate text-xs text-[var(--text-2)] tabular-nums sm:inline">
+                <span className="hidden truncate text-[12px] text-[var(--text-2)] tabular-nums sm:inline">
                   {t('tasks.batchHiddenCount', { count: hiddenSelectedCount })}
                 </span>
               ) : selectedIds.size === 0 ? (
-                <span className="hidden truncate text-xs text-[var(--text-2)] md:inline">{t('tasks.batchHint')}</span>
+                <span className="hidden truncate text-[12px] text-[var(--text-2)] md:inline">{t('tasks.batchHint')}</span>
               ) : null}
             </div>
 
@@ -700,7 +442,7 @@ export function TasksView() {
                   className={
                     skinMaterial === 'liquid_glass'
                       ? 'h-[32px]! gap-1! px-3! text-[13px]! text-[#d92d20] dark:text-[#ff99a4]'
-                      : 'h-7! gap-1! px-2.5! text-xs! text-[#c42b1c] dark:text-[#ff99a4]'
+                      : 'h-7! gap-1! px-2.5! text-[12px]! text-[#c42b1c] dark:text-[#ff99a4]'
                   }
                 >
                   <Trash2 className="size-3.5" />
@@ -731,6 +473,7 @@ export function TasksView() {
             </div>
           </AppCard>
         </div>
+        </ActionBar>
       )}
 
       <AppDialog
@@ -745,7 +488,6 @@ export function TasksView() {
               checked={rememberChoice}
               onChange={setRememberChoice}
               label={t('tasks.rememberChoice')}
-              size="sm"
             />
             <div className="flex items-center gap-2">
               <AppButton size="sm" variant="subtle" onClick={() => setRemoveDialogOpen(false)}>

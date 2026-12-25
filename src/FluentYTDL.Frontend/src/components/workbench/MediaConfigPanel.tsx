@@ -32,6 +32,7 @@ import {
   streamSize,
   subtitleGroups,
   tierFacts,
+  type TierFact,
 } from '@/domain/mediaFacts'
 import { useI18n } from '@/i18n'
 import {
@@ -83,19 +84,9 @@ function StreamOptionRow({
       role={multi ? 'checkbox' : 'radio'}
       aria-checked={selected}
       onClick={onClick}
-      className={`group flex w-full cursor-pointer items-center gap-3 border px-3 py-2.5 text-left transition-[background-color,border-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
-        isGlass
-          ? `rounded-xl ${
-              selected
-                ? 'border-[#007aff]/55 bg-[#eaf3ff]/92 shadow-[0_3px_12px_rgba(0,122,255,0.10)] dark:border-[#3b9bff]/60 dark:bg-[#0a84ff]/[0.20]'
-                : 'border-black/[0.07] bg-white/65 hover:border-black/[0.13] hover:bg-white/92 dark:border-white/[0.08] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]'
-            }`
-          : `rounded-[6px] ${
-              selected
-                ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)]'
-                : 'border-[var(--stroke)] bg-[var(--card-solid)] hover:bg-[var(--hover)]'
-            }`
-      }`}
+      className={`group flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left transition-colors duration-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] ${
+        isGlass ? 'rounded-xl' : 'rounded-[4px]'
+      } ${selected ? 'bg-[var(--row-selected)]' : 'hover:bg-[var(--hover-pill,var(--hover))]'}`}
     >
       <AnimatedCheckIndicator checked={selected} shape={multi ? 'square' : 'circle'} isGlass={isGlass} size="sm" />
       {children}
@@ -151,7 +142,14 @@ export function MediaConfigPanel({
     return selectedAudio(media, plan).reduce((sum, a) => sum + streamSize(a, dur), 0)
   }, [value.deliver, media, plan])
 
+  // Tier rows quote the smallest stream; the tier the plan really picked quotes that stream, as the action bar does.
+  const plannedVideo = selectedVideo(media, plan)
   const tierCardOptions: RadioCardOption<string>[] = useMemo(() => {
+    const sizeLabel = (tf: TierFact) => {
+      const planned = plannedVideo && plannedVideo.nominalTier === tf.tier ? streamSize(plannedVideo, media.summary.durationSeconds) : 0
+      const videoBytes = planned > 0 ? planned : tf.videoBytes
+      return videoBytes > 0 ? formatApproxBytes(videoBytes + chosenAudioBytes) : undefined
+    }
     if (tiers.length === 0) return []
     const top = tiers[0]
     const topTb = tierBadge(top.tier)
@@ -162,7 +160,7 @@ export function MediaConfigPanel({
         title: t('options.tier.best'),
         description: t('quality.bestDesc', { best: bestLabel }),
         recommendedTag: t('quality.recommended'),
-        aside: top.videoBytes > 0 ? formatApproxBytes(top.videoBytes + chosenAudioBytes) : undefined,
+        aside: sizeLabel(top),
         badges: [
           ...(topTb ? [topTb] : []),
           ...(top.hdr ? [{ key: 'hdr', text: 'HDR', tone: 'purple' as BadgeTone }] : []),
@@ -176,7 +174,7 @@ export function MediaConfigPanel({
         value: String(tf.tier),
         title: tierTitle(tf.tier),
         description: tierDescription(tf.tier),
-        aside: tf.videoBytes > 0 ? formatApproxBytes(tf.videoBytes + chosenAudioBytes) : undefined,
+        aside: sizeLabel(tf),
         badges: [
           ...(tb ? [tb] : []),
           ...(tf.hdr ? [{ key: 'hdr', text: 'HDR', tone: 'purple' as BadgeTone }] : []),
@@ -185,7 +183,7 @@ export function MediaConfigPanel({
       })
     }
     return cards
-  }, [tiers, chosenAudioBytes, t])
+  }, [tiers, chosenAudioBytes, plannedVideo, media, t])
 
   const audioLangCards: RadioCardOption<string>[] = useMemo(
     () =>
@@ -239,21 +237,16 @@ export function MediaConfigPanel({
         onClick={() => patch((d) => { d.videoFormatId = v.formatId })}
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <span className="text-[13.5px] font-semibold text-[var(--text-1)] tabular-nums">{v.nominalTier}p</span>
+          <span className="text-[14px] font-semibold text-[var(--text-1)] tabular-nums">{v.nominalTier}p</span>
           {v.width > 0 && v.height > 0 && (
-            <span className="text-xs text-[var(--text-2)] tabular-nums">{v.width}×{v.height}</span>
+            <span className="text-[12px] text-[var(--text-2)] tabular-nums">{v.width}×{v.height}</span>
           )}
           {videoStreamBadges(v, t, { includeTier: false }).map((b) => (
             <AppQualityBadge key={`${b.key}-${b.text}`} badge={b} compact />
           ))}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2 tabular-nums">
-          {v.fps ? (
-            <span className="rounded-md bg-black/[0.045] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-2)] dark:bg-white/[0.08]">
-              {Math.round(v.fps)}fps
-            </span>
-          ) : null}
-          <span className="text-xs text-[var(--text-2)]">
+          <span className="text-[12px] text-[var(--text-2)]">
             {formatMbps(v.videoBitrateKbps ?? v.totalBitrateKbps)}
           </span>
           <span className="min-w-[54px] text-right text-[13px] font-semibold text-[var(--text-1)]">
@@ -277,7 +270,7 @@ export function MediaConfigPanel({
         onClick={() => toggleAudioStream(a.formatId, multi)}
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <span className="truncate text-[13.5px] font-medium text-[var(--text-1)]">
+          <span className="truncate text-[14px] font-medium text-[var(--text-1)]">
             {a.displayLanguage || languageName(a.languageCode)}
           </span>
           {audioStreamBadges(a, t).map((b) => (
@@ -285,7 +278,7 @@ export function MediaConfigPanel({
           ))}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2.5 tabular-nums">
-          <span className="text-xs text-[var(--text-2)]">{formatBitrate(a.audioBitrateKbps)}</span>
+          <span className="text-[12px] text-[var(--text-2)]">{formatBitrate(a.audioBitrateKbps)}</span>
           <span className="min-w-[48px] text-right text-[13px] font-semibold text-[var(--text-1)]">
             {formatBytes(streamSize(a, media.summary.durationSeconds))}
           </span>
@@ -353,7 +346,6 @@ export function MediaConfigPanel({
         {(isVideoDeliver(value.deliver) || value.deliver === 'audio' || value.deliver === 'cover') && (
           <AppTabs<ConfigMode>
             aria-label={t('workbench.modeLabel')}
-            variant="accent"
             options={modeOptions}
             value={value.mode}
             onValueChange={(next) => patch((d) => { d.mode = next })}
@@ -405,7 +397,7 @@ export function MediaConfigPanel({
                   }
                 }}
               />
-              <span className="text-xs text-[var(--text-2)]">
+              <span className="text-[12px] text-[var(--text-2)]">
                 {proVideoSubMode === 'muxed' ? t('config.proMuxedHint') : t('config.proSplitHint')}
               </span>
             </div>
@@ -416,19 +408,19 @@ export function MediaConfigPanel({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <Film className="size-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span className="truncate text-sm font-semibold text-[var(--text-1)]">
+                  <span className="truncate text-[13px] font-semibold text-[var(--text-1)]">
                     {value.deliver === 'video' && proVideoSubMode === 'muxed'
                       ? t('config.proMuxedStreamsTitle')
                       : t('config.proVideoStreamsTitle')}
                   </span>
-                  <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-medium text-[var(--text-2)] dark:bg-white/[0.08]">
+                  <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 text-[12px] font-medium text-[var(--text-2)] dark:bg-white/[0.08]">
                     {t('config.proSingleTag')}
                   </span>
                 </div>
               </div>
 
               {activeVideoList.length === 0 ? (
-                <p className="py-6 text-center text-xs text-[var(--text-2)]">{t('config.proNoMuxedStreams')}</p>
+                <p className="py-6 text-center text-[12px] text-[var(--text-2)]">{t('config.proNoMuxedStreams')}</p>
               ) : (
                 <div
                   role="radiogroup"
@@ -449,15 +441,15 @@ export function MediaConfigPanel({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <Volume2 className="size-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                    <span className="truncate text-sm font-semibold text-[var(--text-1)]">
+                    <span className="truncate text-[13px] font-semibold text-[var(--text-1)]">
                       {t('config.proAudioStreamsTitle')}
                     </span>
-                    <span className="shrink-0 rounded-full bg-[#007aff]/12 px-2 py-0.5 text-[11px] font-medium text-[#0066d6] dark:bg-[#0a84ff]/20 dark:text-[#66b3ff]">
+                    <span className="shrink-0 rounded-full bg-[#007aff]/12 px-2 py-0.5 text-[12px] font-medium text-[#0066d6] dark:bg-[#0a84ff]/20 dark:text-[#66b3ff]">
                       {t('config.proMultiTag')}
                     </span>
                   </div>
                 </div>
-                <p className="text-[11.5px] text-[var(--text-2)]">{t('workbench.audioMultiHint')}</p>
+                <p className="text-[12px] text-[var(--text-2)]">{t('workbench.audioMultiHint')}</p>
                 <div
                   className="flex max-h-[360px] flex-col gap-1.5 overflow-y-auto pr-0.5"
                   aria-label={t('config.proAudioStreamsTitle')}
@@ -489,8 +481,8 @@ export function MediaConfigPanel({
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <Volume2 className="size-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-              <span className="text-sm font-semibold text-[var(--text-1)]">{t('config.proAudioStreamsTitle')}</span>
-              <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-medium text-[var(--text-2)] dark:bg-white/[0.08]">
+              <span className="text-[13px] font-semibold text-[var(--text-1)]">{t('config.proAudioStreamsTitle')}</span>
+              <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[12px] font-medium text-[var(--text-2)] dark:bg-white/[0.08]">
                 {t('config.proSingleTag')}
               </span>
             </div>
@@ -512,7 +504,7 @@ export function MediaConfigPanel({
       {value.deliver === 'subs' && (
         <AppCard className="p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold">{t('workbench.selectSubtitleTitle')}</span>
+            <span className="text-[13px] font-semibold">{t('workbench.selectSubtitleTitle')}</span>
             <div className="flex flex-wrap items-center gap-2">
               <AppInput
                 size="sm"
@@ -537,12 +529,12 @@ export function MediaConfigPanel({
           <SubtitleNotesBanner notes={subtitleNotes} onApplyNoteAction={onApplyNoteAction} className="mb-3" />
 
           {media.subtitleTracks.length === 0 ? (
-            <p className="text-sm text-[var(--text-2)]">{t('workbench.noSubtitlesAvailable')}</p>
+            <p className="text-[13px] text-[var(--text-2)]">{t('workbench.noSubtitlesAvailable')}</p>
           ) : (
             <div className="flex flex-col gap-3">
               {subGroupData.manual.length > 0 && (
                 <div>
-                  <div className="mb-1.5 text-xs font-semibold text-[var(--text-2)]">{t('workbench.subtitleGroupManual')}</div>
+                  <div className="mb-1.5 text-[12px] font-semibold text-[var(--text-2)]">{t('workbench.subtitleGroupManual')}</div>
                   <div className={inDrawer ? 'grid grid-cols-2 gap-1.5' : 'grid grid-cols-2 gap-1.5 sm:grid-cols-3'}>
                     {subGroupData.manual.map((tr) => (
                       <SelectablePillCheck
@@ -558,7 +550,7 @@ export function MediaConfigPanel({
               )}
               {subGroupData.asr.length > 0 && (
                 <div>
-                  <div className="mb-1.5 text-xs font-semibold text-[var(--text-2)]">{t('workbench.subtitleGroupAsr')}</div>
+                  <div className="mb-1.5 text-[12px] font-semibold text-[var(--text-2)]">{t('workbench.subtitleGroupAsr')}</div>
                   <div className={inDrawer ? 'grid grid-cols-2 gap-1.5' : 'grid grid-cols-2 gap-1.5 sm:grid-cols-3'}>
                     {subGroupData.asr.map((tr) => (
                       <SelectablePillCheck
@@ -573,7 +565,7 @@ export function MediaConfigPanel({
                 </div>
               )}
               {subGroupData.totalTranslated > 0 && (
-                <p className="text-xs text-[var(--text-2)]">
+                <p className="text-[12px] text-[var(--text-2)]">
                   {t('workbench.translatedAvailable', { count: subGroupData.totalTranslated })}
                 </p>
               )}
@@ -591,7 +583,7 @@ export function MediaConfigPanel({
               className="group relative cursor-pointer overflow-hidden rounded-xl border border-[var(--border)]"
             >
               <AppThumbnail src={coverUrl} width={220} />
-              <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white">
+              <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[12px] font-medium text-white">
                 <Maximize2 className="size-3" />
                 {t('workbench.coverZoomBtn')}
               </span>
@@ -599,18 +591,18 @@ export function MediaConfigPanel({
 
             <div className="min-w-0 flex-1 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold">{t('workbench.bestCoverTitle')}</span>
+                <span className="text-[13px] font-semibold">{t('workbench.bestCoverTitle')}</span>
                 {coverTier && (
                   <AppQualityBadge badge={{ key: 'ctier', text: coverTier, tone: coverTier === '4K' ? 'gold' : 'blue' }} />
                 )}
-                <span className="text-xs text-[var(--text-2)]">
+                <span className="text-[12px] text-[var(--text-2)]">
                   {value.coverCandidateId ? t('workbench.coverManualBadge') : t('workbench.coverAutoBadge')}
                 </span>
               </div>
-              <p className="text-xs text-[var(--text-2)]">{t('workbench.bestCoverDesc')}</p>
+              <p className="text-[12px] text-[var(--text-2)]">{t('workbench.bestCoverDesc')}</p>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-[var(--text-2)]">{t('workbench.coverFormatLabel')}</span>
+                <span className="text-[12px] text-[var(--text-2)]">{t('workbench.coverFormatLabel')}</span>
                 <AppSelect
                   hideLabel
                   label={t('workbench.coverFormatLabel')}
@@ -629,7 +621,7 @@ export function MediaConfigPanel({
                         key={c.candidateId}
                         type="button"
                         onClick={() => patch((d) => { d.coverCandidateId = c.candidateId })}
-                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[12px] font-medium ${
                           active
                             ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
                             : 'border-[var(--border)] bg-[var(--card-alt)] text-[var(--text-2)]'
@@ -695,11 +687,11 @@ export function MediaConfigPanel({
 
       {devMode && plan?.cliSpec && (
         <AppCard className="p-3.5">
-          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-2)]">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-2)]">
             <Terminal className="size-3.5" aria-hidden="true" />
             <span>yt-dlp CLI</span>
           </div>
-          <pre className="overflow-x-auto rounded-lg bg-black/5 p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-1)] dark:bg-white/5">
+          <pre className="overflow-x-auto rounded-lg bg-black/5 p-2.5 font-mono text-[12px] leading-relaxed text-[var(--text-1)] dark:bg-white/5">
             {formatCliSpecPreview(plan.cliSpec, {
               url: media.summary.canonicalUrl,
               outputDir: value.outputDir || settings?.defaultPreset.outputDirectory || '',

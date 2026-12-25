@@ -139,7 +139,7 @@ export function SingleResultView() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-4">
       {singleAuthStale && (
         <AppInfoBar
           tone="info"
@@ -173,7 +173,7 @@ export function SingleResultView() {
         />
       )}
 
-      <AppCard variant="glass" blur={6} tint={0.62} className="p-4">
+      <AppCard className="p-4">
         <div className="flex flex-wrap items-center gap-4">
           <AppThumbnail src={singleMedia.summary.previewThumbnailUrl} width={192} />
 
@@ -182,7 +182,7 @@ export function SingleResultView() {
               {singleMedia.summary.title}
             </h2>
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-2)]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--text-2)]">
               {singleMedia.summary.channelName && <span>{singleMedia.summary.channelName}</span>}
               {singleMedia.summary.durationSeconds && (
                 <span className="tabular-nums">{formatClock(singleMedia.summary.durationSeconds)}</span>

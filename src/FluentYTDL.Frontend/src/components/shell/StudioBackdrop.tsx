@@ -21,31 +21,27 @@ export function StudioBackdrop() {
       aria-hidden="true"
       className={`pointer-events-none fixed inset-0 z-0 overflow-hidden select-none transition-opacity duration-300 ${minimalOpacity}`}
     >
-      {/* Light mode: Rich multi-zone Apple studio washes reaching behind center cards, tables & docks */}
+      {/* Light mode: one cool blue-to-periwinkle wash, enough edge for the floating glass to refract */}
       <div
         className="absolute inset-0 dark:hidden"
         style={{
           backgroundImage: [
-            'radial-gradient(64% 58% at 12% 10%, rgba(136, 214, 255, 0.56), rgba(136, 214, 255, 0) 74%)',
-            'radial-gradient(58% 58% at 24% 56%, rgba(255, 192, 220, 0.44), rgba(255, 192, 220, 0) 74%)',
-            'radial-gradient(60% 56% at 52% 46%, rgba(182, 216, 255, 0.34), rgba(182, 216, 255, 0) 72%)',
-            'radial-gradient(62% 62% at 88% 20%, rgba(164, 190, 255, 0.46), rgba(164, 190, 255, 0) 72%)',
-            'radial-gradient(56% 50% at 74% 84%, rgba(148, 232, 238, 0.40), rgba(148, 232, 238, 0) 74%)',
-            'linear-gradient(135deg, rgba(226, 240, 255, 0.55) 0%, rgba(244, 238, 252, 0.42) 52%, rgba(228, 248, 250, 0.55) 100%)',
+            'radial-gradient(70% 62% at 8% 0%, rgba(150, 203, 255, 0.62), rgba(150, 203, 255, 0) 72%)',
+            'radial-gradient(62% 64% at 96% 14%, rgba(176, 184, 255, 0.50), rgba(176, 184, 255, 0) 72%)',
+            'radial-gradient(70% 58% at 62% 104%, rgba(140, 196, 246, 0.46), rgba(140, 196, 246, 0) 74%)',
+            'linear-gradient(180deg, #edf3fb 0%, #e6edf8 100%)',
           ].join(','),
         }}
       />
 
-      {/* Dark mode: Obsidian deep sapphire + violet-indigo + glacial cyan ribbons for dark glass bezel refraction */}
+      {/* Dark mode: the same two hues, dimmed */}
       <div
         className="absolute inset-0 hidden dark:block"
         style={{
           backgroundImage: [
-            'radial-gradient(60% 54% at 14% 14%, rgba(36, 122, 255, 0.30), rgba(36, 122, 255, 0) 72%)',
-            'radial-gradient(54% 52% at 28% 62%, rgba(124, 82, 242, 0.24), rgba(124, 82, 242, 0) 74%)',
-            'radial-gradient(52% 48% at 56% 48%, rgba(28, 118, 212, 0.16), rgba(28, 118, 212, 0) 72%)',
-            'radial-gradient(58% 56% at 88% 20%, rgba(28, 178, 218, 0.22), rgba(28, 178, 218, 0) 72%)',
-            'radial-gradient(52% 48% at 76% 86%, rgba(56, 108, 218, 0.20), rgba(56, 108, 218, 0) 74%)',
+            'radial-gradient(66% 60% at 8% 0%, rgba(38, 112, 226, 0.32), rgba(38, 112, 226, 0) 72%)',
+            'radial-gradient(58% 60% at 96% 12%, rgba(88, 86, 214, 0.26), rgba(88, 86, 214, 0) 72%)',
+            'radial-gradient(64% 54% at 62% 104%, rgba(24, 104, 190, 0.26), rgba(24, 104, 190, 0) 74%)',
           ].join(','),
         }}
       />

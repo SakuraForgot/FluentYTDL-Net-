@@ -77,7 +77,7 @@ export function AccountStatusFlyout() {
       <AppPopoverTrigger
         className={
           material === 'fluent'
-            ? 'h-9! max-w-[220px] px-3.5! text-[13px]!'
+            ? 'h-8! max-w-[220px] border-transparent! bg-transparent! px-3! text-[13px]! hover:bg-[var(--hover)]!'
             : 'h-[34px]! max-w-[220px] items-center! justify-center! px-3.5! text-[13px]! leading-none!'
         }
       >
@@ -98,7 +98,7 @@ export function AccountStatusFlyout() {
 
           <div className="rounded-2xl border border-current/10 bg-current/[0.04] p-3">
             <div className="flex items-center gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#007aff] text-xs font-bold text-white">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#007aff] text-[12px] font-bold text-white">
                 {(activeYtProfile?.label?.[0] ?? 'Y').toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
@@ -115,7 +115,7 @@ export function AccountStatusFlyout() {
             <div className="my-3 h-px bg-current/10" />
 
             <div className="flex items-center gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-current/12 text-xs font-bold">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-current/12 text-[12px] font-bold">
                 {(activeXProfile?.label?.[0] ?? 'X').toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
@@ -150,7 +150,7 @@ export function AccountStatusFlyout() {
 
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-xl border border-current/10 bg-current/[0.04] px-3 py-2">
-              <div className="flex items-center gap-1 text-[11px] opacity-65">
+              <div className="flex items-center gap-1 text-[12px] opacity-65">
                 <ShieldCheck className="size-3.5" />
                 <span>{t('accountFlyout.verification')}</span>
               </div>
@@ -161,7 +161,7 @@ export function AccountStatusFlyout() {
             </div>
 
             <div className="rounded-xl border border-current/10 bg-current/[0.04] px-3 py-2">
-              <div className="flex items-center gap-1 text-[11px] opacity-65">
+              <div className="flex items-center gap-1 text-[12px] opacity-65">
                 <Globe className="size-3.5" />
                 <span>{t('accountFlyout.proxy')}</span>
               </div>

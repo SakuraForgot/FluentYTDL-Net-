@@ -99,7 +99,7 @@ export function PlaylistItemDrawer() {
               {t('workbench.drawerRestoreList')}
             </AppButton>
           ) : (
-            <span className="text-xs text-[var(--text-2)]">{t('workbench.drawerScopeNote')}</span>
+            <span className="text-[12px] text-[var(--text-2)]">{t('workbench.drawerScopeNote')}</span>
           )}
           <div className="flex items-center gap-2">
             <AppButton size="sm" variant="subtle" onClick={closeInspectorDrawer}>
@@ -122,7 +122,7 @@ export function PlaylistItemDrawer() {
     >
       {inspectingLoading || !inspectedConfig || !inspectedMedia ? (
         <div className="space-y-3 py-4">
-          <p className="text-xs text-[var(--text-2)]">{t('workbench.drawerLoading')}</p>
+          <p className="text-[12px] text-[var(--text-2)]">{t('workbench.drawerLoading')}</p>
           <div className="h-9 animate-pulse rounded-xl bg-[var(--muted)]" />
           <div className="h-24 animate-pulse rounded-xl bg-[var(--muted)]" />
           <div className="h-24 animate-pulse rounded-xl bg-[var(--muted)]" />

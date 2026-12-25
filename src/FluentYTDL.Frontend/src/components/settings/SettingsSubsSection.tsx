@@ -17,6 +17,7 @@ import {
   AppInput,
   AppSelect,
   AppSettingCard,
+  AppSettingGroup,
   AppSwitch,
   type SelectOption,
 } from '@/components/facade'
@@ -132,8 +133,7 @@ export function SettingsSubsSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.subs.audioGroup')}</h2>
+      <AppSettingGroup title={t('settings.subs.audioGroup')}>
 
         <AppSettingCard
           icon={<AudioLines className="size-4" />}
@@ -178,10 +178,9 @@ export function SettingsSubsSection() {
         >
           <AppButton size="sm" onClick={openLangOrder}>{t('settings.subs.adjustBtn')}</AppButton>
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
 
-      <div className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-[var(--text-2)]">{t('settings.subs.subsGroup')}</h2>
+      <AppSettingGroup title={t('settings.subs.subsGroup')}>
 
         <AppSettingCard
           icon={<Captions className="size-4" />}
@@ -225,7 +224,6 @@ export function SettingsSubsSection() {
               {COMMON_SUB_LANGS.map((code) => (
                 <AppCheckbox
                   key={code}
-                  size="sm"
                   checked={subDefs.preferredLangs.includes(code)}
                   label={languageName(code)}
                   onChange={(checked) =>
@@ -291,7 +289,7 @@ export function SettingsSubsSection() {
             onChange={(outputFormat) => updateSubDefaults((cur) => ({ ...cur, outputFormat }), 'subFmt')}
           />
         </AppSettingCard>
-      </div>
+      </AppSettingGroup>
 
       <AppDialog
         open={langOrderOpen}
@@ -316,7 +314,7 @@ export function SettingsSubsSection() {
                 key={code}
                 className="flex items-center justify-between gap-2 rounded-xl border border-current/10 bg-current/[0.04] px-3 py-2"
               >
-                <span className="text-sm font-medium">{languageName(code)}</span>
+                <span className="text-[13px] font-medium">{languageName(code)}</span>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
