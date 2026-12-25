@@ -562,6 +562,10 @@ export interface OpenInteractiveAuthRequest {
   readonly accountLabel: string;
 }
 
+export interface PageDimPayload {
+  readonly amount: number;
+}
+
 export interface ParseInputRequest {
   readonly rawInput: string;
 }

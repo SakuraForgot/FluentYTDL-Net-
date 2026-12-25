@@ -58,7 +58,7 @@ internal sealed class MainForm : ModernChromeForm
             isDark,
             backdrop,
             isLiquidGlass: initialSettings.UiMaterial == UiMaterialKind.LiquidGlass,
-            minimalAmbient: initialSettings.AmbientMode == AmbientModeKind.Minimal);
+            flatAmbient: initialSettings.AmbientMode != AmbientModeKind.Aurora);
 
         Text = route switch
         {
@@ -380,6 +380,7 @@ internal sealed class MainForm : ModernChromeForm
         }
 
         core.WebMessageReceived += OnWebMessageReceived;
+        core.ContentLoading += (_, _) => SetPageDim(0); // A new page starts without a dialog.
         core.NewWindowRequested += OnNewWindowRequested;
         core.PermissionRequested += OnPermissionRequested;
         UpdateWebViewRegion();
@@ -472,6 +473,15 @@ internal sealed class MainForm : ModernChromeForm
                         _captionStripRect = new Rectangle(x, y, w, h);
                         SetCaptionSlotRect(_captionStripRect);
                         UpdateWebViewRegion();
+                    }
+
+                    break;
+                }
+                case "chrome:pageDim":
+                {
+                    if (payload.Deserialize(AppJsonContext.Default.PageDimPayload) is { } dim)
+                    {
+                        SetPageDim(dim.Amount);
                     }
 
                     break;

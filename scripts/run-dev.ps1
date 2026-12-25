@@ -54,6 +54,24 @@ $hostProj = Join-Path $repoRoot 'src\FluentYTDL.Host\FluentYTDL.Host.csproj'
 $hostExe = Join-Path $repoRoot "out\dev-build\bin\FluentYTDL.Host\$configSlug\FluentYTDL.exe"
 $extraArgs = @($ForwardArgs | Where-Object { $_ -ne $null -and $_ -ne '' })
 
+# Written when a build that reached the sandbox began, one per configuration.
+$buildStamp = Join-Path $repoRoot "out\dev-build\run-dev.$configSlug.stamp"
+
+function Test-SourcesChanged {
+    if (-not (Test-Path $buildStamp)) { return $true }
+    $since = (Get-Item $buildStamp).LastWriteTimeUtc
+    $roots = @(Get-ChildItem (Join-Path $repoRoot 'src') -Directory)
+    foreach ($root in $roots) {
+        # Folders count too: deleting a file changes only its folder. node_modules is large and not ours.
+        $entries = @($root) + @(Get-ChildItem $root.FullName -Force | Where-Object { $_.Name -ne 'node_modules' } | ForEach-Object {
+            $_
+            if ($_.PSIsContainer) { Get-ChildItem $_.FullName -Recurse -Force }
+        })
+        if ($entries | Where-Object { $_.LastWriteTimeUtc -gt $since } | Select-Object -First 1) { return $true }
+    }
+    return $false
+}
+
 # Inspect running FluentYTDL dev instances scoped to out\dev-build (never touch out\release\ instances).
 $runningDev = @(
     Get-CimInstance Win32_Process -Filter "Name='FluentYTDL.exe'" -ErrorAction SilentlyContinue |
@@ -69,7 +87,19 @@ if ($runningDev.Count -gt 0) {
         throw "Dev instance is running (pid=$($runningDev[0].ProcessId)). Re-run with -Restart to reset data or tools safely."
     }
 
-    if (-not $Restart -and -not $SelfCheck -and -not $Hmr) {
+    # Only one instance can use the sandbox: a second launch wakes the first, which does not load the HMR server.
+    if ($Hmr -and -not $Restart) {
+        Write-Host '[run-dev] -Hmr needs its own launch; restarting the dev instance.'
+        $Restart = $true
+    }
+
+    # Waking the old instance would show the old build: restart it when there is something new to show.
+    if (-not $Restart -and -not $SelfCheck -and -not $Fast -and (Test-SourcesChanged)) {
+        Write-Host '[run-dev] Sources changed since the last build; restarting the dev instance.'
+        $Restart = $true
+    }
+
+    if (-not $Restart -and -not $SelfCheck) {
         $runningExe = $runningDev[0].ExecutablePath
         $wakeArgs = @('--app-root', $sandboxDir) + $extraArgs
         Write-Host "[run-dev] Waking running FluentYTDL dev instance (pid=$($runningDev[0].ProcessId))..."
@@ -117,6 +147,15 @@ elseif (-not (Test-Path $ytDlpInSandbox)) {
     Write-Warning "[run-dev] No tools found at '$toolsSource'; launching without bundled tools (can repair or import in Settings)."
 }
 
+if (-not (Test-Path (Join-Path $frontendDir 'node_modules\vite\bin\vite.js'))) {
+    Write-Host '[run-dev] Installing frontend packages (npm ci)...'
+    npm --prefix $frontendDir ci
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+}
+
+$buildStartedAt = (Get-Date).ToUniversalTime()
 if (-not $Fast -or -not (Test-Path $hostExe)) {
     Write-Host "[run-dev] Building FluentYTDL.Host ($Configuration)..."
     dotnet build $hostProj --configuration $Configuration --nologo
@@ -194,6 +233,11 @@ if (-not $Fast -or -not (Test-Path $sandboxIndex) -or -not (Test-Path (Join-Path
     }
     New-Item -ItemType Directory -Force -Path $sandboxWwwRoot | Out-Null
     Copy-Item -Recurse -Force (Join-Path $frontendDist '*') $sandboxWwwRoot
+
+    if (-not $Fast) {
+        Set-Content -Path $buildStamp -Value $buildStartedAt.ToString('o') -Encoding ASCII
+        (Get-Item $buildStamp).LastWriteTimeUtc = $buildStartedAt
+    }
 }
 
 if ($SelfCheck) {

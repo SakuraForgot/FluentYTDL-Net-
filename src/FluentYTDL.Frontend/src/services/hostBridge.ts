@@ -2,6 +2,7 @@ import type {
   HostPushEnvelope,
   IpcRequestEnvelope,
   IpcResponseEnvelope,
+  PageDimPayload,
   TitlebarSlotRect,
 } from '../contracts/generated'
 import { cancelMockRequest, invokeMockCommand, registerMockPushSink } from './mock/mockHost'
@@ -243,6 +244,26 @@ export function sendTitlebarRects(dpr: number, captionSlot: TitlebarSlotRect): v
   const wv = getWebView()
   if (wv) {
     postWireMessage(wv, 'chrome:titlebarRects', { dpr, captionSlot })
+  }
+}
+
+const pageDims: number[] = []
+
+/**
+ * Tells the host how far a modal darkens the page. The host paints the caption buttons itself and darkens
+ * them alike. Returns the undo.
+ */
+export function dimHostChrome(amount: number): () => void {
+  const send = () => {
+    const wv = getWebView()
+    const payload: PageDimPayload = { amount: Math.max(0, ...pageDims) }
+    if (wv) postWireMessage(wv, 'chrome:pageDim', payload)
+  }
+  pageDims.push(amount)
+  send()
+  return () => {
+    pageDims.splice(pageDims.indexOf(amount), 1)
+    send()
   }
 }
 

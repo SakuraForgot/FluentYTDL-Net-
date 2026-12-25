@@ -323,6 +323,32 @@
 }
 
 @layer app {
+  /* Settings tabs that stay on top while the page scrolls. Over Mica the sheet is translucent, so a second
+     coat of it at rest shows as a box; the strip gets a colour, an opaque one, only once rows pass under it. */
+  .sticky-tabs {
+    container-type: scroll-state;
+  }
+  .sticky-tabs::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--surface);
+  }
+  @supports (container-type: scroll-state) {
+    .sticky-tabs::before {
+      background: transparent;
+    }
+    @container scroll-state(stuck: top) {
+      .sticky-tabs::before {
+        background: #f7f8fa;
+      }
+      .dark .sticky-tabs::before {
+        background: #26272b;
+      }
+    }
+  }
+
   .app-title {
     font-family: var(--font-display);
     font-size: 28px;

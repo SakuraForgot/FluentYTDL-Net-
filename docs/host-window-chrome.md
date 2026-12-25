@@ -45,3 +45,11 @@ $v = 0; [void][Nc]::DwmGetWindowAttribute($h, 1, [ref]$v, 4)
 ```
 
 对照：任意其他正常应用窗口的 `nc` 都是 1。若只有 FluentYTDL 是 0，问题一定在本进程的窗口消息处理里；排查方法是做一个只编译 `Win32WindowChrome.cs` 的最小 WinForms 程序，逐条让被拦截的消息直接走 `base.WndProc`，看哪一条让 `nc` 保持 1。
+
+## 宿主自绘区与页面保持一致
+
+右上角按钮区和顶部缩放带由宿主画，页面盖不到，所以页面背景变了宿主也要跟着变：
+
+- 液态玻璃背景色写在两处：`StudioBackdrop.tsx` 和 `RenderLiquidBackdropBitmap`，改一处必须改另一处，否则按钮区会露出一个色块。
+- 弹窗压暗页面时，`AppDialog` 发 `chrome:pageDim`，宿主用 `SetPageDim` 同步变暗。新增带遮罩的界面要用 `AppDialog`，或自己调用 `dimHostChrome`。
+- 这两处在浏览器里看不出来，必须在桌面程序里截图核对。

@@ -117,7 +117,7 @@ export function SettingsView() {
         ) : (
           <>
             {/* As in the PyQt edition: one bar of sections over the whole width, staying in view. */}
-            <div className="sticky -top-7 z-20 -mx-2 bg-[var(--surface)] px-2 py-2">
+            <div className="sticky-tabs sticky -top-7 z-20 -mx-2 px-2 py-2">
               <div ref={barRef} className="overflow-x-auto p-px [scrollbar-width:none]">
                 <AppTabs<SettingsSection>
                   aria-label={t('settings.navLabel')}

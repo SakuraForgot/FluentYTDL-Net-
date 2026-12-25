@@ -18,19 +18,19 @@ internal class ModernChromeForm : Form
     private string _backdrop = "mica";
     private bool _isDark = true;
     private bool _isLiquidGlass;
-    private bool _minimalAmbient;
+    private bool _flatAmbient;
     private bool _hasExternalHeader;
     private Rectangle _captionStripRect;
     private int _hoverHitCode;
     private int _pressedHitCode;
     private bool _trackingNcLeave;
     private bool _isWindowActive = true;
-    private Bitmap? _liquidBackdropCache;
-    private int _liquidCacheClientW;
-    private int _liquidCacheClientH;
-    private int _liquidCacheBandH;
-    private bool _liquidCacheDark;
-    private bool _liquidCacheMinimal;
+    private const float DimDurationMs = 200f;
+    private float _dim;
+    private float _dimFrom;
+    private float _dimTo;
+    private long _dimStartedAt;
+    private System.Windows.Forms.Timer? _dimTimer;
 
     protected ModernChromeForm()
     {
@@ -38,7 +38,7 @@ internal class ModernChromeForm : Form
         BackColor = Color.Black;
     }
 
-    public void SetThemeAndBackdrop(bool dark, string backdrop, bool isLiquidGlass = false, bool minimalAmbient = false)
+    public void SetThemeAndBackdrop(bool dark, string backdrop, bool isLiquidGlass = false, bool flatAmbient = false)
     {
         string normalized = backdrop switch
         {
@@ -48,7 +48,7 @@ internal class ModernChromeForm : Form
         if (_isDark == dark
             && string.Equals(_backdrop, normalized, StringComparison.Ordinal)
             && _isLiquidGlass == isLiquidGlass
-            && _minimalAmbient == minimalAmbient)
+            && _flatAmbient == flatAmbient)
         {
             return;
         }
@@ -56,8 +56,7 @@ internal class ModernChromeForm : Form
         _isDark = dark;
         _backdrop = normalized;
         _isLiquidGlass = isLiquidGlass;
-        _minimalAmbient = minimalAmbient;
-        InvalidateLiquidBackdropCache();
+        _flatAmbient = flatAmbient;
         if (IsHandleCreated)
         {
             ApplyDwmAttributes(Handle, _backdrop, _isDark);
@@ -69,19 +68,61 @@ internal class ModernChromeForm : Form
     {
         if (disposing)
         {
-            InvalidateLiquidBackdropCache();
+            _dimTimer?.Dispose();
+            _dimTimer = null;
         }
 
         base.Dispose(disposing);
     }
 
-    private void InvalidateLiquidBackdropCache()
+    /// <summary>
+    /// Darkens what the host itself paints (caption buttons, top resize band) by the amount the page is
+    /// darkened behind a modal dialog, at the same pace, so that the buttons do not stay behind as a bright block.
+    /// </summary>
+    public void SetPageDim(double amount)
     {
-        _liquidBackdropCache?.Dispose();
-        _liquidBackdropCache = null;
-        _liquidCacheClientW = 0;
-        _liquidCacheClientH = 0;
-        _liquidCacheBandH = 0;
+        float target = double.IsFinite(amount) ? (float)Math.Clamp(amount, 0d, 0.9d) : 0f;
+        if (Math.Abs(target - _dimTo) < 0.001f)
+        {
+            return;
+        }
+
+        _dimFrom = _dim;
+        _dimTo = target;
+        _dimStartedAt = Environment.TickCount64;
+        if (_dimTimer is null)
+        {
+            _dimTimer = new System.Windows.Forms.Timer { Interval = 15 };
+            _dimTimer.Tick += (_, _) => StepDim();
+        }
+
+        _dimTimer.Start();
+    }
+
+    private void StepDim()
+    {
+        float t = Math.Clamp((Environment.TickCount64 - _dimStartedAt) / DimDurationMs, 0f, 1f);
+        float eased = 1f - (1f - t) * (1f - t);
+        _dim = _dimFrom + (_dimTo - _dimFrom) * eased;
+        if (t >= 1f)
+        {
+            _dim = _dimTo;
+            _dimTimer?.Stop();
+        }
+
+        Invalidate(new Rectangle(0, 0, ClientSize.Width, GetTopResizeHeight()), false);
+        Invalidate(GetCaptionStripRect(), false);
+    }
+
+    private void PaintDim(Graphics g, int width, int height)
+    {
+        if (_dim <= 0.001f)
+        {
+            return;
+        }
+
+        using var brush = new SolidBrush(Color.FromArgb((int)Math.Round(255 * _dim), 0, 0, 0));
+        g.FillRectangle(brush, 0, 0, width, height);
     }
 
     public void SetCaptionSlotRect(Rectangle clientSlotRect)
@@ -171,22 +212,22 @@ internal class ModernChromeForm : Form
                 BlitPremultipliedBitmap(e.Graphics, headerBmp, 0, 0);
             }
         }
-        else if (_isLiquidGlass)
+        else
         {
-            int bandH = Math.Max(topBandH, cap.Bottom);
+            bool solid = string.Equals(_backdrop, "solid", StringComparison.OrdinalIgnoreCase);
             int topBandW = (cap.Width > 0 && cap.Y == 0) ? Math.Max(0, cap.X) : ClientSize.Width;
-            if (topBandH > 0 && topBandW > 0 && ClientSize.Width > 0 && ClientSize.Height > 0)
+            if (topBandH > 0 && topBandW > 0 && (_isLiquidGlass || solid || _dim > 0.001f))
             {
-                Bitmap studioStrip = GetOrCreateLiquidBackdropStrip(ClientSize.Width, ClientSize.Height, bandH, _isDark, _minimalAmbient);
-                BlitPremultipliedSubBitmap(e.Graphics, studioStrip, 0, 0, 0, 0, topBandW, topBandH);
-            }
-        }
-        else if (string.Equals(_backdrop, "solid", StringComparison.OrdinalIgnoreCase))
-        {
-            int topBandW = (cap.Width > 0 && cap.Y == 0) ? Math.Max(0, cap.X) : ClientSize.Width;
-            if (topBandH > 0 && topBandW > 0)
-            {
-                using Bitmap topBmp = RenderHeaderTintBitmap(topBandW, topBandH, _isDark, _backdrop);
+                using Bitmap topBmp = _isLiquidGlass
+                    ? RenderLiquidBackdropBitmap(topBandW, topBandH, 0)
+                    : solid
+                        ? RenderHeaderTintBitmap(topBandW, topBandH, _isDark, _backdrop)
+                        : new Bitmap(topBandW, topBandH, PixelFormat.Format32bppPArgb);
+                using (Graphics g = Graphics.FromImage(topBmp))
+                {
+                    PaintDim(g, topBandW, topBandH);
+                }
+
                 BlitPremultipliedBitmap(e.Graphics, topBmp, 0, 0);
             }
         }
@@ -197,8 +238,13 @@ internal class ModernChromeForm : Form
         }
 
         using Bitmap bmp = _isLiquidGlass
-            ? RenderLiquidCaptionStripBitmap(cap, _isDark, _minimalAmbient)
+            ? RenderLiquidCaptionStripBitmap(cap, _isDark)
             : RenderCaptionStripBitmap(cap.Width, cap.Height, _isDark, _backdrop);
+        using (Graphics g = Graphics.FromImage(bmp))
+        {
+            PaintDim(g, cap.Width, cap.Height);
+        }
+
         BlitPremultipliedBitmap(e.Graphics, bmp, cap.X, cap.Y);
     }
 
@@ -234,172 +280,38 @@ internal class ModernChromeForm : Form
         g.FillRectangle(tintBr, 0, 0, width, height);
     }
 
-    private static Bitmap? CloneLiquidRegion(Bitmap src, int srcX, int srcY, int w, int h)
+    /// <summary>
+    /// The Liquid Glass page background, for the parts of the window the page does not cover.
+    /// Keep in step with StudioBackdrop.tsx (gradient) and --stage in styles.css (flat).
+    /// </summary>
+    private Bitmap RenderLiquidBackdropBitmap(int width, int height, int offsetY)
     {
-        int clampedX = Math.Clamp(srcX, 0, Math.Max(0, src.Width - 1));
-        int clampedY = Math.Clamp(srcY, 0, Math.Max(0, src.Height - 1));
-        int availW = Math.Min(w, src.Width - clampedX);
-        int availH = Math.Min(h, src.Height - clampedY);
-        if (availW <= 0 || availH <= 0)
+        var bmp = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+        using Graphics g = Graphics.FromImage(bmp);
+        if (_flatAmbient)
         {
-            return null;
+            g.Clear(_isDark ? Color.FromArgb(255, 12, 12, 14) : Color.FromArgb(255, 242, 242, 247));
+            return bmp;
         }
 
-        var copy = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
-        using Graphics g = Graphics.FromImage(copy);
-        g.DrawImage(src, new Rectangle(0, 0, availW, availH), new Rectangle(clampedX, clampedY, availW, availH), GraphicsUnit.Pixel);
-        return copy;
-    }
-
-    private Bitmap GetOrCreateLiquidBackdropStrip(int clientW, int clientH, int bandH, bool dark, bool minimal)
-    {
-        int safeW = Math.Max(1, clientW);
-        int safeH = Math.Max(1, clientH);
-        int safeBand = Math.Clamp(bandH, 1, safeH);
-
-        if (_liquidBackdropCache is not null
-            && _liquidCacheClientW == safeW
-            && _liquidCacheClientH == safeH
-            && _liquidCacheBandH >= safeBand
-            && _liquidCacheDark == dark
-            && _liquidCacheMinimal == minimal)
+        Color top = _isDark ? Color.FromArgb(255, 25, 25, 28) : Color.FromArgb(255, 251, 251, 253);
+        Color middle = _isDark ? Color.FromArgb(255, 15, 15, 17) : Color.FromArgb(255, 242, 242, 247);
+        Color bottom = _isDark ? Color.FromArgb(255, 10, 10, 11) : Color.FromArgb(255, 236, 236, 241);
+        for (int y = 0; y < height; y++)
         {
-            return _liquidBackdropCache;
-        }
-
-        _liquidBackdropCache?.Dispose();
-        _liquidBackdropCache = RenderLiquidBackdropStripBitmap(safeW, safeH, safeBand, dark, minimal);
-        _liquidCacheClientW = safeW;
-        _liquidCacheClientH = safeH;
-        _liquidCacheBandH = safeBand;
-        _liquidCacheDark = dark;
-        _liquidCacheMinimal = minimal;
-        return _liquidBackdropCache;
-    }
-
-    private static Bitmap RenderLiquidBackdropStripBitmap(int clientW, int clientH, int bandH, bool dark, bool minimal)
-    {
-        var bmp = new Bitmap(clientW, bandH, PixelFormat.Format32bppPArgb);
-        BitmapData data = bmp.LockBits(new Rectangle(0, 0, clientW, bandH), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
-        try
-        {
-            float baseR = dark ? 10f : 238f;
-            float baseG = dark ? 12f : 242f;
-            float baseB = dark ? 16f : 248f;
-            float ambientScale = minimal ? 0.35f : 1f;
-            int strideBytes = data.Stride;
-            byte[] rowBytes = new byte[clientW * 4];
-
-            float invW = 1f / clientW;
-            float invH = 1f / clientH;
-
-            for (int y = 0; y < bandH; y++)
-            {
-                float v = (y + 0.5f) * invH;
-                for (int x = 0; x < clientW; x++)
-                {
-                    float u = (x + 0.5f) * invW;
-                    float r = baseR;
-                    float g = baseG;
-                    float b = baseB;
-
-                    if (!dark)
-                    {
-                        float tLin = Math.Clamp((u + v) * 0.5f, 0f, 1f);
-                        float lr;
-                        float lg;
-                        float lb;
-                        float la;
-                        if (tLin <= 0.52f)
-                        {
-                            float k = tLin / 0.52f;
-                            lr = 226f + (244f - 226f) * k;
-                            lg = 240f + (238f - 240f) * k;
-                            lb = 255f + (252f - 255f) * k;
-                            la = 0.55f + (0.42f - 0.55f) * k;
-                        }
-                        else
-                        {
-                            float k = (tLin - 0.52f) / 0.48f;
-                            lr = 244f + (228f - 244f) * k;
-                            lg = 238f + (248f - 238f) * k;
-                            lb = 252f + (250f - 252f) * k;
-                            la = 0.42f + (0.55f - 0.42f) * k;
-                        }
-
-                        la *= ambientScale;
-                        r = lr * la + r * (1f - la);
-                        g = lg * la + g * (1f - la);
-                        b = lb * la + b * (1f - la);
-
-                        BlendRadial(u, v, 0.74f, 0.84f, 0.56f, 0.50f, 0.74f, 148f, 232f, 238f, 0.40f * ambientScale, ref r, ref g, ref b);
-                        BlendRadial(u, v, 0.88f, 0.20f, 0.62f, 0.62f, 0.72f, 164f, 190f, 255f, 0.46f * ambientScale, ref r, ref g, ref b);
-                        BlendRadial(u, v, 0.52f, 0.46f, 0.60f, 0.56f, 0.72f, 182f, 216f, 255f, 0.34f * ambientScale, ref r, ref g, ref b);
-                        BlendRadial(u, v, 0.24f, 0.56f, 0.58f, 0.58f, 0.74f, 255f, 192f, 220f, 0.44f * ambientScale, ref r, ref g, ref b);
-                        BlendRadial(u, v, 0.12f, 0.10f, 0.64f, 0.58f, 0.74f, 136f, 214f, 255f, 0.56f * ambientScale, ref r, ref g, ref b);
-                    }
-                    else
-                    {
-                        BlendRadial(u, v, 0.76f, 0.86f, 0.52f, 0.48f, 0.74f, 56f, 108f, 218f, 0.20f * ambientScale, ref r, ref g, ref b);
-                        BlendRadial(u, v, 0.88f, 0.20f, 0.58f, 0.56f, 0.72f, 28f, 178f, 218f, 0.22f * ambientScale, ref r, ref g, ref b);
-                        BlendRadial(u, v, 0.56f, 0.48f, 0.52f, 0.48f, 0.72f, 28f, 118f, 212f, 0.16f * ambientScale, ref r, ref g, ref b);
-                        BlendRadial(u, v, 0.28f, 0.62f, 0.54f, 0.52f, 0.74f, 124f, 82f, 242f, 0.24f * ambientScale, ref r, ref g, ref b);
-                        BlendRadial(u, v, 0.14f, 0.14f, 0.60f, 0.54f, 0.72f, 36f, 122f, 255f, 0.30f * ambientScale, ref r, ref g, ref b);
-                    }
-
-                    int idx = x * 4;
-                    rowBytes[idx] = (byte)Math.Clamp((int)MathF.Round(b), 0, 255);
-                    rowBytes[idx + 1] = (byte)Math.Clamp((int)MathF.Round(g), 0, 255);
-                    rowBytes[idx + 2] = (byte)Math.Clamp((int)MathF.Round(r), 0, 255);
-                    rowBytes[idx + 3] = 255;
-                }
-
-                Marshal.Copy(rowBytes, 0, IntPtr.Add(data.Scan0, y * strideBytes), rowBytes.Length);
-            }
-        }
-        finally
-        {
-            bmp.UnlockBits(data);
+            float v = Math.Clamp((offsetY + y + 0.5f) / Math.Max(1, ClientSize.Height), 0f, 1f);
+            Color c = v < 0.46f ? Mix(top, middle, v / 0.46f) : Mix(middle, bottom, (v - 0.46f) / 0.54f);
+            using var brush = new SolidBrush(c);
+            g.FillRectangle(brush, 0, y, width, 1);
         }
 
         return bmp;
-    }
 
-    private static void BlendRadial(
-        float u,
-        float v,
-        float cx,
-        float cy,
-        float rx,
-        float ry,
-        float stop,
-        float sr,
-        float sg,
-        float sb,
-        float maxAlpha,
-        ref float r,
-        ref float g,
-        ref float b)
-    {
-        float du = (u - cx) / rx;
-        float dv = (v - cy) / ry;
-        float dSq = du * du + dv * dv;
-        if (dSq >= stop * stop)
-        {
-            return;
-        }
-
-        float d = MathF.Sqrt(dSq);
-        float a = maxAlpha * (1f - d / stop);
-        if (a <= 0f)
-        {
-            return;
-        }
-
-        float inv = 1f - a;
-        r = sr * a + r * inv;
-        g = sg * a + g * inv;
-        b = sb * a + b * inv;
+        static Color Mix(Color a, Color b, float k) => Color.FromArgb(
+            255,
+            (int)MathF.Round(a.R + (b.R - a.R) * k),
+            (int)MathF.Round(a.G + (b.G - a.G) * k),
+            (int)MathF.Round(a.B + (b.B - a.B) * k));
     }
 
     private static GraphicsPath CreateRoundedRectPath(RectangleF bounds, float radius)
@@ -414,65 +326,24 @@ internal class ModernChromeForm : Form
         return path;
     }
 
-    private Bitmap RenderLiquidCaptionStripBitmap(Rectangle cap, bool dark, bool minimal)
+    private Bitmap RenderLiquidCaptionStripBitmap(Rectangle cap, bool dark)
     {
         int width = cap.Width;
         int height = cap.Height;
-        Bitmap? studio = (ClientSize.Width > 0 && ClientSize.Height > 0)
-            ? GetOrCreateLiquidBackdropStrip(ClientSize.Width, ClientSize.Height, Math.Max(GetTopResizeHeight(), cap.Bottom), dark, minimal)
-            : null;
-
-        Bitmap bmp = studio is not null
-            ? (CloneLiquidRegion(studio, cap.X, cap.Y, width, height) ?? new Bitmap(width, height, PixelFormat.Format32bppPArgb))
-            : new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+        Bitmap bmp = RenderLiquidBackdropBitmap(width, height, cap.Y);
 
         using Graphics g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        if (studio is null)
-        {
-            g.Clear(dark ? Color.FromArgb(255, 10, 12, 16) : Color.FromArgb(255, 238, 242, 248));
-        }
 
+        // No plate behind the buttons at rest: like the page's own title bar, only the hovered one gets a pill.
         float scale = DeviceDpi / 96.0f;
         float padX = 9f * scale;
         float pillW = Math.Max(48f * scale, width - padX * 2f);
         float pillH = Math.Clamp(34f * scale, 24f * scale, Math.Max(24f * scale, height - 8f * scale));
         float pillX = padX;
         float pillY = (height - pillH) * 0.5f;
-        var pillRect = new RectangleF(pillX, pillY, pillW, pillH);
-
-        using (GraphicsPath pillPath = CreateRoundedRectPath(pillRect, pillH * 0.5f))
-        {
-            using var pillFill = new LinearGradientBrush(
-                new PointF(0, pillRect.Top - 1),
-                new PointF(0, pillRect.Bottom + 1),
-                dark ? Color.FromArgb(36, 255, 255, 255) : Color.FromArgb(176, 255, 255, 255),
-                dark ? Color.FromArgb(18, 255, 255, 255) : Color.FromArgb(124, 248, 251, 255));
-            g.FillPath(pillFill, pillPath);
-
-            using var outerPen = new Pen(
-                dark ? Color.FromArgb(52, 255, 255, 255) : Color.FromArgb(24, 15, 23, 42),
-                Math.Max(1f, 0.9f * scale));
-            g.DrawPath(outerPen, pillPath);
-        }
-
-        var innerRimRect = RectangleF.Inflate(pillRect, -1f * scale, -1f * scale);
-        using (GraphicsPath innerRimPath = CreateRoundedRectPath(innerRimRect, innerRimRect.Height * 0.5f))
-        {
-            using var rimPen = new Pen(
-                dark ? Color.FromArgb(30, 255, 255, 255) : Color.FromArgb(200, 255, 255, 255),
-                Math.Max(1f, 0.9f * scale));
-            g.DrawPath(rimPen, innerRimPath);
-        }
-
         float slotW = pillW / 3f;
-        float divInset = 9f * scale;
-        using (var divPen = new Pen(dark ? Color.FromArgb(30, 255, 255, 255) : Color.FromArgb(22, 15, 23, 42), Math.Max(1f, 0.8f * scale)))
-        {
-            g.DrawLine(divPen, pillX + slotW, pillY + divInset, pillX + slotW, pillY + pillH - divInset);
-            g.DrawLine(divPen, pillX + slotW * 2f, pillY + divInset, pillX + slotW * 2f, pillY + pillH - divInset);
-        }
 
         var slots = new[]
         {

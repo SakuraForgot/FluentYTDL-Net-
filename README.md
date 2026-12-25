@@ -22,6 +22,7 @@
 
 ```powershell
 # 0. 启动桌面开发实例（支持 -Hmr Vite 热更新、-Restart、-CleanData、-ResetTools、-SelfCheck）
+#    可直接双击。程序已在运行时：代码有改动会重新构建并重启，没有改动则唤醒现有窗口；-Hmr 总会先关掉正在运行的开发实例
 .\run-dev.cmd
 .\run-dev.cmd -Hmr
 .\run-dev.cmd -ResetTools -SelfCheck

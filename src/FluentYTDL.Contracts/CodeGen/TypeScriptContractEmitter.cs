@@ -105,6 +105,7 @@ public static class TypeScriptContractEmitter
         typeof(WindowStatePayload),
         typeof(TitlebarSlotRect),
         typeof(TitlebarRectsPayload),
+        typeof(PageDimPayload),
         typeof(WindowActionPayload),
         typeof(ExternalUrlNotificationPayload),
         typeof(SystemAppearancePayload),

@@ -105,6 +105,7 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(WindowStatePayload))]
 [JsonSerializable(typeof(TitlebarSlotRect))]
 [JsonSerializable(typeof(TitlebarRectsPayload))]
+[JsonSerializable(typeof(PageDimPayload))]
 [JsonSerializable(typeof(WindowActionPayload))]
 [JsonSerializable(typeof(ExternalUrlNotificationPayload))]
 [JsonSerializable(typeof(SystemAppearancePayload))]

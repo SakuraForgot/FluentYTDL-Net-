@@ -1,4 +1,4 @@
-import { createContext, useContext, type ComponentPropsWithoutRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -24,6 +24,7 @@ import {
   GlassDialogIcon,
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog'
+import { dimHostChrome } from '@/services/hostBridge'
 import { useSkinStore } from '@/stores/useSkinStore'
 
 const FluentDialogModeContext = createContext<'dialog' | 'alert' | null>(null)
@@ -52,6 +53,10 @@ export function AppDialog({
   footer,
 }: AppDialogProps) {
   const skinMaterial = useSkinStore((s) => s.material)
+
+  // The same amounts as the backdrops below: the kit's own dim, and Fluent's bg-black/35.
+  const dim = skinMaterial === 'liquid_glass' ? 0.3 : 0.35
+  useEffect(() => (open ? dimHostChrome(dim) : undefined), [open, dim])
 
   if (skinMaterial === 'liquid_glass') {
     return (

@@ -1360,7 +1360,7 @@ internal sealed class AppHostController : IAsyncDisposable
     {
         bool dark = SystemAppearance.ResolveIsDark(settings.Theme);
         bool isLiquidGlass = settings.UiMaterial == UiMaterialKind.LiquidGlass;
-        bool minimalAmbient = settings.AmbientMode == AmbientModeKind.Minimal;
+        bool flatAmbient = settings.AmbientMode != AmbientModeKind.Aurora;
         const string backdrop = "mica";
 
         List<MainForm> snapshot;
@@ -1371,7 +1371,7 @@ internal sealed class AppHostController : IAsyncDisposable
 
         foreach (MainForm form in snapshot)
         {
-            form.BeginInvoke(() => form.SetThemeAndBackdrop(dark, backdrop, isLiquidGlass, minimalAmbient));
+            form.BeginInvoke(() => form.SetThemeAndBackdrop(dark, backdrop, isLiquidGlass, flatAmbient));
         }
     }
 
