@@ -1,0 +1,141 @@
+{
+  "id": "DEMO_ULTRAWIDE_4K",
+  "title": "Sample 21:9 Ultrawide Cinema Film (Multi-Audio & Multi-Sub)",
+  "extractor_key": "Youtube",
+  "webpage_url": "https://www.youtube.com/watch?v=DEMO_ULTRAWIDE_4K",
+  "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/ignored",
+  "channel": "Cinema Demo Studio",
+  "channel_id": "UC_DEMO_CINEMA",
+  "duration": 245.5,
+  "live_status": "not_live",
+  "language": "ja",
+  "chapters": [
+    { "title": "Intro", "start_time": 0, "end_time": 45 },
+    { "title": "Main Feature", "start_time": 45, "end_time": 245.5 }
+  ],
+  "thumbnails": [
+    { "id": "mqdefault", "url": "https://i.ytimg.com/vi/DEMO_ULTRAWIDE_4K/mqdefault.jpg", "width": 320, "height": 180, "preference": 1 },
+    { "id": "maxresdefault", "url": "https://i.ytimg.com/vi/DEMO_ULTRAWIDE_4K/maxresdefault.jpg", "width": 1280, "height": 720, "preference": 10 }
+  ],
+  "formats": [
+    {
+      "format_id": "sb0",
+      "ext": "mhtml",
+      "vcodec": "images",
+      "acodec": "none",
+      "width": 160,
+      "height": 90
+    },
+    {
+      "format_id": "233",
+      "ext": "m4a",
+      "acodec": "mp4a.40.2",
+      "vcodec": "none",
+      "language": "en-desc",
+      "language_preference": -10,
+      "abr": 128.0,
+      "filesize": 3920000,
+      "format_note": "English descriptive"
+    },
+    {
+      "format_id": "251-dub-zh",
+      "ext": "webm",
+      "acodec": "opus",
+      "vcodec": "none",
+      "language": "zh-Hans",
+      "language_preference": -1,
+      "abr": 160.0,
+      "filesize_approx": 4900000,
+      "format_note": "Chinese (Simplified)"
+    },
+    {
+      "format_id": "140-def-en",
+      "ext": "m4a",
+      "acodec": "mp4a.40.2",
+      "vcodec": "none",
+      "language": "en-US",
+      "language_preference": 5,
+      "abr": 129.0,
+      "filesize": 3950000,
+      "format_note": "English (US) (default)"
+    },
+    {
+      "format_id": "251-orig-ja",
+      "ext": "webm",
+      "acodec": "opus",
+      "vcodec": "none",
+      "language": "ja",
+      "language_preference": 10,
+      "abr": 155.0,
+      "filesize": 4750000,
+      "format_note": "Japanese original"
+    },
+    {
+      "format_id": "140-orig-ja",
+      "ext": "m4a",
+      "acodec": "mp4a.40.2",
+      "vcodec": "none",
+      "language": "ja",
+      "language_preference": 10,
+      "abr": 128.0,
+      "filesize": 3920000,
+      "format_note": "Japanese original"
+    },
+    {
+      "format_id": "137",
+      "ext": "mp4",
+      "vcodec": "avc1.640028",
+      "acodec": "none",
+      "width": 1920,
+      "height": 800,
+      "fps": 24,
+      "dynamic_range": "SDR",
+      "vbr": 4200.0,
+      "filesize": 128000000
+    },
+    {
+      "format_id": "313",
+      "ext": "webm",
+      "vcodec": "vp09.02.51.10",
+      "acodec": "none",
+      "width": 3840,
+      "height": 1608,
+      "fps": 60,
+      "dynamic_range": "HDR10",
+      "vbr": 18500.0,
+      "filesize_approx": 560000000
+    },
+    {
+      "format_id": "399-2k",
+      "ext": "mp4",
+      "vcodec": "av01.0.08M.08",
+      "acodec": "none",
+      "width": 2048,
+      "height": 858,
+      "fps": 24,
+      "vbr": 3800.0
+    }
+  ],
+  "subtitles": {
+    "en-GB": [
+      { "ext": "vtt", "name": "English (United Kingdom)" },
+      { "ext": "srv3", "name": "English (United Kingdom)" },
+      { "ext": "json3", "name": "English (United Kingdom)" }
+    ]
+  },
+  "automatic_captions": {
+    "en-GB": [
+      { "ext": "vtt", "name": "English (auto-generated)" },
+      { "ext": "ttml", "name": "English (auto-generated)" }
+    ],
+    "ja": [
+      { "ext": "vtt", "name": "Japanese (auto-generated)" }
+    ],
+    "zh-Hans-ja": [
+      { "ext": "vtt", "name": "Chinese (Simplified) from Japanese" }
+    ],
+    "zh-Hant-ja": [
+      { "ext": "vtt", "name": "Chinese (Traditional) from Japanese" }
+    ]
+  }
+}

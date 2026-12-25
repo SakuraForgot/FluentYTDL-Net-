@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FluentYTDL.Contracts/FluentYTDL.Contracts.csproj" />
+    <Project Path="src/FluentYTDL.Core/FluentYTDL.Core.csproj" />
+    <Project Path="src/FluentYTDL.Host/FluentYTDL.Host.csproj" />
+    <Project Path="src/FluentYTDL.Updater/FluentYTDL.Updater.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FluentYTDL.Core.Tests/FluentYTDL.Core.Tests.csproj" />
+    <Project Path="tests/FluentYTDL.TestLauncher/FluentYTDL.TestLauncher.csproj" />
+  </Folder>
+</Solution>

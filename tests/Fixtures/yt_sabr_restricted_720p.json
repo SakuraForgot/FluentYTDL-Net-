@@ -1,0 +1,35 @@
+{
+  "id": "DEMO_SABR_720",
+  "title": "Sample Restricted 720p Stream",
+  "extractor_key": "Youtube",
+  "webpage_url": "https://www.youtube.com/watch?v=DEMO_SABR_720",
+  "channel": "Demo Channel",
+  "duration": 180.0,
+  "live_status": "not_live",
+  "formats": [
+    {
+      "format_id": "18",
+      "ext": "mp4",
+      "vcodec": "avc1.42001E",
+      "acodec": "mp4a.40.2",
+      "width": 640,
+      "height": 360,
+      "fps": 30,
+      "dynamic_range": "CUSTOM_FUTURE_HDR",
+      "tbr": 550.0,
+      "filesize": 12300000
+    },
+    {
+      "format_id": "22",
+      "ext": "mp4",
+      "vcodec": "avc1.64001F",
+      "acodec": "mp4a.40.2",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "dynamic_range": "SDR",
+      "tbr": 1400.0,
+      "filesize": 31500000
+    }
+  ]
+}

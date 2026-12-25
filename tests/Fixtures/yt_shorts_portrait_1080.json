@@ -1,0 +1,49 @@
+{
+  "id": "DEMO_SHORTS_1080",
+  "title": "Sample 9:16 Vertical Short (Missing Dynamic Range Field)",
+  "extractor_key": "Youtube",
+  "webpage_url": "https://www.youtube.com/shorts/DEMO_SHORTS_1080",
+  "channel": "Vertical Creator",
+  "channel_id": "UC_SHORTS",
+  "duration": 38.0,
+  "live_status": "not_live",
+  "thumbnails": [
+    { "id": "hqdefault", "url": "https://i.ytimg.com/vi/DEMO_SHORTS_1080/hqdefault.jpg", "width": 480, "height": 360, "preference": 5 }
+  ],
+  "formats": [
+    {
+      "format_id": "136-vert",
+      "ext": "mp4",
+      "vcodec": "avc1.4d4020",
+      "acodec": "none",
+      "width": 720,
+      "height": 1280,
+      "fps": 30,
+      "vbr": 1500.0,
+      "filesize": 7100000
+    },
+    {
+      "format_id": "137-vert",
+      "ext": "mp4",
+      "vcodec": "avc1.64002a",
+      "acodec": "none",
+      "width": 1080,
+      "height": 1920,
+      "fps": 60,
+      "vbr": 3200.0,
+      "filesize": 15200000
+    },
+    {
+      "format_id": "140",
+      "ext": "m4a",
+      "acodec": "mp4a.40.2",
+      "vcodec": "none",
+      "language": "zh-Hans",
+      "language_preference": 10,
+      "abr": 128.0,
+      "filesize": 610000
+    }
+  ],
+  "subtitles": {},
+  "automatic_captions": {}
+}

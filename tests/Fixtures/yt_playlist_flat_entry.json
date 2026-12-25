@@ -1,0 +1,15 @@
+{
+  "id": "DEMO_PLAYLIST_ITEM_3",
+  "title": "Playlist Entry With HLS URL Trap",
+  "extractor": "youtube:tab",
+  "url": "https://manifest.googlevideo.com/api/manifest/hls_variant/fake.m3u8",
+  "webpage_url": "https://www.youtube.com/watch?v=DEMO_PLAYLIST_ITEM_3",
+  "channel": "Demo Uploader",
+  "channel_id": "UC_UPLOADER",
+  "duration": 185.0,
+  "playlist_index": 3,
+  "availability": "public",
+  "thumbnails": [
+    { "id": "mqdefault", "url": "https://i.ytimg.com/vi/DEMO_PLAYLIST_ITEM_3/mqdefault.jpg", "width": 320, "height": 180 }
+  ]
+}

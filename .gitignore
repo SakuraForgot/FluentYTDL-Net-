@@ -1,0 +1,24 @@
+# === Build, publish & test artifacts (centralized under out/) ===
+/out/
+/_research_archive/
+**/bin/
+**/obj/
+
+# === Frontend dependencies ===
+**/node_modules/
+src/FluentYTDL.Frontend/dist/
+
+# === Runtime self-contained data (never commit credentials or local state) ===
+data/
+*.dpapi
+*.cookies
+
+# === IDE & OS noise ===
+.vs/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.user
+*.suo
+Thumbs.db
+desktop.ini

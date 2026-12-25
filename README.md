@@ -1,0 +1,38 @@
+# FluentYTDL (.NET 11 + WinForms + WebView2 + React 19 双皮肤正式工程)
+
+本仓库为 **FluentYTDL 正式工程目录**（`.NET 11` C# 业务核心 + WinForms DWM Mica 无边框宿主 + WebView2 + React 19 双皮肤前端），支持在 **`Fluent 默认`（WinUI 3 / Fluent Design 2）** 与 **`液态玻璃`（Apple Liquid Glass，MIT `bilalgursen/liquid-glass`）** 之间实时无缝切换并持久化配置。
+
+历史研究文档与试验原型已统一归档至 `_research_archive/`；构建、运行沙盒与发布产物严格物理隔离于 `out/`。AI 编码代理请先读 [AGENTS.md](AGENTS.md)；修改宿主窗口外框前请先读 [docs/host-window-chrome.md](docs/host-window-chrome.md)。
+
+## 目录与构建/测试物理隔离规范
+
+| 目录 | 用途与边界 |
+|---|---|
+| `src/FluentYTDL.Contracts/` | 跨语言唯一契约真相源（C08 / C12 / D13–D15 / Settings / IPC DTO、`AppJsonContext` 源生成、C#→TS 多态代码生成与 JSON Schema 导出） |
+| `src/FluentYTDL.Core/` | 纯业务核心库（无任何 UI 依赖）：URL 权威识别、BCP-47 匹配、无损 `CanonicalMedia` 清洗、音轨评分、容器兼容与纯函数规划器 `PlanResolver.ResolvePlan` |
+| `src/FluentYTDL.Host/` | WinForms + DWM Mica/自绘标题栏 + WebView2 正式桌面宿主壳 |
+| `src/FluentYTDL.Updater/` | 独立自更新器与 `.update_ready` 90s 看门狗回滚程序 |
+| `src/FluentYTDL.Frontend/` | React 19 + TypeScript + Tailwind CSS v4 + Zustand v5 正式双皮肤前端工程（严禁修改 `src/components/liquid-glass/` 上游 40 文件） |
+| `tests/FluentYTDL.Core.Tests/` | xUnit 自动化单元测试 |
+| `tests/Fixtures/` | 脱敏真实形态黄金回归语料 |
+| `scripts/` | 契约生成、测试运行与正式发布脚本 |
+| `_research_archive/` | 历史 `00~09` 研究资料、PoC 与试验原型只读归档 |
+| `out/`（Git 忽略） | 唯一编译、沙盒、测试与正式发布产物目录（`dev-build/`、`dev-sandbox/`、`test-runs/`、`release/FluentYTDL/`） |
+
+## 常用命令
+
+```powershell
+# 0. 启动桌面开发实例（支持 -Hmr Vite 热更新、-Restart、-CleanData、-ResetTools、-SelfCheck）
+.\run-dev.cmd
+.\run-dev.cmd -Hmr
+.\run-dev.cmd -ResetTools -SelfCheck
+
+# 1. 从 C# 契约生成前端 TypeScript 类型与 JSON Schema 快照
+powershell -ExecutionPolicy Bypass -File .\scripts\gen-contracts.ps1
+
+# 2. 运行全部 .NET 单元测试、React 严格类型检查与前端静检
+powershell -ExecutionPolicy Bypass -File .\scripts\run-tests.ps1
+
+# 3. 构建完整自包含绿色便携发布包（out/release/FluentYTDL/）
+powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
+```

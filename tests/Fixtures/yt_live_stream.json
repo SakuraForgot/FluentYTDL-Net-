@@ -1,0 +1,19 @@
+{
+  "id": "DEMO_LIVE_NOW",
+  "title": "Sample Active Live Stream",
+  "extractor_key": "Youtube",
+  "webpage_url": "https://www.youtube.com/watch?v=DEMO_LIVE_NOW",
+  "live_status": "is_live",
+  "is_live": true,
+  "formats": [
+    {
+      "format_id": "96",
+      "ext": "mp4",
+      "vcodec": "avc1.640028",
+      "acodec": "mp4a.40.2",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30
+    }
+  ]
+}

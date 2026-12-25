@@ -1,0 +1,25 @@
+{
+  "id": "DEMO_AUDIO_LADDER",
+  "title": "Sample Multi-Bitrate Audio Ladder (Original ja + en/ko dubs)",
+  "extractor_key": "Youtube",
+  "webpage_url": "https://www.youtube.com/watch?v=DEMO_AUDIO_LADDER",
+  "channel": "Audio Demo Studio",
+  "channel_id": "UC_DEMO_AUDIO",
+  "duration": 180.0,
+  "live_status": "not_live",
+  "language": "ja",
+  "thumbnails": [
+    { "id": "maxresdefault", "url": "https://i.ytimg.com/vi/DEMO_AUDIO_LADDER/maxresdefault.jpg", "width": 1280, "height": 720, "preference": 10 }
+  ],
+  "formats": [
+    { "format_id": "251-orig-ja", "ext": "webm", "acodec": "opus", "vcodec": "none", "language": "ja", "language_preference": 10, "abr": 160.0, "filesize": 3600000, "format_note": "Japanese original" },
+    { "format_id": "140-orig-ja", "ext": "m4a", "acodec": "mp4a.40.2", "vcodec": "none", "language": "ja", "language_preference": 10, "abr": 129.5, "filesize": 2900000, "format_note": "Japanese original" },
+    { "format_id": "250-orig-ja", "ext": "webm", "acodec": "opus", "vcodec": "none", "language": "ja", "language_preference": 10, "abr": 70.0, "filesize": 1600000, "format_note": "Japanese original" },
+    { "format_id": "249-orig-ja", "ext": "webm", "acodec": "opus", "vcodec": "none", "language": "ja", "language_preference": 10, "abr": 50.0, "filesize": 1100000, "format_note": "Japanese original" },
+    { "format_id": "140-dub-en", "ext": "m4a", "acodec": "mp4a.40.2", "vcodec": "none", "language": "en", "language_preference": -1, "abr": 129.5, "filesize": 2900000, "format_note": "English dubbed" },
+    { "format_id": "249-dub-en", "ext": "webm", "acodec": "opus", "vcodec": "none", "language": "en", "language_preference": -1, "abr": 48.0, "filesize": 1050000, "format_note": "English dubbed" },
+    { "format_id": "251-dub-ko", "ext": "webm", "acodec": "opus", "vcodec": "none", "language": "ko", "language_preference": -1, "abr": 160.0, "filesize": 3600000, "format_note": "Korean dubbed" },
+    { "format_id": "338-dub-ko", "ext": "webm", "acodec": "opus", "vcodec": "none", "language": "ko", "language_preference": -1, "abr": 192.0, "filesize": 4300000, "format_note": "Korean dubbed" },
+    { "format_id": "137", "ext": "mp4", "vcodec": "avc1.640028", "acodec": "none", "width": 1920, "height": 1080, "fps": 30, "dynamic_range": "SDR", "vbr": 4200.0, "filesize": 94000000 }
+  ]
+}
