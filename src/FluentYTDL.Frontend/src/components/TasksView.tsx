@@ -239,19 +239,9 @@ export function TasksView() {
   const showGoDownload = !hasSearch && tasks.length === 0
 
   return (
-    <section className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[24px] font-semibold tracking-tight text-[var(--text-1)]">{t('tasks.title')}</h1>
-          <AppTabs<TaskFilterGroup>
-            aria-label={t('tasks.groupLabel')}
-            options={filterOptions}
-            value={filterGroup}
-            onValueChange={setFilterGroup}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+    <section className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="app-title">{t('tasks.title')}</h1>
           <AppInput
             size="sm"
             value={searchQuery}
@@ -259,11 +249,21 @@ export function TasksView() {
             placeholder={t('tasks.searchPlaceholder')}
             label={t('tasks.searchLabel')}
             start={<Search className="size-3.5" />}
-            className="w-44"
+            className="w-64"
+          />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--divider)] pb-5">
+          <AppTabs<TaskFilterGroup>
+            aria-label={t('tasks.groupLabel')}
+            options={filterOptions}
+            value={filterGroup}
+            onValueChange={setFilterGroup}
           />
 
+        <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-[12px] leading-none font-medium text-[var(--text-2)]">{t('tasks.concurrency')}</span>
+            <span className="text-[14px] text-[var(--text-1)]">{t('tasks.concurrency')}</span>
             <AppSelect
               hideLabel
               size="sm"
@@ -272,7 +272,7 @@ export function TasksView() {
               options={concurrencyOptions}
               value={settings?.maxConcurrentDownloads ?? 2}
               onChange={(v) => void updateConcurrency(v)}
-              className="w-[64px]! min-w-[64px]! tabular-nums"
+              className="w-[72px]! min-w-[72px]! tabular-nums"
             />
           </div>
 
@@ -296,15 +296,11 @@ export function TasksView() {
       {filtered.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3.5 py-12 text-center">
           <div
-            className={`grid size-14 place-items-center rounded-2xl border ${
-              skinMaterial === 'liquid_glass'
-                ? 'border-white/60 bg-white/55 shadow-xs backdrop-blur-md dark:border-white/12 dark:bg-white/8'
-                : 'border-[var(--stroke)] bg-[var(--card-alt)]'
-            }`}
+            className="grid size-16 place-items-center rounded-full bg-[var(--muted)]"
           >
             {emptyIcon}
           </div>
-          <p className="text-[13px] font-medium text-[var(--text-2)]">{emptyText}</p>
+          <p className="text-[14px] font-medium text-[var(--text-2)]">{emptyText}</p>
           {showGoDownload && (
             <AppButton variant="accent" size="sm" onClick={() => navigateTo('workbench')}>
               {t('tasks.goDownload')}
@@ -312,11 +308,11 @@ export function TasksView() {
           )}
         </div>
       ) : (
-        <AppCard className="overflow-hidden">
+        <div className="app-list-sheet">
           <VirtualRows
             items={filtered}
             getKey={taskKey}
-            estimateSize={88}
+            estimateSize={102}
             renderRow={(task) => (
               <TaskRow
                 task={task}
@@ -328,7 +324,7 @@ export function TasksView() {
               />
             )}
           />
-        </AppCard>
+        </div>
       )}
 
       {menuTarget && (
@@ -344,8 +340,6 @@ export function TasksView() {
         <div className="tasks-batch-bar" data-state={barClosing ? 'closing' : 'open'}>
           <AppCard
             variant="glass"
-            blur={12}
-            tint={0.82}
             role="toolbar"
             aria-label={t('tasks.batchToolbarLabel')}
             className={`flex flex-wrap items-center justify-between gap-2 ${
@@ -366,10 +360,10 @@ export function TasksView() {
                 const token = String(selectedIds.size)
                 const idx = txt.indexOf(token)
                 if (idx < 0 || skinMaterial !== 'liquid_glass') {
-                  return <span className="shrink-0 text-[13px] font-semibold text-[var(--text-1)] tabular-nums">{txt}</span>
+                  return <span className="shrink-0 text-[14px] font-semibold text-[var(--text-1)] tabular-nums">{txt}</span>
                 }
                 return (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-[var(--text-1)] tabular-nums">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[14px] font-semibold text-[var(--text-1)] tabular-nums">
                     <span>{txt.slice(0, idx)}</span>
                     <GlassCounter value={selectedIds.size} follow className="font-semibold text-[var(--text-1)]" />
                     <span>{txt.slice(idx + token.length)}</span>
@@ -441,8 +435,8 @@ export function TasksView() {
                   disabled={noneSelected}
                   className={
                     skinMaterial === 'liquid_glass'
-                      ? 'h-[32px]! gap-1! px-3! text-[13px]! text-[#d92d20] dark:text-[#ff99a4]'
-                      : 'h-7! gap-1! px-2.5! text-[12px]! text-[#c42b1c] dark:text-[#ff99a4]'
+                      ? 'h-8! gap-1.5! px-3.5! text-[14px]! text-[#d92d20] dark:text-[#ff99a4]'
+                      : 'h-8! gap-1.5! px-3! text-[14px]! text-[#c42b1c] dark:text-[#ff99a4]'
                   }
                 >
                   <Trash2 className="size-3.5" />
@@ -466,7 +460,7 @@ export function TasksView() {
                 variant="subtle"
                 aria-label={t('tasks.cancelSelect')}
                 onClick={toggleSelecting}
-                className={skinMaterial === 'liquid_glass' ? 'h-[32px]! w-[32px]! p-0!' : 'h-7! w-7! p-0!'}
+                className={skinMaterial === 'liquid_glass' ? 'h-[32px]! w-[32px]! p-0!' : 'size-8! p-0!'}
               >
                 <X className="size-3.5" />
               </AppButton>

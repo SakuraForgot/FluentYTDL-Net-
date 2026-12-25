@@ -31,20 +31,20 @@ export function AppDataTable<Row extends { key: string }>({
   if (rows.length === 0 && emptyText) {
     if (isGlass) {
       return (
-        <AppCard variant="panel" className={`p-6 text-center text-[13px] text-[var(--text-2)] ${className}`}>
+        <AppCard variant="panel" className={`p-6 text-center text-[14px] text-[var(--text-2)] ${className}`}>
           {emptyText}
         </AppCard>
       )
     }
     return (
-      <div className={`rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 text-center text-[13px] text-[var(--text-2)] ${className}`}>
+      <div className={`rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 text-center text-[14px] text-[var(--text-2)] ${className}`}>
         {emptyText}
       </div>
     )
   }
 
   const tableNode = (
-    <table className="w-full border-separate border-spacing-0 text-left text-[13px]">
+    <table className="w-full border-separate border-spacing-0 text-left text-[14px]">
       <thead>
         <tr
           className={`text-[12px] font-semibold text-[var(--text-2)] ${

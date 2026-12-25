@@ -103,7 +103,7 @@ export function AppToaster({ side = 'bottom', align = 'end', offset = 20, labels
             />
             <ToneIcon className={`mt-0.5 size-4 shrink-0 ${tone.colorClass}`} aria-hidden="true" />
             <div className="min-w-0 flex-1 space-y-0.5">
-              <ToastTitle className="text-[13px] leading-snug font-semibold text-[var(--text-1)] [overflow-wrap:anywhere] break-words" />
+              <ToastTitle className="text-[14px] leading-snug font-semibold text-[var(--text-1)] [overflow-wrap:anywhere] break-words" />
               {item.description != null && item.description !== '' && (
                 <ToastDescription className="text-[12px] leading-relaxed text-[var(--text-2)] [overflow-wrap:anywhere] break-words" />
               )}

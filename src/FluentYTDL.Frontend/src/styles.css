@@ -1,3 +1,8 @@
+/*
+ * Our own layer, not `components`: the glass kit injects a style that names `@layer components` ahead of
+ * this file, which would put everything in that layer below the resets of `base`.
+ */
+@layer theme, base, app, utilities;
 @import 'tailwindcss';
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, .dark, .dark *));
@@ -17,23 +22,24 @@
 }
 
 :root {
-  --stage: #e8eef7;
+  --field-bg: rgba(118, 118, 128, 0.1);
+  --stage: #f2f2f7;
   --surface: #ffffff;
-  --foreground: #0f172a;
-  --text-1: #0f172a;
-  --text-2: #526075;
-  --text-3: #64728a;
-  --muted: rgba(15, 23, 42, 0.045);
-  --muted-foreground: #526075;
-  --border: rgba(15, 23, 42, 0.085);
-  --border-strong: rgba(15, 23, 42, 0.15);
-  --card: rgba(255, 255, 255, 0.78);
+  --foreground: #1d1d1f;
+  --text-1: #1d1d1f;
+  --text-2: #626267;
+  --text-3: #6e6e73;
+  --muted: rgba(118, 118, 128, 0.12);
+  --muted-foreground: #626267;
+  --border: rgba(60, 60, 67, 0.12);
+  --border-strong: rgba(60, 60, 67, 0.22);
+  --card: #ffffff;
   --card-solid: #ffffff;
-  --card-alt: rgba(255, 255, 255, 0.54);
-  --divider: rgba(15, 23, 42, 0.07);
-  --overlay-hover: rgba(15, 23, 42, 0.05);
-  --overlay-press: rgba(15, 23, 42, 0.08);
-  --track: rgba(15, 23, 42, 0.12);
+  --card-alt: #f7f7fa;
+  --divider: rgba(60, 60, 67, 0.12);
+  --overlay-hover: rgba(118, 118, 128, 0.1);
+  --overlay-press: rgba(118, 118, 128, 0.18);
+  --track: rgba(118, 118, 128, 0.24);
 
   --accent: #007aff;
   --accent-hover: #006be0;
@@ -49,16 +55,16 @@
   --critical-bg: rgba(239, 68, 68, 0.1);
   --info-bg: rgba(0, 122, 255, 0.08);
 
-  --sheet-bg: rgba(255, 255, 255, 0.66);
-  --sheet-border: rgba(255, 255, 255, 0.78);
-  --sheet-shadow: 0 0 0 0.5px rgba(15, 23, 42, 0.07), 0 10px 30px -12px rgba(15, 23, 42, 0.14);
-  --row-hover: rgba(255, 255, 255, 0.55);
-  --pill-bg: rgba(255, 255, 255, 0.86);
-  --pill-hover: #ffffff;
-  --pill-border: rgba(15, 23, 42, 0.1);
-  --pill-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --hover-pill: rgba(15, 23, 42, 0.06);
-  --flyout-frost: rgba(250, 252, 255, 0.82);
+  --sheet-bg: #ffffff;
+  --sheet-border: transparent;
+  --sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 24px -12px rgba(0, 0, 0, 0.06);
+  --row-hover: rgba(118, 118, 128, 0.07);
+  --pill-bg: rgba(118, 118, 128, 0.12);
+  --pill-hover: rgba(118, 118, 128, 0.2);
+  --pill-border: transparent;
+  --pill-shadow: none;
+  --hover-pill: rgba(118, 118, 128, 0.12);
+  --flyout-frost: rgba(250, 250, 252, 0.8);
   --row-selected: rgba(0, 122, 255, 0.1);
 
   --shadow-panel: 0 12px 32px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -66,23 +72,24 @@
 }
 
 :is([data-theme='dark'], .dark) {
-  --stage: #0a0c10;
-  --surface: #12151c;
-  --foreground: #f4f6fb;
-  --text-1: #f4f6fb;
-  --text-2: #9aa6be;
-  --text-3: #8391ab;
-  --muted: rgba(255, 255, 255, 0.06);
-  --muted-foreground: #9aa6be;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --card: rgba(22, 26, 36, 0.72);
-  --card-solid: #181c26;
-  --card-alt: rgba(255, 255, 255, 0.045);
-  --divider: rgba(255, 255, 255, 0.08);
+  --field-bg: rgba(118, 118, 128, 0.2);
+  --stage: #0c0c0e;
+  --surface: #1c1c1e;
+  --foreground: #f5f5f7;
+  --text-1: #f5f5f7;
+  --text-2: #a1a1a8;
+  --text-3: #8e8e95;
+  --muted: rgba(118, 118, 128, 0.24);
+  --muted-foreground: #a1a1a8;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --card: #1c1c1e;
+  --card-solid: #1c1c1e;
+  --card-alt: #232326;
+  --divider: rgba(255, 255, 255, 0.09);
   --overlay-hover: rgba(255, 255, 255, 0.07);
   --overlay-press: rgba(255, 255, 255, 0.11);
-  --track: rgba(255, 255, 255, 0.14);
+  --track: rgba(118, 118, 128, 0.4);
 
   --accent: #0a84ff;
   --accent-hover: #2b95ff;
@@ -98,16 +105,16 @@
   --critical-bg: rgba(248, 113, 113, 0.14);
   --info-bg: rgba(10, 132, 255, 0.13);
 
-  --sheet-bg: rgba(28, 33, 46, 0.62);
-  --sheet-border: rgba(255, 255, 255, 0.09);
-  --sheet-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 14px 34px -14px rgba(0, 0, 0, 0.6);
+  --sheet-bg: #1c1c1f;
+  --sheet-border: rgba(255, 255, 255, 0.05);
+  --sheet-shadow: none;
   --row-hover: rgba(255, 255, 255, 0.045);
-  --pill-bg: rgba(255, 255, 255, 0.09);
-  --pill-hover: rgba(255, 255, 255, 0.15);
-  --pill-border: rgba(255, 255, 255, 0.13);
+  --pill-bg: rgba(118, 118, 128, 0.26);
+  --pill-hover: rgba(118, 118, 128, 0.38);
+  --pill-border: transparent;
   --pill-shadow: none;
-  --hover-pill: rgba(255, 255, 255, 0.1);
-  --flyout-frost: rgba(32, 38, 54, 0.82);
+  --hover-pill: rgba(118, 118, 128, 0.26);
+  --flyout-frost: rgba(44, 44, 48, 0.8);
   --row-selected: rgba(10, 132, 255, 0.2);
 
   --shadow-panel: 0 16px 38px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -115,8 +122,9 @@
 }
 
 :root[data-material='fluent'] {
-  --font-sans: 'Segoe UI Variable', 'Segoe UI', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
-  --font-display: 'Segoe UI Variable', 'Segoe UI', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --card-hover: #f7f7f7;
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
   --foreground: #1b1b1b;
   --text-1: #1b1b1b;
   --text-2: #5c5c5c;
@@ -138,13 +146,13 @@
   --sheet-border: var(--stroke);
   --sheet-shadow: none;
   --row-hover: rgba(0, 0, 0, 0.028);
-  --row-selected: rgba(0, 103, 192, 0.07);
-  --segment-track: rgba(0, 0, 0, 0.05);
+  --row-selected: rgba(0, 131, 143, 0.08);
+  --segment-track: rgba(0, 0, 0, 0.035);
   --segment-thumb: #ffffff;
   --stage: #f3f3f3;
   --surface: #f9f9f9;
   --surface-alt: #f3f3f3;
-  --card: #ffffff;
+  --card: #fefefe;
   --card-solid: #ffffff;
   --card-alt: #f5f5f5;
   --control-bg: #fefefe;
@@ -162,12 +170,12 @@
   --stroke-surface: rgba(0, 0, 0, 0.45);
   --hover: rgba(0, 0, 0, 0.042);
   --pressed: rgba(0, 0, 0, 0.025);
-  --accent: #0067c0;
-  --accent-hover: #1975c5;
-  --accent-pressed: #3183ca;
+  --accent: #00838f;
+  --accent-hover: #0b929e;
+  --accent-pressed: #1b9da8;
   --accent-fg: #ffffff;
-  --accent-soft: rgba(0, 103, 192, 0.1);
-  --accent-text: #0056a3;
+  --accent-soft: rgba(0, 131, 143, 0.1);
+  --accent-text: #00717b;
   --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.04);
   --shadow-flyout: 0 8px 16px rgba(0, 0, 0, 0.14);
   --shadow-dialog: 0 32px 64px rgba(0, 0, 0, 0.1876), 0 2px 21px rgba(0, 0, 0, 0.1474);
@@ -177,6 +185,7 @@
 }
 
 :root[data-material='fluent']:is([data-theme='dark'], .dark) {
+  --card-hover: #363636;
   --foreground: #ffffff;
   --text-1: #ffffff;
   --text-2: #c8c8c8;
@@ -195,13 +204,13 @@
   --critical-bg: #442726;
   --info-bg: rgba(255, 255, 255, 0.045);
   --row-hover: rgba(255, 255, 255, 0.04);
-  --row-selected: rgba(96, 205, 255, 0.11);
+  --row-selected: rgba(63, 203, 214, 0.12);
   --segment-track: rgba(255, 255, 255, 0.055);
   --segment-thumb: rgba(255, 255, 255, 0.13);
   --stage: #202020;
   --surface: #272727;
   --surface-alt: #202020;
-  --card: #2d2d2d;
+  --card: #2f2f2f;
   --card-solid: #2d2d2d;
   --card-alt: #242424;
   --control-bg: rgba(255, 255, 255, 0.06);
@@ -219,12 +228,12 @@
   --stroke-surface: rgba(255, 255, 255, 0.55);
   --hover: rgba(255, 255, 255, 0.06);
   --pressed: rgba(255, 255, 255, 0.04);
-  --accent: #60cdff;
-  --accent-hover: #56bae8;
-  --accent-pressed: #4ea5cf;
+  --accent: #3fcbd6;
+  --accent-hover: #39bac4;
+  --accent-pressed: #33a7b0;
   --accent-fg: #000000;
-  --accent-soft: rgba(96, 205, 255, 0.16);
-  --accent-text: #60cdff;
+  --accent-soft: rgba(63, 203, 214, 0.15);
+  --accent-text: #5ad6e0;
   --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.14);
   --shadow-flyout: 0 8px 16px rgba(0, 0, 0, 0.26);
   --shadow-dialog: 0 32px 64px rgba(0, 0, 0, 0.37), 0 2px 21px rgba(0, 0, 0, 0.37);
@@ -254,6 +263,11 @@
 }
 
 @layer base {
+  /* 1rem = 16px, so spacing utilities keep their nominal size (p-4 is 16px, h-8 is 32px). */
+  :root:root {
+    font-size: 16px;
+  }
+
   *,
   *::before,
   *::after {
@@ -272,7 +286,8 @@
     color: var(--text-1);
     font-family: var(--font-sans);
     font-size: 14px;
-    line-height: 20px;
+    line-height: 22px;
+    letter-spacing: 0.01em;
     -webkit-font-smoothing: antialiased;
     font-synthesis-weight: none;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
@@ -287,10 +302,17 @@
   background-color: var(--sheet-bg);
   border: 1px solid var(--sheet-border);
   box-shadow: var(--sheet-shadow);
-  border-radius: 18px;
+  border-radius: 22px;
 }
 :root[data-material='fluent'] .app-sheet {
   border-radius: 8px;
+}
+
+.app-recent {
+  transition: background-color 100ms linear;
+}
+.app-recent:hover {
+  background-color: var(--card-hover, var(--card-alt));
 }
 
 .app-rows > * {
@@ -300,17 +322,119 @@
   border-top-color: transparent;
 }
 
-/* Page body + pinned action bar (see ActionBar.tsx) */
+@layer app {
+  .app-title {
+    font-family: var(--font-display);
+    font-size: 28px;
+    line-height: 38px;
+    font-weight: 600;
+    color: var(--text-1);
+  }
+  :root:not([data-material='fluent']) .app-title {
+    font-size: 32px;
+    line-height: 42px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  /*
+   * A list of equal rows (settings, choices, tasks, videos).
+   * Fluent: every row is its own card. Liquid Glass: one grouped sheet split by hairlines.
+   */
+  .app-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .app-card-list > *,
+  .app-list-row {
+    background-color: var(--card);
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    transition: background-color 83ms linear;
+  }
+  .app-card-list > button:hover,
+  .app-list-row:hover {
+    background-color: var(--card-hover);
+  }
+  :root:not([data-material='fluent']) :is(.app-card-list, .app-list-sheet) {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--sheet-border);
+    border-radius: 22px;
+    background-color: var(--sheet-bg);
+    box-shadow: var(--sheet-shadow);
+  }
+  :root:not([data-material='fluent']) :is(.app-card-list > *, .app-list-row) {
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+  :root:not([data-material='fluent']) .app-card-list > * + * {
+    border-top: 1px solid var(--divider);
+  }
+  :root:not([data-material='fluent']) :is(.app-card-list > button, .app-list-row):hover {
+    background-color: var(--row-hover);
+  }
+
+  /* A block set into a sheet or a flyout. */
+  .app-inset {
+    border-radius: 6px;
+  }
+  :root:not([data-material='fluent']) .app-inset {
+    border-radius: 16px;
+  }
+
+  .app-setting-below {
+    padding-left: 36px;
+  }
+  :root:not([data-material='fluent']) .app-setting-below {
+    padding-left: 46px;
+  }
+
+  .app-setting-nested {
+    padding-left: 56px !important;
+  }
+  :root:not([data-material='fluent']) .app-setting-nested {
+    padding-left: 66px !important;
+  }
+
+  /* Setting icons: plain line icons in Fluent, coloured tiles in Liquid Glass. */
+  .app-setting-icon {
+    display: grid;
+    width: 20px;
+    place-items: center;
+    color: var(--text-1);
+  }
+  .app-setting-icon svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.6;
+  }
+  :root:not([data-material='fluent']) .app-setting-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    color: #ffffff;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0)) var(--tile, #8e8e93);
+  }
+}
+
+/* Page body + pinned action bar (see ActionBar.tsx).
+   Under floating glass the page runs on to the window's edge, only a little dimmed: that is what the glass bends. */
+.app-stage {
+  --under-bar: linear-gradient(to bottom, #000 calc(100% - 96px), rgba(0, 0, 0, 0.45));
+}
 .app-main {
-  padding-bottom: 28px;
+  padding-bottom: 36px;
 }
 .app-stage[data-nav='dock'] .app-main {
-  padding-bottom: 112px;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 104px), transparent calc(100% - 26px));
+  padding-bottom: 120px;
+  mask-image: var(--under-bar);
 }
 .app-stage[data-nav='dock']:has(.app-action-slot > *) .app-main {
-  padding-bottom: 196px;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 176px), transparent calc(100% - 108px));
+  padding-bottom: 206px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 184px), rgba(0, 0, 0, 0.5) calc(100% - 132px), transparent calc(100% - 92px));
 }
 .app-stage[data-nav='rail']:has(.app-action-slot > *) .app-main {
   padding-bottom: 108px;
@@ -325,7 +449,7 @@
   pointer-events: none;
 }
 .app-stage[data-nav='dock'] .app-action-slot {
-  bottom: 92px;
+  bottom: 96px;
 }
 .app-stage .app-action-slot > * {
   pointer-events: auto;
@@ -530,13 +654,13 @@
 
 /* A popup trigger is a plain pill; its glass shows only while the popup flows out of it.
    Over a light sheet the resting glass has nothing to refract and only draws a grey ring. */
-:root:not([data-material='fluent']) [data-glass-anchor] {
+:root:not([data-material='fluent']) [data-glass-anchor]:not([data-plain]) {
   background: var(--pill-bg) !important;
   border-color: var(--pill-border) !important;
   box-shadow: var(--pill-shadow) !important;
   color: var(--text-1) !important;
 }
-:root:not([data-material='fluent']) [data-glass-anchor]:hover {
+:root:not([data-material='fluent']) [data-glass-anchor]:not([data-plain]):hover {
   background: var(--pill-hover) !important;
 }
 :root:not([data-material='fluent']) [data-glass-anchor] > canvas {
@@ -708,4 +832,11 @@
 
 .fluentytdl-toast-region li [class*='overflow-hidden'] {
   white-space: normal;
+}
+
+/* The kit sets its tab labels at 10px, for a phone; a desktop window is read from further away. */
+.app-tab-bar [role='tab'] {
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 500;
 }

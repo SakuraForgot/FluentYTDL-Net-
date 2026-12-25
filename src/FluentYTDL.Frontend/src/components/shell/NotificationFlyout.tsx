@@ -31,7 +31,7 @@ export function NotificationItemsList({
   return (
     <div className={`${maxHeightClass} space-y-2 overflow-y-auto pr-0.5`}>
       {visibleNotifications.length === 0 ? (
-        <div className="py-8 text-center text-[13px] opacity-65">{t('notifications.empty')}</div>
+        <div className="py-8 text-center text-[14px] opacity-65">{t('notifications.empty')}</div>
       ) : (
         visibleNotifications.map((item) => {
           const ui = presentNotification(item)
@@ -57,14 +57,14 @@ export function NotificationItemsList({
               key={item.id}
               type="button"
               onClick={() => onSelectTask?.(ui.taskId ?? null)}
-              className="flex w-full cursor-pointer items-start gap-3 rounded-2xl border border-current/10 bg-current/[0.04] p-3 text-left transition-colors hover:bg-current/[0.08]"
+              className="flex w-full cursor-pointer items-start gap-3 app-inset border border-current/10 bg-current/[0.04] p-3 text-left transition-colors hover:bg-current/[0.08]"
             >
-              <span className={`grid size-8 shrink-0 place-items-center rounded-xl ${iconTone}`}>
+              <span className={`grid size-8 shrink-0 place-items-center app-inset ${iconTone}`}>
                 <Icon className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[13px] font-semibold">{ui.title}</span>
+                  <span className="truncate text-[14px] font-semibold">{ui.title}</span>
                   <span className="shrink-0 text-[12px] opacity-55 tabular-nums">
                     {ui.timeText}
                   </span>
@@ -128,7 +128,7 @@ export function NotificationFlyout() {
           <div className="flex items-center gap-2">
             <span className="text-[14px] font-semibold">{t('notifications.title')}</span>
             {unreadCount > 0 && (
-              <span className="rounded-full bg-[#007aff]/15 px-2 py-px text-[12px] font-semibold text-[#007aff] dark:text-[#5cb3ff]">
+              <span className="rounded-full bg-[var(--accent-soft)] px-2 py-px text-[12px] font-semibold text-[var(--accent-text)]">
                 {unreadCount}
               </span>
             )}

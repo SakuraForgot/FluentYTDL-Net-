@@ -11,7 +11,7 @@ export function AppButtonGroup({
   'aria-label': string
 }) {
   return (
-    <div role="toolbar" aria-label={ariaLabel} className={`inline-flex shrink-0 items-center gap-0.5 ${className}`}>
+    <div role="toolbar" aria-label={ariaLabel} className={`inline-flex shrink-0 items-center gap-1 ${className}`}>
       {children}
     </div>
   )
@@ -21,7 +21,7 @@ export function AppButtonGroupItem({ children, className = '', ...rest }: Compon
   return (
     <button
       type="button"
-      className={`app-toolbar-item inline-flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] px-2.5 text-[13px] text-[var(--text-1)] transition-[background-color,color] duration-[83ms] ease-linear hover:bg-[var(--hover)] active:text-[var(--text-2)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] disabled:opacity-40 ${className}`}
+      className={`app-toolbar-item inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-[4px] px-3 text-[14px] text-[var(--text-1)] transition-[background-color,color] duration-[83ms] ease-linear hover:bg-[var(--hover)] active:text-[var(--text-2)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] disabled:opacity-40 ${className}`}
       {...rest}
     >
       {children}

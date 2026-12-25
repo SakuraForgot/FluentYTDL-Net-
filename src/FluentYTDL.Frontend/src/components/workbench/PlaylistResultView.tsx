@@ -162,7 +162,7 @@ export function PlaylistResultView() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-5">
       {listAuthStale && (
         <AppInfoBar
           tone="info"
@@ -190,12 +190,12 @@ export function PlaylistResultView() {
         />
       )}
 
-      <AppCard className="p-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <AppThumbnail src={heroThumb} width={160} />
+      <AppCard className="p-5">
+        <div className="flex flex-wrap items-center gap-5">
+          <AppThumbnail src={heroThumb} width={192} />
 
           <div className="min-w-0 flex-1 space-y-1.5">
-            <h2 className="truncate text-[17px] font-semibold text-[var(--text-1)]">{displayTitle}</h2>
+            <h2 className="truncate text-[20px] leading-7 font-semibold text-[var(--text-1)]">{displayTitle}</h2>
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-2)]">
               <span>
                 {listKind === 'channel'
@@ -263,9 +263,9 @@ export function PlaylistResultView() {
         </div>
       </AppCard>
 
-      <AppCard className="p-4">
-        <div className="mb-2.5 flex flex-wrap items-center gap-2">
-          <span className="text-[13px] font-semibold">{t('workbench.listBarTitle')}</span>
+      <AppCard className="p-5">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <span className="text-[14px] font-semibold">{t('workbench.listBarTitle')}</span>
           <span className="text-[12px] text-[var(--text-2)]">
             {t('workbench.listBarDesc')}
             {customCount > 0 ? t('workbench.listBarCustomized', { count: customCount }) : ''}
@@ -280,8 +280,8 @@ export function PlaylistResultView() {
         />
       </AppCard>
 
-      <AppCard className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-3">
             <AppCheckbox
               checked={allSelected ? true : someSelected ? 'indeterminate' : false}
@@ -306,16 +306,16 @@ export function PlaylistResultView() {
         </div>
 
         {filteredItems.length === 0 ? (
-          <div className="py-10 text-center text-[13px] text-[var(--text-2)]">
+          <AppCard className="py-14 text-center text-[14px] text-[var(--text-2)]">
             {playlistItems.length === 0 ? t('workbench.playlistEmpty') : t('workbench.listEmpty')}
-          </div>
+          </AppCard>
         ) : (
+          <div className="app-list-sheet">
           <VirtualRows
             items={filteredItems}
             getKey={playlistKey}
-            estimateSize={74}
+            estimateSize={98}
             onRangeChange={setVisibleRange}
-            className="border-t border-[var(--divider)]"
             renderRow={(item) => (
               <PlaylistRow
                 item={item}
@@ -327,8 +327,9 @@ export function PlaylistResultView() {
               />
             )}
           />
+          </div>
         )}
-      </AppCard>
+      </div>
 
       <DownloadSummaryCard
         config={batchConfig}

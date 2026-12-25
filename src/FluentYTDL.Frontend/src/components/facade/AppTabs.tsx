@@ -12,6 +12,8 @@ export interface AppTabsProps<T extends string> {
   'aria-label': string
   orientation?: 'horizontal' | 'vertical'
   size?: 'sm' | 'md' | 'lg'
+  /** Horizontal only: share the whole width evenly. */
+  stretch?: boolean
   className?: string
 }
 
@@ -21,6 +23,7 @@ export function AppTabs<T extends string>({
   onValueChange,
   orientation = 'horizontal',
   size = 'md',
+  stretch = false,
   className = '',
   ...rest
 }: AppTabsProps<T>) {
@@ -31,8 +34,7 @@ export function AppTabs<T extends string>({
     const selectedText =
       'dark:[&_[role=radio][aria-checked=true]]:!text-white dark:[&_[role=radio][aria-checked=true]]:[[data-glass-traveling]_&]:!text-neutral-300'
 
-    const trackClass =
-      'border border-white/55 bg-white/45! shadow-[inset_0_1px_1px_rgba(15,23,42,0.05),0_4px_14px_rgba(15,23,42,0.04)] dark:border-white/[0.12] dark:bg-white/[0.07]! dark:shadow-none'
+    const trackClass = orientation === 'vertical' ? 'bg-transparent!' : `bg-[var(--pill-bg)]! ${stretch ? 'w-full [&_[role=radio]]:flex-1' : ''}`
 
     return (
       <GlassTabs
@@ -41,28 +43,29 @@ export function AppTabs<T extends string>({
         value={value}
         onValueChange={onValueChange}
         orientation={orientation}
+        surface="liquid"
         size={size}
         highlightClassName={highlightClassName}
-        className={`${trackClass} ${selectedText} [&_[role=radio]]:text-[13px]! ${className}`}
+        className={`${trackClass} ${selectedText} [&_[role=radio]]:text-[14px]! ${className}`}
       />
     )
   }
 
   const vertical = orientation === 'vertical'
   const padSize = vertical
-    ? 'h-9 px-3 text-[14px]'
+    ? 'h-10 px-3 text-[14px]'
     : size === 'lg'
       ? 'h-9 px-4 text-[14px]'
       : size === 'sm'
-        ? 'h-[26px] px-3 text-[13px]'
-        : 'h-7 px-3.5 text-[14px]'
+        ? 'h-7 px-3.5 text-[14px]'
+        : 'h-[30px] px-4 text-[14px]'
   return (
     <div
       role="tablist"
       aria-orientation={orientation}
       aria-label={rest['aria-label']}
       className={`${
-        vertical ? 'flex flex-col items-stretch gap-1' : 'inline-flex items-center gap-0.5 rounded-[6px] bg-[var(--segment-track)] p-[2px]'
+        vertical ? 'flex flex-col items-stretch gap-1' : `${stretch ? 'flex w-full *:flex-1' : 'inline-flex'} items-center rounded-[6px] border border-[var(--stroke)] bg-[var(--segment-track)]`
       } ${className}`}
     >
       {options.map((o) => (
@@ -76,7 +79,7 @@ export function AppTabs<T extends string>({
           className={`relative inline-flex cursor-pointer items-center gap-3 rounded-[4px] border border-transparent whitespace-nowrap text-[var(--text-2)] transition-colors duration-[83ms] ease-linear hover:text-[var(--text-1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 aria-selected:text-[var(--text-1)] ${padSize} ${
             vertical
               ? 'justify-start before:absolute before:left-0 before:h-4 before:w-[3px] before:rounded-full hover:bg-[var(--hover)] aria-selected:bg-[var(--hover)] aria-selected:before:bg-[var(--accent)]'
-              : 'justify-center aria-selected:border-[var(--stroke)] aria-selected:bg-[var(--segment-thumb)]'
+              : '-m-px justify-center rounded-[6px]! after:absolute after:bottom-0 after:h-[3px] after:w-4 after:scale-x-0 after:rounded-full after:bg-[var(--accent)] after:transition-transform after:duration-150 aria-selected:border-[var(--stroke-control)] aria-selected:bg-[var(--segment-thumb)] aria-selected:after:scale-x-100'
           }`}
         >
           {o.icon}

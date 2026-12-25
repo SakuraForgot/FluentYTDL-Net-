@@ -133,7 +133,7 @@ export function AppPopoverDescription({
   if (skinMaterial === 'liquid_glass') {
     return <GlassPopoverDescription className={className} {...rest} />
   }
-  return <PopoverDescription className={`text-[13px] text-[var(--text-2)] ${className}`} {...(rest as ComponentPropsWithoutRef<typeof PopoverDescription>)} />
+  return <PopoverDescription className={`text-[14px] text-[var(--text-2)] ${className}`} {...(rest as ComponentPropsWithoutRef<typeof PopoverDescription>)} />
 }
 
 export function AppPopoverClose({

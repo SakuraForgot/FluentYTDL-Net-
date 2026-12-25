@@ -173,8 +173,8 @@ export function InspectorView() {
   ]
 
   return (
-    <section className="mx-auto flex w-full max-w-[1040px] flex-col gap-4">
-      <h1 className="text-[24px] font-semibold tracking-tight text-[var(--text-1)]">{t('inspector.title')}</h1>
+    <section className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-6">
+      <h1 className="app-title">{t('inspector.title')}</h1>
 
       {errorText && (
         <AppInfoBar
@@ -187,15 +187,16 @@ export function InspectorView() {
 
       {loading ? (
         <div className="space-y-4" aria-busy="true">
-          <div className="h-28 animate-pulse rounded-2xl bg-[var(--muted)]" />
+          <div className="h-28 animate-pulse app-inset bg-[var(--muted)]" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[var(--muted)]" />
+              <div key={i} className="h-20 animate-pulse app-inset bg-[var(--muted)]" />
             ))}
           </div>
         </div>
       ) : !report ? (
         <div
+          className="flex min-h-[320px] flex-1 flex-col"
           onDragOver={(e) => {
             e.preventDefault()
             setDragOver(true)
@@ -204,11 +205,11 @@ export function InspectorView() {
           onDrop={onDrop}
         >
           <AppCard
-            className={`flex flex-col items-center gap-4 border-dashed! border-[var(--border-strong)]! p-14 text-center transition-all ${
+            className={`flex flex-col items-center gap-4 border-dashed! border-[var(--border-strong)]! flex-1 justify-center p-14 text-center transition-all ${
               dragOver ? 'ring-2 ring-[var(--accent)]' : ''
             }`}
           >
-            <div className="grid size-14 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)]">
+            <div className="grid size-16 place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]">
               <Upload className="size-6" aria-hidden="true" />
             </div>
             <div className="space-y-1">
@@ -221,12 +222,12 @@ export function InspectorView() {
               </AppButton>
 
               <AppPopover from="bottom">
-                <AppPopoverTrigger className="h-9! px-4! text-[13px]!">
+                <AppPopoverTrigger className="h-9! px-4! text-[14px]!">
                   <FileSearch2 className="size-4" aria-hidden="true" />
                   <span>{t('inspector.pickFromCompleted')}</span>
                 </AppPopoverTrigger>
                 <AppPopoverContent side="bottom" align="center" className="w-[360px] p-4">
-                  <div className="mb-2.5 text-[13px] font-semibold">{t('inspector.pickCompletedTitle')}</div>
+                  <div className="mb-2.5 text-[14px] font-semibold">{t('inspector.pickCompletedTitle')}</div>
                   {completedChoices.length === 0 ? (
                     <p className="py-4 text-center text-[12px] text-[var(--text-2)]">{t('inspector.noCompletedFiles')}</p>
                   ) : (
@@ -236,7 +237,7 @@ export function InspectorView() {
                           key={c.id}
                           type="button"
                           onClick={() => void inspectPath(c.path)}
-                          className="flex cursor-pointer flex-col rounded-xl border border-[var(--border)] bg-current/[0.03] px-3 py-2 text-left transition hover:bg-current/[0.08]"
+                          className="flex cursor-pointer flex-col app-inset border border-[var(--border)] bg-current/[0.03] px-3 py-2 text-left transition hover:bg-current/[0.08]"
                         >
                           <span className="truncate text-[12px] font-medium">{c.title}</span>
                           <span className="truncate text-[12px] opacity-65">{c.path}</span>
@@ -254,7 +255,7 @@ export function InspectorView() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <AppCard className="p-4">
+          <AppCard className="p-5">
             <div className="flex flex-wrap items-center gap-4">
               <AppThumbnail src={null} width={150} />
               <div className="min-w-0 flex-1 space-y-1.5">

@@ -17,7 +17,7 @@ export {
 } from './AppDropdownMenu'
 export { AppInfoBar, type InfoBarTone } from './AppInfoBar'
 export { AppInput, type AppInputProps } from './AppInput'
-export { AppNavLensBar, type NavLensItem } from './AppNavLensBar'
+export { AppSideNav, NavBadge, type NavItem } from './AppSideNav'
 export {
   AppPopover,
   AppPopoverClose,

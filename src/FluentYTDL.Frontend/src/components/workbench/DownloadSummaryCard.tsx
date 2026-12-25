@@ -152,7 +152,7 @@ export function DownloadSummaryCard({
       {/* The drawer's footer already has the button. */}
       {!inDrawer && <AppActionButton
         material="tinted"
-        size={isGlass ? 'md' : 'lg'}
+        size="lg"
         disabled={blocked || busy}
         icon={<Download className="size-4" />}
         pendingLabel={t('common.loading')}
@@ -164,5 +164,5 @@ export function DownloadSummaryCard({
   )
 
   if (inDrawer) return bar
-  return <ActionBar>{isGlass ? <AppCard variant="glass" blur={12} tint={0.82} className="px-5 py-3">{bar}</AppCard> : bar}</ActionBar>
+  return <ActionBar>{isGlass ? <AppCard variant="glass" className="py-3.5 pr-4 pl-6">{bar}</AppCard> : bar}</ActionBar>
 }

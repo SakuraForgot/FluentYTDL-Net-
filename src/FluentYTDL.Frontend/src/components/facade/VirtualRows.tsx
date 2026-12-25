@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { useSkinStore } from '@/stores/useSkinStore'
 
 /**
  * Virtualised rows that scroll with the page (`main`), so long lists have no scrollbar of their own.
- * Row heights are measured, so a row may expand.
+ * Row heights are measured, so a row may expand. Rows carry `.app-list-row`: spaced cards in Fluent, hairlines in Liquid Glass.
  */
 export function VirtualRows<T>({
   items,
@@ -20,6 +21,7 @@ export function VirtualRows<T>({
   onRangeChange?: (start: number, end: number) => void
   className?: string
 }) {
+  const isGlass = useSkinStore((s) => s.material === 'liquid_glass')
   const listRef = useRef<HTMLDivElement>(null)
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
   const [scrollMargin, setScrollMargin] = useState(0)
@@ -54,6 +56,7 @@ export function VirtualRows<T>({
     estimateSize: () => estimateSize,
     getItemKey: (index) => getKey(items[index]),
     overscan: 6,
+    gap: isGlass ? 0 : 8,
     scrollMargin,
   })
 
@@ -74,7 +77,7 @@ export function VirtualRows<T>({
           aria-posinset={row.index + 1}
           data-index={row.index}
           ref={virtualizer.measureElement}
-          className={`absolute inset-x-0 top-0 ${row.index > 0 ? 'border-t border-[var(--divider)]' : ''}`}
+          className={`absolute inset-x-0 top-0 ${isGlass && row.index > 0 ? 'border-t border-[var(--divider)]' : ''}`}
           style={{ transform: `translateY(${row.start - scrollMargin}px)` }}
         >
           {renderRow(items[row.index], row.index)}

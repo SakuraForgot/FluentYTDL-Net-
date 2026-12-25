@@ -40,9 +40,9 @@ export function AppInput({
 
   const hClass = isGlass
     ? size === 'lg' ? 'h-11' : size === 'sm' ? 'h-8' : 'h-9'
-    : size === 'lg' ? 'h-10' : size === 'sm' ? 'h-[30px]' : 'h-8'
+    : size === 'lg' ? 'h-10' : 'h-8'
   const frameClass = isGlass
-    ? 'rounded-full border border-[var(--pill-border)] bg-[var(--pill-bg)] px-3.5 shadow-[var(--pill-shadow)] transition-[border-color,box-shadow] duration-150 focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-soft)]'
+    ? 'rounded-full border border-transparent bg-[var(--field-bg)] px-3.5 shadow-[var(--pill-shadow)] transition-[border-color,box-shadow] duration-150 focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-soft)]'
     : FLUENT_FRAME
   return (
     <div

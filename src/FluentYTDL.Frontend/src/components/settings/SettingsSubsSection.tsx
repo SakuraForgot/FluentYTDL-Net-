@@ -132,7 +132,7 @@ export function SettingsSubsSection() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <AppSettingGroup title={t('settings.subs.audioGroup')}>
 
         <AppSettingCard
@@ -314,7 +314,7 @@ export function SettingsSubsSection() {
                 key={code}
                 className="flex items-center justify-between gap-2 rounded-xl border border-current/10 bg-current/[0.04] px-3 py-2"
               >
-                <span className="text-[13px] font-medium">{languageName(code)}</span>
+                <span className="text-[14px] font-medium">{languageName(code)}</span>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"

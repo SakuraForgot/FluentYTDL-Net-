@@ -40,7 +40,7 @@ export function AppCheckbox({
       >
         {checked === 'indeterminate' ? <Minus className="size-3" /> : checked ? <Check className="size-3" /> : null}
       </span>
-      {label && <span className="text-[13px] text-[var(--text-1)]">{label}</span>}
+      {label && <span className="text-[14px] text-[var(--text-1)]">{label}</span>}
     </button>
   )
 }

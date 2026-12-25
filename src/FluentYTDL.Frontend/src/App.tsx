@@ -136,7 +136,7 @@ export default function App() {
                 : ''
             }`}
           >
-            <div className="mx-auto max-w-[1040px]">
+            <div className="mx-auto max-w-[1120px]">
               <InspectorView />
             </div>
           </main>
@@ -150,7 +150,7 @@ export default function App() {
                 material === 'fluent' ? 'overflow-hidden rounded-tl-[8px] border-t border-l border-[var(--stroke)] bg-[var(--surface)]' : ''
               }`}
             >
-            <main className="app-main relative min-h-0 flex-1 overflow-y-auto px-5 pt-6 [scrollbar-gutter:stable] sm:px-7">
+            <main className="app-main relative min-h-0 flex-1 overflow-y-auto px-6 pt-7 [scrollbar-gutter:stable] lg:px-9">
               <div className="mx-auto flex min-h-full w-full max-w-[1280px] flex-col gap-4">
                 <GlobalBanners />
 

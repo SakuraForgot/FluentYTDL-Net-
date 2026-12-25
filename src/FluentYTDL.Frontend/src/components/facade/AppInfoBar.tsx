@@ -68,13 +68,13 @@ export function AppInfoBar({
       </span>
       {compact ? (
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          {title && <span className="shrink-0 text-[13px] font-semibold">{title}</span>}
-          <span className="min-w-0 text-[13px] text-[var(--text-2)]">{message}</span>
+          {title && <span className="shrink-0 text-[14px] font-semibold">{title}</span>}
+          <span className="min-w-0 text-[14px] text-[var(--text-2)]">{message}</span>
         </div>
       ) : (
         <div className="min-w-0 flex-1">
-          {title && <div className="text-[13px] font-semibold">{title}</div>}
-          <div className="text-[13px] text-[var(--text-2)]">{message}</div>
+          {title && <div className="text-[14px] font-semibold">{title}</div>}
+          <div className="text-[14px] text-[var(--text-2)]">{message}</div>
           {actions && <div className="mt-2.5 flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
@@ -84,7 +84,6 @@ export function AppInfoBar({
           <AppButton
             size="sm"
             variant="subtle"
-            pull={false}
             aria-label={t('common.close')}
             onClick={onDismiss}
             className="size-7! rounded-full! px-0!"

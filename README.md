@@ -12,7 +12,7 @@
 | `src/FluentYTDL.Core/` | 纯业务核心库（无任何 UI 依赖）：URL 权威识别、BCP-47 匹配、无损 `CanonicalMedia` 清洗、音轨评分、容器兼容与纯函数规划器 `PlanResolver.ResolvePlan` |
 | `src/FluentYTDL.Host/` | WinForms + DWM Mica/自绘标题栏 + WebView2 正式桌面宿主壳 |
 | `src/FluentYTDL.Updater/` | 独立自更新器与 `.update_ready` 90s 看门狗回滚程序 |
-| `src/FluentYTDL.Frontend/` | React 19 + TypeScript + Tailwind CSS v4 + Zustand v5 正式双皮肤前端工程（严禁修改 `src/components/liquid-glass/` 上游 40 文件） |
+| `src/FluentYTDL.Frontend/` | React 19 + TypeScript + Tailwind CSS v4 + Zustand v5 正式双皮肤前端工程（严禁修改 `src/components/liquid-glass/` 上游 44 文件，当前为 4.0.3） |
 | `tests/FluentYTDL.Core.Tests/` | xUnit 自动化单元测试 |
 | `tests/Fixtures/` | 脱敏真实形态黄金回归语料 |
 | `scripts/` | 契约生成、测试运行与正式发布脚本 |

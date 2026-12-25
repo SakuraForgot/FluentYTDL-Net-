@@ -173,8 +173,8 @@ const liquidGlassDir = path.join(frontendSrc, 'components', 'liquid-glass')
 const liquidGlassCount = fs.existsSync(liquidGlassDir)
   ? walk(liquidGlassDir).filter((f) => /\.(tsx?|css|md|json)$/.test(f)).length
   : 0
-if (liquidGlassCount !== 40) {
-  fail('components/liquid-glass', `expected 40 intact upstream files, found ${liquidGlassCount}`)
+if (liquidGlassCount !== 44) {
+  fail('components/liquid-glass', `expected 44 intact upstream files, found ${liquidGlassCount}`)
 }
 
 const RAW_SELECT_RE = /<select\b/i

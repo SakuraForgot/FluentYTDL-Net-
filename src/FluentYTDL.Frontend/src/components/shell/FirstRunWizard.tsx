@@ -20,7 +20,7 @@ export function FirstRunWizard() {
         if (!next) void completeWelcomeWizard()
         else setOpen(true)
       }}
-      icon={<Sparkles className="size-6 text-[#007aff]" />}
+      icon={<Sparkles className="size-6 text-[var(--accent-text)]" />}
       title={t('wizard.welcomeTitle')}
       description={t('wizard.step1Desc')}
       footer={
@@ -34,12 +34,12 @@ export function FirstRunWizard() {
         </>
       }
     >
-      <div className="space-y-2.5 text-[13px] opacity-85">
-        <div className="rounded-2xl border border-current/10 bg-current/[0.04] p-3">
+      <div className="space-y-2.5 text-[14px] opacity-85">
+        <div className="app-inset border border-current/10 bg-current/[0.04] p-3">
           <div className="font-semibold">{t('wizard.step1Title')}</div>
           <div className="mt-0.5 text-[12px] opacity-75">{t('workbench.detectIdle')}</div>
         </div>
-        <div className="rounded-2xl border border-current/10 bg-current/[0.04] p-3">
+        <div className="app-inset border border-current/10 bg-current/[0.04] p-3">
           <div className="font-semibold">{t('wizard.step2Title')}</div>
           <div className="mt-0.5 text-[12px] opacity-75">{dir}</div>
         </div>

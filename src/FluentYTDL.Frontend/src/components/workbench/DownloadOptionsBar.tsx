@@ -438,7 +438,7 @@ export function DownloadOptionsBar({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-5">
       {showDeliver && (
         <div className="flex flex-wrap items-center gap-2">
           <AppTabs<Deliver>
@@ -454,7 +454,7 @@ export function DownloadOptionsBar({
       {selectItems.length > 0 && (
         <div className={gridColsClass}>
           {selectItems.map((item) => (
-            <div key={item.key} className="flex min-w-0 items-center gap-2">
+            <div key={item.key} className="flex min-w-0 flex-col gap-1.5">
               <span className="shrink-0 text-[12px] font-medium text-[var(--text-2)]">{item.label}</span>
               <div className="min-w-0 flex-1">{item.render()}</div>
             </div>
@@ -463,7 +463,7 @@ export function DownloadOptionsBar({
       )}
 
       {showBottomToggles && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
           <div className="flex flex-wrap items-center gap-2.5">
             {showSubsOption && (
               <div className="inline-flex h-9 items-center gap-2.5">
@@ -473,7 +473,7 @@ export function DownloadOptionsBar({
                   size="sm"
                 />
                 <AppPopover from="bottom">
-                  <AppPopoverTrigger className="h-7! items-center! justify-center! px-3! text-[13px]! leading-none!">
+                  <AppPopoverTrigger className="h-7! items-center! justify-center! px-3! text-[14px]! leading-none!">
                     <Captions className="size-3.5" aria-hidden="true" />
                     <span>{t('options.subs.pill')}: {subsSummary}</span>
                     {visibleSubtitleNotes.length > 0 && (
@@ -482,7 +482,7 @@ export function DownloadOptionsBar({
                         className={`size-2 shrink-0 rounded-full ${
                           visibleSubtitleNotes.some((n) => n.severity === 'warning' || n.severity === 'blocked')
                             ? 'bg-amber-500'
-                            : 'bg-[#007aff] dark:bg-[#38a1ff]'
+                            : 'bg-[var(--accent)]'
                         }`}
                       />
                     )}
@@ -492,7 +492,7 @@ export function DownloadOptionsBar({
                       <div className="flex items-center gap-2">
                         <span className="text-[14px] font-semibold text-[var(--text-1)]">{t('options.subs.title')}</span>
                         {value.subsOn && value.subLangs.length > 0 && (
-                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#007aff]/14 px-1.5 text-[12px] font-semibold text-[#0066d6] tabular-nums dark:bg-[#0a84ff]/22 dark:text-[#66b3ff]">
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent-soft)] px-1.5 text-[12px] font-semibold text-[var(--accent-text)] tabular-nums">
                             {value.subLangs.length}
                           </span>
                         )}
@@ -563,7 +563,6 @@ export function DownloadOptionsBar({
                               <AppButton
                                 size="sm"
                                 variant="subtle"
-                                pull={false}
                                 onClick={toggleAllFilteredSubs}
                               >
                                 {allSubsSelected ? t('notifications.clearAll') : t('workbench.selectAll')}
@@ -603,7 +602,7 @@ export function DownloadOptionsBar({
 
             {showClipOption && (
               <AppPopover from="bottom">
-                <AppPopoverTrigger className="h-9! items-center! justify-center! px-3.5! text-[13px]! leading-none!">
+                <AppPopoverTrigger className="h-9! items-center! justify-center! px-3.5! text-[14px]! leading-none!">
                   <Scissors className="size-3.5" aria-hidden="true" />
                   <span>
                     {value.clip.on
@@ -613,7 +612,7 @@ export function DownloadOptionsBar({
                 </AppPopoverTrigger>
                 <AppPopoverContent side="top" align="start" className="w-[340px] p-4">
                   <div className="mb-3 flex items-center justify-between">
-                    <span className="text-[13px] font-semibold">{t('options.clip.title')}</span>
+                    <span className="text-[14px] font-semibold">{t('options.clip.title')}</span>
                     <AppSwitch
                       checked={value.clip.on}
                       size="sm"

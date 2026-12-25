@@ -83,7 +83,7 @@ export function SettingsDiagSection() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <AppSettingGroup title={t('settings.diag.groupTitle')}>
         <AppSettingCard
           icon={<Bug className="size-4" />}
@@ -107,7 +107,7 @@ export function SettingsDiagSection() {
 
       <AppSettingGroup title={t('settings.diag.taskErrorsGroup')}>
         {issues.length === 0 ? (
-          <div className="px-4 py-3.5 text-[13px] text-[var(--text-2)]">{t('settings.diag.taskErrorsEmpty')}</div>
+          <div className="px-4 py-3.5 text-[14px] text-[var(--text-2)]">{t('settings.diag.taskErrorsEmpty')}</div>
         ) : (
           issues.map(({ task, problem }) => (
             <div key={task.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">

@@ -76,14 +76,14 @@ export function SubtitleNotesBanner({
             className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-[12px] ${
               warn
                 ? 'border-amber-500/30 bg-amber-500/10 text-[var(--text-1)]'
-                : 'border-[#007aff]/25 bg-[#007aff]/[0.08] text-[var(--text-1)] dark:border-[#38a1ff]/30 dark:bg-[#0a84ff]/14'
+                : 'border-transparent bg-[var(--accent-soft)] text-[var(--text-1)]'
             }`}
           >
             <div className="flex min-w-0 flex-1 items-start gap-2">
               {warn ? (
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               ) : (
-                <Info className="mt-0.5 size-3.5 shrink-0 text-[#007aff] dark:text-[#5cb3ff]" aria-hidden="true" />
+                <Info className="mt-0.5 size-3.5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
               )}
               <div className="min-w-0 leading-relaxed">
                 <span className="font-semibold">{n.title}</span>
@@ -135,7 +135,7 @@ export function SelectablePillCheck({
       }`}
     >
       <AnimatedCheckIndicator checked={checked} shape="square" isGlass={isGlass} size="sm" />
-      <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={label}>
+      <span className="min-w-0 flex-1 truncate text-[14px] font-medium" title={label}>
         {label}
       </span>
     </button>

@@ -116,7 +116,7 @@ export function SettingsGeneralSection() {
   )
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <AppSettingGroup title={t('settings.general.appearanceGroup')}>
 
         <AppSettingCard

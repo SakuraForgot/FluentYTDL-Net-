@@ -106,8 +106,6 @@ export function AppDrawer({
       >
         <AppCard
           variant="glass"
-          blur={14}
-          tint={0.88}
           live={isGlass && (phase === 'opening' || phase === 'closing')}
           className={`flex h-full flex-col ${
             isGlass
@@ -126,7 +124,6 @@ export function AppDrawer({
               <AppButton
                 size="sm"
                 variant="subtle"
-                pull={false}
                 aria-label={t('common.close')}
                 onClick={onClose}
                 className={isGlass ? 'size-8! rounded-full! px-0!' : 'size-8! rounded-[5px]! px-0!'}

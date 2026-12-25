@@ -15,7 +15,8 @@ import {
 } from '@/components/facade'
 import { useState } from 'react'
 
-export function AccountStatusFlyout() {
+/** `pill`: in the title bar. `sidebar`: a full row at the foot of the side bar (`compact`: only the avatar). */
+export function AccountStatusFlyout({ place = 'pill', compact = false }: { place?: 'pill' | 'sidebar'; compact?: boolean }) {
   const { t } = useI18n()
   const material = useSkinStore((s) => s.material)
   const settings = useAppStore((s) => s.settings)
@@ -73,36 +74,59 @@ export function AccountStatusFlyout() {
   }
 
   return (
-    <AppPopover open={open} onOpenChange={setOpen} from="top">
+    <AppPopover open={open} onOpenChange={setOpen} from={place === 'sidebar' ? 'bottom' : 'top'}>
       <AppPopoverTrigger
+        aria-label={place === 'sidebar' ? pillLabel : undefined}
+        data-plain={place === 'sidebar' ? '' : undefined}
         className={
-          material === 'fluent'
-            ? 'h-8! max-w-[220px] border-transparent! bg-transparent! px-3! text-[13px]! hover:bg-[var(--hover)]!'
-            : 'h-[34px]! max-w-[220px] items-center! justify-center! px-3.5! text-[13px]! leading-none!'
+          place === 'sidebar'
+            ? `h-14! w-full! gap-3! rounded-[8px]! border-transparent! bg-transparent! font-normal! hover:bg-[var(--hover-pill)]! ${compact ? 'justify-center! px-0!' : 'justify-start! px-2!'}`
+            : material === 'fluent'
+            ? 'h-8! max-w-[220px] border-transparent! bg-transparent! px-3! text-[14px]! hover:bg-[var(--hover)]!'
+            : 'h-[34px]! max-w-[220px] items-center! justify-center! px-3.5! text-[14px]! leading-none!'
         }
       >
-        <span
+        {place === 'sidebar' && (
+          <>
+            <span className="relative grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-[14px] font-semibold text-[var(--accent-fg)]">
+              {(activeYtProfile?.label?.[0] ?? 'Y').toUpperCase()}
+              <span
+                aria-hidden="true"
+                className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-[var(--stage)] ${dotWarn ? 'bg-amber-500' : 'bg-emerald-500'}`}
+              />
+            </span>
+            {!compact && (
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-[14px] leading-5 text-[var(--text-1)]">
+                  {activeYtProfile?.label || t('accountFlyout.youtube')}
+                </span>
+                <span className="block truncate text-[12px] leading-[18px] text-[var(--text-2)]">{ytStatusText}</span>
+              </span>
+            )}
+          </>
+        )}
+        {place === 'pill' && <span
           className={`size-2 shrink-0 rounded-full ${
             dotWarn
               ? 'bg-amber-500 shadow-[0_0_0_2.5px_rgba(245,158,11,0.22)]'
               : 'bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.22)]'
           }`}
           aria-hidden="true"
-        />
-        <span className="truncate">{pillLabel}</span>
+        />}
+        {place === 'pill' && <span className="truncate">{pillLabel}</span>}
       </AppPopoverTrigger>
 
-      <AppPopoverContent side="bottom" align="end" over="edge" className="w-[360px] p-4">
+      <AppPopoverContent side={place === 'sidebar' ? 'top' : 'bottom'} align={place === 'sidebar' ? 'start' : 'end'} over="edge" className="w-[360px] p-4">
         <div className="flex flex-col gap-3">
           <div className="text-[14px] font-semibold">{t('accountFlyout.title')}</div>
 
-          <div className="rounded-2xl border border-current/10 bg-current/[0.04] p-3">
+          <div className="app-inset border border-current/10 bg-current/[0.04] p-3">
             <div className="flex items-center gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#007aff] text-[12px] font-bold text-white">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-[12px] font-bold text-[var(--accent-fg)]">
                 {(activeYtProfile?.label?.[0] ?? 'Y').toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-semibold">
+                <div className="truncate text-[14px] font-semibold">
                   {activeYtProfile?.label || t('accountFlyout.youtube')}
                 </div>
                 <div className="truncate text-[12px] opacity-65">{ytStatusText}</div>
@@ -119,7 +143,7 @@ export function AccountStatusFlyout() {
                 {(activeXProfile?.label?.[0] ?? 'X').toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-semibold">
+                <div className="truncate text-[14px] font-semibold">
                   {activeXProfile?.label || t('accountFlyout.x')}
                 </div>
                 <div className="truncate text-[12px] opacity-65">
@@ -133,9 +157,9 @@ export function AccountStatusFlyout() {
           </div>
 
           {ytValid && settings && (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-current/10 bg-current/[0.04] px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-3 app-inset border border-current/10 bg-current/[0.04] px-3.5 py-2.5">
               <div className="min-w-0">
-                <div className="text-[13px] font-medium">{t('settings.account.guestTitle')}</div>
+                <div className="text-[14px] font-medium">{t('settings.account.guestTitle')}</div>
                 <div className="text-[12px] opacity-65">{t('settings.account.guestDesc')}</div>
               </div>
               <AppSwitch
@@ -149,23 +173,23 @@ export function AccountStatusFlyout() {
           )}
 
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-current/10 bg-current/[0.04] px-3 py-2">
+            <div className="app-inset border border-current/10 bg-current/[0.04] px-3 py-2">
               <div className="flex items-center gap-1 text-[12px] opacity-65">
                 <ShieldCheck className="size-3.5" />
                 <span>{t('accountFlyout.verification')}</span>
               </div>
-              <div className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold">
+              <div className="mt-1 flex items-center gap-1.5 text-[14px] font-semibold">
                 <span className={`size-2 rounded-full ${potOk ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                 <span className="truncate">{potOk ? t('accountFlyout.verificationOk') : t('accountFlyout.verificationIssue')}</span>
               </div>
             </div>
 
-            <div className="rounded-xl border border-current/10 bg-current/[0.04] px-3 py-2">
+            <div className="app-inset border border-current/10 bg-current/[0.04] px-3 py-2">
               <div className="flex items-center gap-1 text-[12px] opacity-65">
                 <Globe className="size-3.5" />
                 <span>{t('accountFlyout.proxy')}</span>
               </div>
-              <div className="mt-1 truncate text-[13px] font-semibold">{proxyText}</div>
+              <div className="mt-1 truncate text-[14px] font-semibold">{proxyText}</div>
             </div>
           </div>
 

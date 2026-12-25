@@ -139,7 +139,7 @@ export function SingleResultView() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-5">
       {singleAuthStale && (
         <AppInfoBar
           tone="info"
@@ -173,12 +173,12 @@ export function SingleResultView() {
         />
       )}
 
-      <AppCard className="p-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <AppThumbnail src={singleMedia.summary.previewThumbnailUrl} width={192} />
+      <AppCard className="p-5">
+        <div className="flex flex-wrap items-center gap-6">
+          <AppThumbnail src={singleMedia.summary.previewThumbnailUrl} width={224} />
 
-          <div className="min-w-0 flex-1 space-y-2">
-            <h2 className="line-clamp-2 text-[17px] font-semibold leading-snug text-[var(--text-1)]">
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <h2 className="line-clamp-2 text-[20px] leading-7 font-semibold text-[var(--text-1)]">
               {singleMedia.summary.title}
             </h2>
 

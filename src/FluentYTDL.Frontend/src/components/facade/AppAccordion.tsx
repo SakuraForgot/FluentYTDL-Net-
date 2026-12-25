@@ -71,7 +71,7 @@ export function AppAccordion({
               />
             </AccordionTrigger>
           </AccordionHeader>
-          <AccordionPanel className="border-t border-[var(--stroke)] bg-[var(--surface)]/55 px-4 py-3 text-[13px] text-[var(--text-2)]">
+          <AccordionPanel className="border-t border-[var(--stroke)] bg-[var(--surface)]/55 px-4 py-3 text-[14px] text-[var(--text-2)]">
             {item.content}
           </AccordionPanel>
         </AccordionItem>

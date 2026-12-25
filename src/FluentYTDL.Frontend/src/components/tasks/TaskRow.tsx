@@ -67,11 +67,11 @@ export const TaskRow = memo(function TaskRow({
         e.preventDefault()
         onOpenMenu({ taskId: task.id, x: e.clientX, y: e.clientY, width: 1, height: 1 })
       }}
-      className={`px-4 py-3 transition-colors duration-100 ${selecting ? 'cursor-pointer' : ''} ${
-        selected ? 'bg-[var(--row-selected)]' : 'hover:bg-[var(--row-hover)]'
+      className={`app-list-row px-4 py-3.5 ${selecting ? 'cursor-pointer' : ''} ${
+        selected ? 'bg-[var(--row-selected)]!' : ''
       }`}
     >
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-5">
         {selecting && (
           <div className="flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
             <AppCheckbox
@@ -84,7 +84,7 @@ export const TaskRow = memo(function TaskRow({
 
         <AppThumbnail
           src={taskThumbnailUrl(task)}
-          width={112}
+          width={128}
           duration={task.durationSeconds ? formatClock(task.durationSeconds) : null}
           className={missing ? 'opacity-50' : ''}
         />
@@ -93,7 +93,7 @@ export const TaskRow = memo(function TaskRow({
           <div className="flex min-w-0 items-center gap-2">
             <span
               title={task.title}
-              className={`truncate text-[14px] font-semibold ${missing ? 'text-[var(--text-2)]' : 'text-[var(--text-1)]'}`}
+              className={`truncate text-[15px] leading-6 font-semibold ${missing ? 'text-[var(--text-2)]' : 'text-[var(--text-1)]'}`}
             >
               {task.title}
             </span>
@@ -111,19 +111,19 @@ export const TaskRow = memo(function TaskRow({
               value={pct}
               indeterminate={progress === 'indeterminate'}
               tone={paused ? 'paused' : 'active'}
-              className="mt-2 mb-1.5"
+              className="mt-2.5 mb-2"
             />
           )}
 
           <div
-            className={`truncate text-[13px] tabular-nums ${progress ? '' : 'mt-1'} ${
+            className={`truncate text-[14px] tabular-nums ${progress ? '' : 'mt-1'} ${
               attention ? 'text-[var(--critical)]' : missing ? 'text-[var(--caution)]' : 'text-[var(--text-2)]'
             }`}
           >
             {presentTaskStatus(task, queuePosition)}
           </div>
           {!progress && task.channelName && (
-            <div className="truncate text-[12px] text-[var(--text-3)]">{task.channelName}</div>
+            <div className="mt-0.5 truncate text-[12px] leading-5 text-[var(--text-2)]">{task.channelName}</div>
           )}
         </div>
 

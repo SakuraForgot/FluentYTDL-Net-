@@ -18,7 +18,7 @@ export function AppThumbnail({
   const skinMaterial = useSkinStore((s) => s.material)
   const isGlass = skinMaterial === 'liquid_glass'
   const [failed, setFailed] = useState(false)
-  const radius = isGlass ? (width >= 180 ? 'rounded-2xl' : width >= 160 ? 'rounded-xl' : 'rounded-lg') : 'rounded-[4px]'
+  const radius = isGlass ? (width >= 180 ? 'rounded-[16px]' : 'rounded-[10px]') : 'rounded-[6px]'
 
   return (
     <div

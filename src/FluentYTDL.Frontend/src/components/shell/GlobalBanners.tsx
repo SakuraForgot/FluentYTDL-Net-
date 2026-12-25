@@ -67,7 +67,7 @@ export function GlobalBanners() {
   if (!showRateLimit && missingTools.length === 0 && !clipboardPrompt) return null
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-2.5">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-2.5">
       {showRateLimit && (
         <AppInfoBar
           tone="caution"

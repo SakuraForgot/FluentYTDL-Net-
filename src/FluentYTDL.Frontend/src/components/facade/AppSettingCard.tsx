@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 
-/** A titled block of settings: one sheet, one hairline per row. */
+/** A titled block of settings (see .app-card-list for how each skin draws the rows). */
 export function AppSettingGroup({
   title,
   actions,
@@ -12,14 +12,14 @@ export function AppSettingGroup({
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-3">
       {(title || actions) && (
         <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 px-1">
-          {title && <h2 className="text-[14px] font-semibold text-[var(--text-1)]">{title}</h2>}
+          {title && <h2 className="text-[18px] leading-7 font-semibold text-[var(--text-1)]">{title}</h2>}
           {actions}
         </div>
       )}
-      <div className="app-sheet app-rows">{children}</div>
+      <div className="app-card-list">{children}</div>
     </section>
   )
 }
@@ -50,22 +50,22 @@ export function AppSettingCard({
   const { t } = useI18n()
 
   return (
-    <div className={`px-4 py-3 ${nested ? 'pl-[50px]' : ''} ${className}`}>
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          {icon && !nested && <span className="shrink-0 text-[var(--text-2)] [&_svg]:size-[18px]">{icon}</span>}
+    <div className={`px-5 py-3.5 ${nested ? 'app-setting-nested' : ''} ${className}`}>
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-8 gap-y-2">
+        <div className="flex min-w-0 flex-[1_1_220px] items-center gap-4">
+          {icon && !nested && <span className="app-setting-icon shrink-0">{icon}</span>}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[14px] text-[var(--text-1)]">{title}</span>
               {saved && <span className="text-[12px] text-[var(--success)]">{t('common.saved')}</span>}
               {error && <span className="text-[12px] text-[var(--critical)]">{error}</span>}
             </div>
-            {description && <p className="text-[12px] leading-[18px] text-[var(--text-2)]">{description}</p>}
+            {description && <p className="mt-0.5 text-[12px] leading-[19px] text-[var(--text-2)]">{description}</p>}
           </div>
         </div>
         {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
       </div>
-      {below && <div className={`mt-3 ${icon ? 'pl-[34px]' : ''}`}>{below}</div>}
+      {below && <div className={`mt-3 ${icon && !nested ? 'app-setting-below' : ''}`}>{below}</div>}
     </div>
   )
 }

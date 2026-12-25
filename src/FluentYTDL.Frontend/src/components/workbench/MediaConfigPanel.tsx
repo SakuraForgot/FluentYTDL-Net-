@@ -249,7 +249,7 @@ export function MediaConfigPanel({
           <span className="text-[12px] text-[var(--text-2)]">
             {formatMbps(v.videoBitrateKbps ?? v.totalBitrateKbps)}
           </span>
-          <span className="min-w-[54px] text-right text-[13px] font-semibold text-[var(--text-1)]">
+          <span className="min-w-[54px] text-right text-[14px] font-semibold text-[var(--text-1)]">
             {formatBytes(streamSize(v, media.summary.durationSeconds))}
           </span>
         </div>
@@ -279,7 +279,7 @@ export function MediaConfigPanel({
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2.5 tabular-nums">
           <span className="text-[12px] text-[var(--text-2)]">{formatBitrate(a.audioBitrateKbps)}</span>
-          <span className="min-w-[48px] text-right text-[13px] font-semibold text-[var(--text-1)]">
+          <span className="min-w-[48px] text-right text-[14px] font-semibold text-[var(--text-1)]">
             {formatBytes(streamSize(a, media.summary.durationSeconds))}
           </span>
         </div>
@@ -408,7 +408,7 @@ export function MediaConfigPanel({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <Film className="size-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                  <span className="truncate text-[13px] font-semibold text-[var(--text-1)]">
+                  <span className="truncate text-[14px] font-semibold text-[var(--text-1)]">
                     {value.deliver === 'video' && proVideoSubMode === 'muxed'
                       ? t('config.proMuxedStreamsTitle')
                       : t('config.proVideoStreamsTitle')}
@@ -441,10 +441,10 @@ export function MediaConfigPanel({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <Volume2 className="size-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-                    <span className="truncate text-[13px] font-semibold text-[var(--text-1)]">
+                    <span className="truncate text-[14px] font-semibold text-[var(--text-1)]">
                       {t('config.proAudioStreamsTitle')}
                     </span>
-                    <span className="shrink-0 rounded-full bg-[#007aff]/12 px-2 py-0.5 text-[12px] font-medium text-[#0066d6] dark:bg-[#0a84ff]/20 dark:text-[#66b3ff]">
+                    <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[12px] font-medium text-[var(--accent-text)]">
                       {t('config.proMultiTag')}
                     </span>
                   </div>
@@ -481,7 +481,7 @@ export function MediaConfigPanel({
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <Volume2 className="size-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-              <span className="text-[13px] font-semibold text-[var(--text-1)]">{t('config.proAudioStreamsTitle')}</span>
+              <span className="text-[14px] font-semibold text-[var(--text-1)]">{t('config.proAudioStreamsTitle')}</span>
               <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[12px] font-medium text-[var(--text-2)] dark:bg-white/[0.08]">
                 {t('config.proSingleTag')}
               </span>
@@ -504,7 +504,7 @@ export function MediaConfigPanel({
       {value.deliver === 'subs' && (
         <AppCard className="p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold">{t('workbench.selectSubtitleTitle')}</span>
+            <span className="text-[14px] font-semibold">{t('workbench.selectSubtitleTitle')}</span>
             <div className="flex flex-wrap items-center gap-2">
               <AppInput
                 size="sm"
@@ -529,7 +529,7 @@ export function MediaConfigPanel({
           <SubtitleNotesBanner notes={subtitleNotes} onApplyNoteAction={onApplyNoteAction} className="mb-3" />
 
           {media.subtitleTracks.length === 0 ? (
-            <p className="text-[13px] text-[var(--text-2)]">{t('workbench.noSubtitlesAvailable')}</p>
+            <p className="text-[14px] text-[var(--text-2)]">{t('workbench.noSubtitlesAvailable')}</p>
           ) : (
             <div className="flex flex-col gap-3">
               {subGroupData.manual.length > 0 && (
@@ -591,7 +591,7 @@ export function MediaConfigPanel({
 
             <div className="min-w-0 flex-1 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] font-semibold">{t('workbench.bestCoverTitle')}</span>
+                <span className="text-[14px] font-semibold">{t('workbench.bestCoverTitle')}</span>
                 {coverTier && (
                   <AppQualityBadge badge={{ key: 'ctier', text: coverTier, tone: coverTier === '4K' ? 'gold' : 'blue' }} />
                 )}

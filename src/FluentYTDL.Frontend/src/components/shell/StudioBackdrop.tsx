@@ -1,81 +1,50 @@
+import { useMemo } from 'react'
+import { isTaskFileMissing, taskThumbnailUrl } from '@/presentation/tasks'
 import { useSkinStore } from '@/stores/useSkinStore'
+import { useTasksStore } from '@/stores/useTasksStore'
 
 /**
- * DOM-paintable ambient canvas.
- * Note: bilalgursen/liquid-glass's `dom-snapshot.ts` reads real DOM element backgrounds
- * (solid colors, linear/radial gradients, images) and skips `::before`/`::after` & CSS filters.
- * Keeping soft multi-stop radial gradients directly on real `<div>` elements gives clear glass
- * controls and GlassLens rich light & chromatic edges to refract.
+ * What the Liquid Glass skin stands on: a plain system grey, so that content carries the colour and
+ * glass is kept for what floats over it. "Follow cover" adds one still, blurred cover, as a music player does.
  */
 export function StudioBackdrop() {
   const material = useSkinStore((s) => s.material)
   const ambientMode = useSkinStore((s) => s.ambientMode)
-  const activeCoverUrl = useSkinStore((s) => s.activeCoverUrl)
 
   if (material !== 'liquid_glass') return null
 
-  const minimalOpacity = ambientMode === 'minimal' ? 'opacity-35' : 'opacity-100'
-
   return (
-    <div
-      aria-hidden="true"
-      className={`pointer-events-none fixed inset-0 z-0 overflow-hidden select-none transition-opacity duration-300 ${minimalOpacity}`}
-    >
-      {/* Light mode: one cool blue-to-periwinkle wash, enough edge for the floating glass to refract */}
-      <div
-        className="absolute inset-0 dark:hidden"
-        style={{
-          backgroundImage: [
-            'radial-gradient(70% 62% at 8% 0%, rgba(150, 203, 255, 0.62), rgba(150, 203, 255, 0) 72%)',
-            'radial-gradient(62% 64% at 96% 14%, rgba(176, 184, 255, 0.50), rgba(176, 184, 255, 0) 72%)',
-            'radial-gradient(70% 58% at 62% 104%, rgba(140, 196, 246, 0.46), rgba(140, 196, 246, 0) 74%)',
-            'linear-gradient(180deg, #edf3fb 0%, #e6edf8 100%)',
-          ].join(','),
-        }}
-      />
-
-      {/* Dark mode: the same two hues, dimmed */}
-      <div
-        className="absolute inset-0 hidden dark:block"
-        style={{
-          backgroundImage: [
-            'radial-gradient(66% 60% at 8% 0%, rgba(38, 112, 226, 0.32), rgba(38, 112, 226, 0) 72%)',
-            'radial-gradient(58% 60% at 96% 12%, rgba(88, 86, 214, 0.26), rgba(88, 86, 214, 0) 72%)',
-            'radial-gradient(64% 54% at 62% 104%, rgba(24, 104, 190, 0.26), rgba(24, 104, 190, 0) 74%)',
-          ].join(','),
-        }}
-      />
-
-      {/* Cover-adaptive real <img> wash for clear glass refraction over media art */}
-      {ambientMode === 'cover_adaptive' && activeCoverUrl && (
-        <div
-          className="absolute inset-0"
-          style={{
-            maskImage: 'linear-gradient(to bottom, transparent 0px, black 72px)',
-            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0px, black 72px)',
-          }}
-        >
-          <img
-            src={activeCoverUrl}
-            alt=""
-            className="h-full w-full scale-110 object-cover opacity-26 dark:opacity-20"
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(238,242,248,0.60) 0%, rgba(238,242,248,0.78) 100%)',
-            }}
-          />
-          <div
-            className="absolute inset-0 hidden dark:block"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(10,12,16,0.66) 0%, rgba(10,12,16,0.84) 100%)',
-            }}
-          />
-        </div>
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none">
+      {ambientMode === 'aurora' && (
+        <>
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,#fbfbfd_0%,#f2f2f7_46%,#ececf1_100%)] dark:hidden" />
+          <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,#19191c_0%,#0f0f11_46%,#0a0a0b_100%)] dark:block" />
+        </>
       )}
+      {ambientMode === 'cover_adaptive' && <CoverWash />}
     </div>
+  )
+}
+
+function CoverWash() {
+  const activeCoverUrl = useSkinStore((s) => s.activeCoverUrl)
+  const tasks = useTasksStore((s) => s.tasks)
+  const latest = useMemo(() => {
+    const task = tasks.find((x) => x.status === 'completed' && !isTaskFileMissing(x) && taskThumbnailUrl(x))
+    return task ? taskThumbnailUrl(task) : null
+  }, [tasks])
+  const cover = activeCoverUrl ?? latest
+  if (!cover) return null
+  return (
+    <>
+      <img
+        key={cover}
+        src={cover}
+        alt=""
+        data-glass-skip=""
+        className="absolute -inset-[12%] h-[124%] w-[124%] max-w-none object-cover opacity-55 blur-[72px] saturate-[1.7] dark:opacity-50"
+      />
+      <div className="absolute inset-0 bg-[rgba(246,246,250,0.7)] dark:bg-[rgba(12,12,14,0.5)]" />
+    </>
   )
 }

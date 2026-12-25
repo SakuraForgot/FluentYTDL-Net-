@@ -151,7 +151,7 @@ export function AppDialogClose({ variant, className = '', ...rest }: AppDialogCl
       ? 'border-transparent border-b-black/15 dark:border-b-white/20 bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] active:bg-[var(--accent-pressed)] active:opacity-85'
       : 'border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] text-[var(--text-1)] shadow-[var(--shadow-card)] hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:text-[var(--text-2)]'
 
-  const closeClass = `inline-flex h-8 min-w-[84px] cursor-pointer items-center justify-center rounded-[5px] border px-4 text-[13px] font-medium transition-[background-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${toneClass} ${className}`
+  const closeClass = `inline-flex h-8 min-w-[84px] cursor-pointer items-center justify-center rounded-[5px] border px-4 text-[14px] font-medium transition-[background-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${toneClass} ${className}`
 
   if (dialogMode === 'alert') {
     return <AlertDialogClose className={closeClass} {...(rest as ComponentPropsWithoutRef<typeof AlertDialogClose>)} />

@@ -26,8 +26,8 @@ export function ActionBar({ children }: { children: ReactNode }) {
   const slot = useSyncExternalStore(subscribe, () => slotEl)
   if (!slot) return null
   return createPortal(
-    <div className="px-5 sm:px-7">
-      <div className="mx-auto w-full max-w-[1040px]">{children}</div>
+    <div className="px-6 lg:px-9">
+      <div className="mx-auto w-full max-w-[1120px]">{children}</div>
     </div>,
     slot,
   )

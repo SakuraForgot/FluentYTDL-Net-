@@ -64,7 +64,7 @@ export function AppSwitch({
           }`}
         />
       </span>
-      {label && <span className="text-[13px] text-[var(--text-1)]">{label}</span>}
+      {label && <span className="text-[14px] text-[var(--text-1)]">{label}</span>}
     </button>
   )
 }
