@@ -588,9 +588,10 @@ const enUS = {
   wizard: {
     stepIndicator: 'Step {step} of {total}',
     welcomeTitle: 'Welcome to FluentYTDL',
-    skipAll: 'Skip setup',
     step1Title: 'Appearance & language',
-    step1Desc: 'You can change these anytime in Settings',
+    step1Desc: 'Pick what suits you. You can change it later in Settings.',
+    skinFluentDesc: 'Tidy, with a sidebar on the left',
+    skinGlassDesc: 'Rounded, with a floating tab bar',
     step1Theme: 'Theme',
     step1Lang: 'Language',
     legacyDetected: 'Import FluentYTDL 3.x data (optional)',

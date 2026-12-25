@@ -588,9 +588,10 @@ const zhCN = {
   wizard: {
     stepIndicator: '第 {step} / {total} 步',
     welcomeTitle: '欢迎使用 FluentYTDL',
-    skipAll: '跳过向导',
     step1Title: '外观与语言',
-    step1Desc: '随时可以在设置中调整',
+    step1Desc: '选好就能用，以后可以在设置里随时更改',
+    skinFluentDesc: '规整清爽，侧栏在左',
+    skinGlassDesc: '圆润通透，标签栏浮在底部',
     step1Theme: '主题',
     step1Lang: '界面语言',
     legacyDetected: '导入旧版 3.x 数据（可选）',
