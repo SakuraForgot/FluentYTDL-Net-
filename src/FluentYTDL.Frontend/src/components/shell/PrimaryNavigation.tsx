@@ -92,7 +92,7 @@ export function PrimaryNavigation() {
         aria-expanded={!compact}
         onClick={toggleCompact}
         className={`mb-2 grid h-10 w-11 cursor-pointer place-items-center text-[var(--text-1)] transition-colors hover:bg-[var(--hover-pill)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] ${
-          isGlass ? 'rounded-[14px]' : 'rounded-[6px]'
+          isGlass ? 'rounded-[14px]' : 'rounded-(--radius-control)'
         }`}
       >
         <Menu className="size-5" strokeWidth={1.6} />
@@ -142,7 +142,7 @@ function DownloadActivity({ onOpen }: { onOpen: () => void }) {
       className={`mb-2 flex w-full cursor-pointer flex-col gap-2 p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${
         isGlass
           ? 'rounded-[16px] bg-[var(--muted)] hover:bg-[var(--pill-hover)]'
-          : 'rounded-[8px] border border-[var(--stroke)] bg-[var(--card)] hover:bg-[var(--card-hover)]'
+          : 'rounded-(--radius-card) border border-[var(--stroke)] bg-[var(--card)] hover:bg-[var(--card-hover)]'
       }`}
     >
       <span className="flex w-full items-baseline justify-between gap-2">

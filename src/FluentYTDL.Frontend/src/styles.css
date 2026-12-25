@@ -22,6 +22,12 @@
 }
 
 :root {
+  /* Fluent corners, softer than WinUI's 4/8. Nested parts are rounder by the gap around them. */
+  --radius-item: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-overlay: 12px;
+  --radius-dialog: 16px;
   --field-bg: rgba(118, 118, 128, 0.1);
   --stage: #f2f2f7;
   --surface: #ffffff;
@@ -179,9 +185,6 @@
   --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.04);
   --shadow-flyout: 0 8px 16px rgba(0, 0, 0, 0.14);
   --shadow-dialog: 0 32px 64px rgba(0, 0, 0, 0.1876), 0 2px 21px rgba(0, 0, 0, 0.1474);
-  --radius-control: 4px;
-  --radius-overlay: 7px;
-  --radius-surface: 8px;
 }
 
 :root[data-material='fluent']:is([data-theme='dark'], .dark) {
@@ -305,7 +308,7 @@
   border-radius: 22px;
 }
 :root[data-material='fluent'] .app-sheet {
-  border-radius: 8px;
+  border-radius: var(--radius-card);
 }
 
 .app-recent {
@@ -376,7 +379,7 @@
   .app-list-row {
     background-color: var(--card);
     border: 1px solid var(--stroke);
-    border-radius: 6px;
+    border-radius: var(--radius-card);
     transition: background-color 83ms linear;
   }
   .app-card-list > button:hover,
@@ -405,7 +408,7 @@
 
   /* A block set into a sheet or a flyout. */
   .app-inset {
-    border-radius: 6px;
+    border-radius: var(--radius-control);
   }
   :root:not([data-material='fluent']) .app-inset {
     border-radius: 16px;
@@ -490,6 +493,15 @@
 :root[data-material='fluent'] .app-action-slot:has(> *) {
   border-top: 1px solid var(--stroke);
   background: var(--card);
+}
+
+/* Switching theme or skin fades the whole page over (presentation/crossFade.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  /* Even, like the fade of Mica itself. The delay covers the first paint of the new page. */
+  animation-timing-function: linear;
+  animation-delay: 80ms;
 }
 
 /* Custom thin scrollbars */
@@ -703,7 +715,7 @@
 }
 
 .app-flyout {
-  border-radius: 8px;
+  border-radius: var(--radius-overlay);
   border: 1px solid var(--stroke);
   background: var(--flyout-bg);
   box-shadow: var(--shadow-flyout, 0 18px 44px -12px rgba(15, 23, 42, 0.3));

@@ -57,7 +57,7 @@ export function AppSideNav<T extends string>({
               aria-label={item.label}
               title={compact ? item.label : undefined}
               onClick={() => onValueChange(item.value)}
-              className={`relative flex h-10 w-full cursor-pointer items-center rounded-[6px] text-[14px] text-[var(--text-1)] transition-colors duration-[83ms] ease-linear hover:bg-[var(--hover)] active:bg-[var(--pressed)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] ${layout} ${selected ? 'bg-[var(--hover)]' : ''}`}
+              className={`relative flex h-10 w-full cursor-pointer items-center rounded-(--radius-control) text-[14px] text-[var(--text-1)] transition-colors duration-[83ms] ease-linear hover:bg-[var(--hover)] active:bg-[var(--pressed)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] ${layout} ${selected ? 'bg-[var(--hover)]' : ''}`}
             >
               {selected && <span aria-hidden="true" className="absolute left-0 h-[18px] w-[3px] rounded-full bg-[var(--accent)]" />}
               <span className="relative shrink-0">

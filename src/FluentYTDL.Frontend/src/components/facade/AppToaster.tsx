@@ -95,7 +95,7 @@ export function AppToaster({ side = 'bottom', align = 'end', offset = 20, labels
           <Toast
             key={item.id}
             data-fluent-toast=""
-            className="fluent-toast-in pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-[8px] border border-[var(--stroke-surface,var(--stroke))] bg-[var(--flyout-bg,var(--card-solid))] py-3 pr-3 pl-4 text-[var(--text-1)] shadow-[var(--shadow-flyout)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0,0,0,1)] data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0"
+            className="fluent-toast-in pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-(--radius-overlay) border border-[var(--stroke-surface,var(--stroke))] bg-[var(--flyout-bg,var(--card-solid))] py-3 pr-3 pl-4 text-[var(--text-1)] shadow-[var(--shadow-flyout)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0,0,0,1)] data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0"
           >
             <span
               aria-hidden="true"
@@ -109,14 +109,14 @@ export function AppToaster({ side = 'bottom', align = 'end', offset = 20, labels
               )}
               {item.action && (
                 <div className="pt-1.5">
-                  <ToastAction className="inline-flex h-7 items-center rounded-[6px] border border-[var(--stroke-control,var(--stroke))] border-b-[var(--stroke-control-bottom,var(--stroke))] bg-[var(--control-bg,var(--surface))] px-2.5 text-[12px] font-medium text-[var(--text-1)] transition-colors duration-[83ms] hover:bg-[var(--control-hover,var(--hover))] active:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]" />
+                  <ToastAction className="inline-flex h-7 items-center rounded-(--radius-control) border border-[var(--stroke-control,var(--stroke))] border-b-[var(--stroke-control-bottom,var(--stroke))] bg-[var(--control-bg,var(--surface))] px-2.5 text-[12px] font-medium text-[var(--text-1)] transition-colors duration-[83ms] hover:bg-[var(--control-hover,var(--hover))] active:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]" />
                 </div>
               )}
             </div>
             {item.dismissible !== false && (
               <ToastClose
                 aria-label={labels?.less ?? 'Close'}
-                className="grid size-6 shrink-0 place-items-center rounded-[5px] text-[var(--text-3)] transition-colors duration-[83ms] hover:bg-[var(--hover)] hover:text-[var(--text-1)] active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                className="grid size-6 shrink-0 place-items-center rounded-(--radius-item) text-[var(--text-3)] transition-colors duration-[83ms] hover:bg-[var(--hover)] hover:text-[var(--text-1)] active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
               >
                 <X className="size-3.5" aria-hidden="true" />
               </ToastClose>

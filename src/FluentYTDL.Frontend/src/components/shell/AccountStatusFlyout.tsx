@@ -80,7 +80,7 @@ export function AccountStatusFlyout({ place = 'pill', compact = false }: { place
         data-plain={place === 'sidebar' ? '' : undefined}
         className={
           place === 'sidebar'
-            ? `h-14! w-full! gap-3! rounded-[8px]! border-transparent! bg-transparent! font-normal! hover:bg-[var(--hover-pill)]! ${compact ? 'justify-center! px-0!' : 'justify-start! px-2!'}`
+            ? `h-14! w-full! gap-3! rounded-(--radius-control)! border-transparent! bg-transparent! font-normal! hover:bg-[var(--hover-pill)]! ${compact ? 'justify-center! px-0!' : 'justify-start! px-2!'}`
             : material === 'fluent'
             ? 'h-8! max-w-[220px] border-transparent! bg-transparent! px-3! text-[14px]! hover:bg-[var(--hover)]!'
             : 'h-[34px]! max-w-[220px] items-center! justify-center! px-3.5! text-[14px]! leading-none!'

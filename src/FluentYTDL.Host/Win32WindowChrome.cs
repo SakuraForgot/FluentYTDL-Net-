@@ -25,6 +25,17 @@ internal class ModernChromeForm : Form
     private int _pressedHitCode;
     private bool _trackingNcLeave;
     private bool _isWindowActive = true;
+    /// <summary>Same length and delay as ::view-transition in styles.css, which fades the page.</summary>
+    private const float AppearanceFadeMs = 260f;
+    private const float AppearanceFadeDelayMs = 80f;
+    /// <summary>How long to hold the old look for a page that does not say it has started to fade.</summary>
+    private const long PageFadeWaitMs = 150;
+    private long _pageFadeAt = long.MinValue / 2;
+    private Bitmap? _oldCaption;
+    private Bitmap? _oldTopBand;
+    private long _fadeStartedAt;
+    private System.Windows.Forms.Timer? _fadeTimer;
+
     private const float DimDurationMs = 200f;
     private float _dim;
     private float _dimFrom;
@@ -53,6 +64,11 @@ internal class ModernChromeForm : Form
             return;
         }
 
+        if (IsHandleCreated && Visible && _hasExternalHeader && SystemInformation.UIEffectsEnabled)
+        {
+            BeginAppearanceFade();
+        }
+
         _isDark = dark;
         _backdrop = normalized;
         _isLiquidGlass = isLiquidGlass;
@@ -70,6 +86,9 @@ internal class ModernChromeForm : Form
         {
             _dimTimer?.Dispose();
             _dimTimer = null;
+            _fadeTimer?.Dispose();
+            _fadeTimer = null;
+            DropOldAppearance();
         }
 
         base.Dispose(disposing);
@@ -110,8 +129,98 @@ internal class ModernChromeForm : Form
             _dimTimer?.Stop();
         }
 
+        InvalidatePaintedParts();
+    }
+
+    /// <summary>Pictures the host-painted parts as they are, to fade from them while the page fades too.</summary>
+    private void BeginAppearanceFade()
+    {
+        Rectangle cap = GetCaptionStripRect();
+        Size band = GetTopBandSize(cap);
+        DropOldAppearance();
+        _oldCaption = cap.Width > 0 && cap.Height > 0 ? RenderCaption(cap) : null;
+        _oldTopBand = band.Width > 0 && band.Height > 0 ? RenderTopBand(band) : null;
+        // The page may start before the new setting gets here (skin) or after (theme).
+        long now = Environment.TickCount64;
+        _fadeStartedAt = now - _pageFadeAt < PageFadeWaitMs ? _pageFadeAt : now + PageFadeWaitMs;
+        if (_fadeTimer is null)
+        {
+            _fadeTimer = new System.Windows.Forms.Timer { Interval = 15 };
+            _fadeTimer.Tick += (_, _) =>
+            {
+                if (Environment.TickCount64 - _fadeStartedAt >= AppearanceFadeDelayMs + AppearanceFadeMs)
+                {
+                    _fadeTimer?.Stop();
+                    DropOldAppearance();
+                }
+
+                InvalidatePaintedParts();
+            };
+        }
+
+        _fadeTimer.Start();
+    }
+
+    /// <summary>The page has started to fade; the host-painted parts follow from the same moment.</summary>
+    protected void OnPageFadeStarted()
+    {
+        _pageFadeAt = Environment.TickCount64;
+        if (_fadeStartedAt > _pageFadeAt)
+        {
+            _fadeStartedAt = _pageFadeAt;
+        }
+    }
+
+    private void DropOldAppearance()
+    {
+        _oldCaption?.Dispose();
+        _oldCaption = null;
+        _oldTopBand?.Dispose();
+        _oldTopBand = null;
+    }
+
+    private void InvalidatePaintedParts()
+    {
         Invalidate(new Rectangle(0, 0, ClientSize.Width, GetTopResizeHeight()), false);
         Invalidate(GetCaptionStripRect(), false);
+    }
+
+    /// <summary>Mixes the old picture, aligned to the top right, into the new one. Both are premultiplied.</summary>
+    private void MixOldAppearance(Bitmap next, Bitmap? old)
+    {
+        if (old is null)
+        {
+            return;
+        }
+
+        float t = Math.Clamp((Environment.TickCount64 - _fadeStartedAt - AppearanceFadeDelayMs) / AppearanceFadeMs, 0f, 1f);
+        int keep = 256 - (int)MathF.Round(t * 256f);
+        int width = Math.Min(next.Width, old.Width);
+        int height = Math.Min(next.Height, old.Height);
+        BitmapData to = next.LockBits(new Rectangle(next.Width - width, 0, width, height), ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb);
+        BitmapData from = old.LockBits(new Rectangle(old.Width - width, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+        try
+        {
+            byte[] a = new byte[width * 4];
+            byte[] b = new byte[width * 4];
+            for (int y = 0; y < height; y++)
+            {
+                IntPtr row = IntPtr.Add(to.Scan0, y * to.Stride);
+                Marshal.Copy(row, a, 0, a.Length);
+                Marshal.Copy(IntPtr.Add(from.Scan0, y * from.Stride), b, 0, b.Length);
+                for (int i = 0; i < a.Length; i++)
+                {
+                    a[i] = (byte)((a[i] * (256 - keep) + b[i] * keep) >> 8);
+                }
+
+                Marshal.Copy(a, 0, row, a.Length);
+            }
+        }
+        finally
+        {
+            old.UnlockBits(from);
+            next.UnlockBits(to);
+        }
     }
 
     private void PaintDim(Graphics g, int width, int height)
@@ -189,10 +298,20 @@ internal class ModernChromeForm : Form
                 Right = ClientSize.Width,
                 Bottom = ClientSize.Height
             };
+            // OnPaint covers the buttons and the top band whole. Clearing them first would show for a frame.
+            if (_hasExternalHeader)
+            {
+                Rectangle cap = GetCaptionStripRect();
+                Size band = GetTopBandSize(cap);
+                _ = ExcludeClipRect(hdc, cap.Left, cap.Top, cap.Right, cap.Bottom);
+                _ = ExcludeClipRect(hdc, 0, 0, band.Width, band.Height);
+            }
+
             _ = FillRect(hdc, ref rc, GetStockObject(BLACK_BRUSH));
         }
         finally
         {
+            _ = SelectClipRgn(hdc, IntPtr.Zero);
             e.Graphics.ReleaseHdc(hdc);
         }
     }
@@ -201,7 +320,6 @@ internal class ModernChromeForm : Form
     {
         base.OnPaint(e);
         Rectangle cap = GetCaptionStripRect();
-        int topBandH = GetTopResizeHeight();
 
         if (!_hasExternalHeader)
         {
@@ -214,20 +332,11 @@ internal class ModernChromeForm : Form
         }
         else
         {
-            bool solid = string.Equals(_backdrop, "solid", StringComparison.OrdinalIgnoreCase);
-            int topBandW = (cap.Width > 0 && cap.Y == 0) ? Math.Max(0, cap.X) : ClientSize.Width;
-            if (topBandH > 0 && topBandW > 0 && (_isLiquidGlass || solid || _dim > 0.001f))
+            Size band = GetTopBandSize(cap);
+            if (band.Width > 0 && band.Height > 0)
             {
-                using Bitmap topBmp = _isLiquidGlass
-                    ? RenderLiquidBackdropBitmap(topBandW, topBandH, 0)
-                    : solid
-                        ? RenderHeaderTintBitmap(topBandW, topBandH, _isDark, _backdrop)
-                        : new Bitmap(topBandW, topBandH, PixelFormat.Format32bppPArgb);
-                using (Graphics g = Graphics.FromImage(topBmp))
-                {
-                    PaintDim(g, topBandW, topBandH);
-                }
-
+                using Bitmap topBmp = RenderTopBand(band);
+                MixOldAppearance(topBmp, _oldTopBand);
                 BlitPremultipliedBitmap(e.Graphics, topBmp, 0, 0);
             }
         }
@@ -237,15 +346,35 @@ internal class ModernChromeForm : Form
             return;
         }
 
-        using Bitmap bmp = _isLiquidGlass
+        using Bitmap bmp = RenderCaption(cap);
+        MixOldAppearance(bmp, _oldCaption);
+        BlitPremultipliedBitmap(e.Graphics, bmp, cap.X, cap.Y);
+    }
+
+    private Size GetTopBandSize(Rectangle cap) =>
+        new(cap.Width > 0 && cap.Y == 0 ? Math.Max(0, cap.X) : ClientSize.Width, GetTopResizeHeight());
+
+    /// <summary>The band above the page that resizes the window. Transparent over a system backdrop.</summary>
+    private Bitmap RenderTopBand(Size size)
+    {
+        Bitmap bmp = _isLiquidGlass
+            ? RenderLiquidBackdropBitmap(size.Width, size.Height, 0)
+            : string.Equals(_backdrop, "solid", StringComparison.OrdinalIgnoreCase)
+                ? RenderHeaderTintBitmap(size.Width, size.Height, _isDark, _backdrop)
+                : new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
+        using Graphics g = Graphics.FromImage(bmp);
+        PaintDim(g, size.Width, size.Height);
+        return bmp;
+    }
+
+    private Bitmap RenderCaption(Rectangle cap)
+    {
+        Bitmap bmp = _isLiquidGlass
             ? RenderLiquidCaptionStripBitmap(cap, _isDark)
             : RenderCaptionStripBitmap(cap.Width, cap.Height, _isDark, _backdrop);
-        using (Graphics g = Graphics.FromImage(bmp))
-        {
-            PaintDim(g, cap.Width, cap.Height);
-        }
-
-        BlitPremultipliedBitmap(e.Graphics, bmp, cap.X, cap.Y);
+        using Graphics g = Graphics.FromImage(bmp);
+        PaintDim(g, cap.Width, cap.Height);
+        return bmp;
     }
 
     private static string? ResolveCaptionGlyphFontName()
@@ -1064,6 +1193,12 @@ internal class ModernChromeForm : Form
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("gdi32.dll")]
+    private static extern int ExcludeClipRect(IntPtr hdc, int left, int top, int right, int bottom);
+
+    [DllImport("gdi32.dll")]
+    private static extern int SelectClipRgn(IntPtr hdc, IntPtr region);
 
     [DllImport("user32.dll")]
     private static extern int FillRect(IntPtr hDC, ref RECT lprc, IntPtr hbr);

@@ -22,7 +22,7 @@ import {
 } from '../contracts/generated'
 import { invokeCommand, isWebViewHost, onHostPush } from '../services/hostBridge'
 import { detectSystemLang, setLang, type UiLang } from '../i18n'
-import { applyAppearance, resolveIsDark } from '../presentation/theme'
+import { applyAppearance, changeAppearance, resolveIsDark } from '../presentation/theme'
 import { registerSkinPersistHandler, useSkinStore } from './useSkinStore'
 import { useTasksStore } from './useTasksStore'
 
@@ -169,8 +169,17 @@ function bindMediaQueryListener(): void {
   const mql = window.matchMedia('(prefers-color-scheme: dark)')
   mql.addEventListener('change', (ev) => {
     if (!isWebViewHost()) {
-      useAppStore.setState({ systemPrefersDark: ev.matches })
-      useAppStore.getState().syncAppearance()
+      void changeAppearance(
+        {
+          theme: useAppStore.getState().settings?.theme ?? 'system',
+          systemPrefersDark: ev.matches,
+          material: useSkinStore.getState().material,
+        },
+        () => {
+          useAppStore.setState({ systemPrefersDark: ev.matches })
+          useAppStore.getState().syncAppearance()
+        },
+      )
     }
   })
 }
@@ -305,15 +314,29 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       onHostPush<AppSettings>('settings.updated', (nextSettings) => {
         const prev = get().settings?.defaultPreset ?? null
-        set({ settings: nextSettings })
-        useSkinStore.getState().hydrateFromSettings(nextSettings)
-        get().syncAppearance(nextSettings)
-        presetSyncListener?.(nextSettings.defaultPreset, prev)
+        void changeAppearance(
+          { theme: nextSettings.theme, systemPrefersDark: get().systemPrefersDark, material: nextSettings.uiMaterial },
+          () => {
+            set({ settings: nextSettings })
+            useSkinStore.getState().hydrateFromSettings(nextSettings)
+            get().syncAppearance(nextSettings)
+            presetSyncListener?.(nextSettings.defaultPreset, prev)
+          },
+        )
       })
 
       onHostPush<SystemAppearancePayload>(SYSTEM_ACCENT_PUSH_TOPIC, (payload) => {
-        set({ systemAccentColor: payload.accentColor, systemPrefersDark: payload.prefersDark })
-        get().syncAppearance()
+        void changeAppearance(
+          {
+            theme: get().settings?.theme ?? 'system',
+            systemPrefersDark: payload.prefersDark,
+            material: useSkinStore.getState().material,
+          },
+          () => {
+            set({ systemAccentColor: payload.accentColor, systemPrefersDark: payload.prefersDark })
+            get().syncAppearance()
+          },
+        )
       })
 
       onHostPush<GatekeeperStatusDto>('gatekeeper.changed', (next) => {
@@ -403,16 +426,21 @@ export const useAppStore = create<AppState>((set, get) => ({
       toolsInUserPath: shellToggles?.toolsInUserPath ?? null,
     }
     const res = await invokeCommand<UpdateSettingsRequest, UpdateSettingsResponse>('settings.update', req)
-    set({
-      settings: res.settings,
-      customArgsValidation: res.customArgsValidation,
-      desktopShortcutExists: res.desktopShortcutExists,
-      startMenuShortcutExists: res.startMenuShortcutExists,
-      toolsInUserPath: res.toolsInUserPath,
-    })
-    useSkinStore.getState().hydrateFromSettings(res.settings)
-    get().syncAppearance(res.settings)
-    presetSyncListener?.(res.settings.defaultPreset, prevDefaults)
+    await changeAppearance(
+      { theme: res.settings.theme, systemPrefersDark: get().systemPrefersDark, material: res.settings.uiMaterial },
+      () => {
+        set({
+          settings: res.settings,
+          customArgsValidation: res.customArgsValidation,
+          desktopShortcutExists: res.desktopShortcutExists,
+          startMenuShortcutExists: res.startMenuShortcutExists,
+          toolsInUserPath: res.toolsInUserPath,
+        })
+        useSkinStore.getState().hydrateFromSettings(res.settings)
+        get().syncAppearance(res.settings)
+        presetSyncListener?.(res.settings.defaultPreset, prevDefaults)
+      },
+    )
     return res
   },
 

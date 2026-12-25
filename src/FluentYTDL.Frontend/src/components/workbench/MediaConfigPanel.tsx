@@ -85,7 +85,7 @@ function StreamOptionRow({
       aria-checked={selected}
       onClick={onClick}
       className={`group flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left transition-colors duration-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] ${
-        isGlass ? 'rounded-xl' : 'rounded-[4px]'
+        isGlass ? 'rounded-xl' : 'rounded-(--radius-control)'
       } ${selected ? 'bg-[var(--row-selected)]' : 'hover:bg-[var(--hover-pill,var(--hover))]'}`}
     >
       <AnimatedCheckIndicator checked={selected} shape={multi ? 'square' : 'circle'} isGlass={isGlass} size="sm" />

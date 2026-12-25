@@ -104,7 +104,7 @@ export function AppInfoBar({
   )
 
   return (
-    <div role="status" className={`${isGlass ? 'rounded-2xl' : 'rounded-[4px]'} border ${cfg.bg} ${pad} ${className}`}>
+    <div role="status" className={`${isGlass ? 'rounded-2xl' : 'rounded-(--radius-card)'} border ${cfg.bg} ${pad} ${className}`}>
       {content}
     </div>
   )

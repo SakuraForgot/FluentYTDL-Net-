@@ -76,7 +76,7 @@ export function AppDropdownMenuTrigger({
 
   return (
     <MenuTrigger
-      className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-3 text-[14px] text-[var(--text-1)] transition-[background-color,color,opacity] duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:text-[var(--text-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
+      className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-(--radius-control) border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-3 text-[14px] text-[var(--text-1)] transition-[background-color,color,opacity] duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:text-[var(--text-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
       {...(domRest as ComponentPropsWithoutRef<typeof MenuTrigger>)}
     >
       {children}
@@ -139,7 +139,7 @@ export function AppDropdownMenuItem({
   return (
     <MenuItem
       destructive={destructive}
-      className={`app-flyout-item flex h-8 cursor-pointer items-center rounded-[4px] px-2.5 text-[14px] outline-none transition-colors duration-[83ms] ease-linear hover:bg-[var(--hover)] active:bg-[var(--pressed)] data-[highlighted]:bg-[var(--hover)] data-[disabled]:pointer-events-none data-[disabled]:opacity-40 ${
+      className={`app-flyout-item flex h-8 cursor-pointer items-center rounded-(--radius-control) px-2.5 text-[14px] outline-none transition-colors duration-[83ms] ease-linear hover:bg-[var(--hover)] active:bg-[var(--pressed)] data-[highlighted]:bg-[var(--hover)] data-[disabled]:pointer-events-none data-[disabled]:opacity-40 ${
         destructive ? 'text-[#c42b1c] dark:text-[#ff99a4]' : 'text-[var(--text-1)]'
       } ${className}`}
       {...(rest as ComponentPropsWithoutRef<typeof MenuItem>)}

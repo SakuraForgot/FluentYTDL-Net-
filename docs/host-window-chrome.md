@@ -52,4 +52,6 @@ $v = 0; [void][Nc]::DwmGetWindowAttribute($h, 1, [ref]$v, 4)
 
 - 液态玻璃背景色写在两处：`StudioBackdrop.tsx` 和 `RenderLiquidBackdropBitmap`，改一处必须改另一处，否则按钮区会露出一个色块。
 - 弹窗压暗页面时，`AppDialog` 发 `chrome:pageDim`，宿主用 `SetPageDim` 同步变暗。新增带遮罩的界面要用 `AppDialog`，或自己调用 `dimHostChrome`。
-- 这两处在浏览器里看不出来，必须在桌面程序里截图核对。
+- 切换主题或皮肤时页面整页淡变（`presentation/crossFade.ts`），开始时发 `chrome:appearanceFade`，宿主用同样的延迟和时长淡变。两边的数值要一起改：`styles.css` 的 `::view-transition-*` 和 `AppearanceFadeMs` / `AppearanceFadeDelayMs`。
+- `OnPaintBackground` 不清空按钮区和顶部缩放带，由 `OnPaint` 整块覆盖；先清空会闪一帧。
+- 以上几处在浏览器里看不出来，必须在桌面程序里截图核对。

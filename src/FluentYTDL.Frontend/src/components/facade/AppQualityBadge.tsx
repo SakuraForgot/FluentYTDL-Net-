@@ -26,7 +26,7 @@ export function AppQualityBadge({
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-[4px] text-[12px] leading-[18px] font-medium ${
+      className={`inline-flex shrink-0 items-center rounded-(--radius-item) text-[12px] leading-[18px] font-medium ${
         compact ? 'px-1.5' : 'px-2 py-px'
       } ${tone} ${className}`}
     >

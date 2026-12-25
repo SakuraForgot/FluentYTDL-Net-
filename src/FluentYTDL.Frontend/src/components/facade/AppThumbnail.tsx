@@ -18,7 +18,7 @@ export function AppThumbnail({
   const skinMaterial = useSkinStore((s) => s.material)
   const isGlass = skinMaterial === 'liquid_glass'
   const [failed, setFailed] = useState(false)
-  const radius = isGlass ? (width >= 180 ? 'rounded-[16px]' : 'rounded-[10px]') : 'rounded-[6px]'
+  const radius = isGlass ? (width >= 180 ? 'rounded-[16px]' : 'rounded-[10px]') : 'rounded-(--radius-control)'
 
   return (
     <div
@@ -42,7 +42,7 @@ export function AppThumbnail({
       )}
       {duration && (
         <span
-          className={`absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 text-[12px] leading-[17px] text-white tabular-nums`}
+          className={`absolute right-1 bottom-1 rounded-[5px] bg-black/75 px-1 text-[12px] leading-[17px] text-white tabular-nums`}
         >
           {duration}
         </span>

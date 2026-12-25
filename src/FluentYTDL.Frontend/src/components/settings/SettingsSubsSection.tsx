@@ -321,7 +321,7 @@ export function SettingsSubsSection() {
                     aria-label={t('settings.subs.moveUp')}
                     disabled={idx === 0}
                     onClick={() => moveLang(idx, -1)}
-                    className="cursor-pointer rounded p-1 hover:bg-current/10 disabled:opacity-35"
+                    className="cursor-pointer rounded-(--radius-item) p-1 hover:bg-current/10 disabled:opacity-35"
                   >
                     <ArrowUp className="size-3.5" />
                   </button>
@@ -330,7 +330,7 @@ export function SettingsSubsSection() {
                     aria-label={t('settings.subs.moveDown')}
                     disabled={idx === draftAudioLangs.length - 1}
                     onClick={() => moveLang(idx, 1)}
-                    className="cursor-pointer rounded p-1 hover:bg-current/10 disabled:opacity-35"
+                    className="cursor-pointer rounded-(--radius-item) p-1 hover:bg-current/10 disabled:opacity-35"
                   >
                     <ArrowDown className="size-3.5" />
                   </button>
@@ -338,7 +338,7 @@ export function SettingsSubsSection() {
                     type="button"
                     disabled={draftAudioLangs.length <= 1}
                     onClick={() => setDraftAudioLangs(draftAudioLangs.filter((_, i) => i !== idx))}
-                    className="cursor-pointer rounded p-1 hover:bg-current/10 disabled:opacity-35"
+                    className="cursor-pointer rounded-(--radius-item) p-1 hover:bg-current/10 disabled:opacity-35"
                   >
                     <X className="size-3.5" />
                   </button>

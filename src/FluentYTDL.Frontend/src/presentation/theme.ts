@@ -1,5 +1,6 @@
-import type { AppBackdropKind, AppThemeMode } from '../contracts/generated'
+import type { AppBackdropKind, AppThemeMode, UiMaterialKind } from '../contracts/generated'
 import { useSkinStore } from '../stores/useSkinStore'
+import { crossFade } from './crossFade'
 
 export interface AppearanceInput {
   theme: AppThemeMode
@@ -29,6 +30,16 @@ export function resolveIsDark(theme: AppThemeMode, systemPrefersDark: boolean): 
 }
 
 let lastDarkState: boolean | null = null
+
+/** Makes a change that may switch light and dark, or the skin; the page fades over if it does. */
+export function changeAppearance(
+  next: { theme: AppThemeMode; systemPrefersDark: boolean; material: UiMaterialKind },
+  change: () => void,
+): Promise<void> {
+  const dark = resolveIsDark(next.theme, next.systemPrefersDark)
+  const switches = lastDarkState !== null && (lastDarkState !== dark || useSkinStore.getState().material !== next.material)
+  return crossFade(switches, change)
+}
 
 export function applyAppearance(input: AppearanceInput): void {
   if (typeof document === 'undefined') return

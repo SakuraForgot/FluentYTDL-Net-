@@ -233,6 +233,12 @@ export function cancelRequest(requestId: string): void {
   postWireMessage(wv, 'ipc:cancel', { cancelRequestId: requestId })
 }
 
+/** The page starts to fade over to another theme or skin: the host fades what it paints in step. */
+export function sendAppearanceFade(): void {
+  const wv = getWebView()
+  if (wv) postWireMessage(wv, 'chrome:appearanceFade', {})
+}
+
 export function sendChromeReady(): void {
   const wv = getWebView()
   if (wv) {

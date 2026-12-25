@@ -19,7 +19,7 @@ export interface AppInputProps {
 }
 
 const FLUENT_FRAME =
-  'rounded-[4px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-2.5 transition-colors duration-[83ms] focus-within:bg-[var(--card-solid)] after:pointer-events-none after:absolute after:inset-x-[1px] after:bottom-[-1px] after:h-[2px] after:origin-center after:scale-x-0 after:rounded-b-[4px] after:bg-[var(--accent)] after:transition-transform after:duration-150 after:ease-[cubic-bezier(0,0,0,1)] focus-within:after:scale-x-100'
+  'rounded-(--radius-control) border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-2.5 transition-[background-color,border-color,box-shadow] duration-[120ms] focus-within:border-[var(--accent)] focus-within:bg-[var(--card-solid)] focus-within:shadow-[inset_0_0_0_1px_var(--accent)]'
 
 export function AppInput({
   value,
@@ -70,7 +70,7 @@ export function AppInput({
           type="button"
           aria-label={t('common.close')}
           onClick={() => onChange('')}
-          className="cursor-pointer rounded p-0.5 text-[var(--text-3)] hover:bg-[var(--overlay-hover)] hover:text-[var(--text-1)]"
+          className="cursor-pointer rounded-(--radius-item) p-0.5 text-[var(--text-3)] hover:bg-[var(--overlay-hover)] hover:text-[var(--text-1)]"
         >
           <X className="size-3.5" />
         </button>

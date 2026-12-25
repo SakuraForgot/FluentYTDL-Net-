@@ -37,7 +37,7 @@ export function AppDataTable<Row extends { key: string }>({
       )
     }
     return (
-      <div className={`rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 text-center text-[14px] text-[var(--text-2)] ${className}`}>
+      <div className={`rounded-(--radius-card) border border-[var(--border)] bg-[var(--card)] p-6 text-center text-[14px] text-[var(--text-2)] ${className}`}>
         {emptyText}
       </div>
     )
@@ -107,7 +107,7 @@ export function AppDataTable<Row extends { key: string }>({
   }
 
   return (
-    <div className={`overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-panel)] ${className}`}>
+    <div className={`overflow-x-auto rounded-(--radius-card) border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-panel)] ${className}`}>
       {tableNode}
     </div>
   )

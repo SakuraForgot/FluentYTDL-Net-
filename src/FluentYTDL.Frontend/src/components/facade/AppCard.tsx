@@ -45,7 +45,7 @@ export function AppCard({
     )
   }
 
-  const corners = /(^|\s)!?rounded-/.test(className) ? '' : 'rounded-[8px]'
+  const corners = /(^|\s)!?rounded-/.test(className) ? '' : 'rounded-(--radius-card)'
 
   return (
     <div

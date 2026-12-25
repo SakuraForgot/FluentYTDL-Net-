@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { setGlassTempo, type GlassTempo } from '@/components/liquid-glass'
 import { COHESION } from '@/components/liquid-glass/engine'
+import { crossFade } from '@/presentation/crossFade'
 import type {
   AmbientModeKind,
   AppSettings,
@@ -122,11 +123,14 @@ export const useSkinStore = create<SkinState>((set, get) => ({
   },
 
   setMaterial: (material) => {
-    set({ material })
-    const snap = snapshotSkin(get())
-    persistLocal(snap)
-    applySkinAttributes(snap.material, snap.tempo)
-    skinPersistHandler?.(snap)
+    if (material === get().material) return
+    void crossFade(true, () => {
+      set({ material })
+      const snap = snapshotSkin(get())
+      persistLocal(snap)
+      applySkinAttributes(snap.material, snap.tempo)
+      skinPersistHandler?.(snap)
+    })
   },
 
   toggleMaterial: () => {

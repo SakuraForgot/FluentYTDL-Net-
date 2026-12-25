@@ -171,19 +171,19 @@ function SkinPreview({ kind }: { kind: UiMaterialKind }) {
   const line = 'rounded-full bg-black/15 dark:bg-white/20'
   if (kind === 'fluent') {
     return (
-      <span aria-hidden="true" className="flex h-[92px] overflow-hidden rounded-[6px] border border-black/10 bg-[#f3f3f3] dark:border-white/10 dark:bg-[#202020]">
+      <span aria-hidden="true" className="flex h-[92px] overflow-hidden rounded-[10px] border border-black/10 bg-[#f3f3f3] dark:border-white/10 dark:bg-[#202020]">
         <span className="flex w-[27%] flex-col gap-1.5 p-2">
           <span className="h-2.5 rounded-[3px] border-l-2 border-[#00838f] bg-black/8 dark:border-[#3fcbd6] dark:bg-white/12" />
           <span className={`h-1 w-4/5 ${line}`} />
           <span className={`h-1 w-3/5 ${line}`} />
           <span className={`mt-auto h-1 w-3/5 ${line}`} />
         </span>
-        <span className="flex flex-1 flex-col gap-1.5 rounded-tl-[6px] bg-white p-2.5 dark:bg-[#2b2b2b]">
+        <span className="flex flex-1 flex-col gap-1.5 rounded-tl-[8px] bg-white p-2.5 dark:bg-[#2b2b2b]">
           <span className={`h-1.5 w-1/3 ${line}`} />
           {[0, 1].map((i) => (
-            <span key={i} className="flex flex-1 items-center justify-between rounded-[3px] border border-black/10 px-2 dark:border-white/12">
+            <span key={i} className="flex flex-1 items-center justify-between rounded-[5px] border border-black/10 px-2 dark:border-white/12">
               <span className={`h-1 w-1/2 ${line}`} />
-              <span className="h-2 w-5 rounded-[2px] bg-[#00838f] dark:bg-[#3fcbd6]" />
+              <span className="h-2 w-5 rounded-[3px] bg-[#00838f] dark:bg-[#3fcbd6]" />
             </span>
           ))}
         </span>

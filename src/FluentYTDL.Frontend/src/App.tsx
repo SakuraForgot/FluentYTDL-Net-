@@ -92,7 +92,7 @@ export default function App() {
           <main
             className={`min-h-0 flex-1 overflow-y-auto p-5 ${
               material === 'fluent'
-                ? 'rounded-tl-[8px] border-t border-l border-[var(--stroke)] bg-[var(--surface)]'
+                ? 'rounded-tl-(--radius-dialog) border-t border-l border-[var(--stroke)] bg-[var(--surface)]'
                 : ''
             }`}
           >
@@ -132,7 +132,7 @@ export default function App() {
           <main
             className={`min-h-0 flex-1 overflow-y-auto p-5 ${
               material === 'fluent'
-                ? 'rounded-tl-[8px] border-t border-l border-[var(--stroke)] bg-[var(--surface)]'
+                ? 'rounded-tl-(--radius-dialog) border-t border-l border-[var(--stroke)] bg-[var(--surface)]'
                 : ''
             }`}
           >
@@ -147,7 +147,7 @@ export default function App() {
             <div
               data-nav={material === 'fluent' ? undefined : isBottomDock ? 'dock' : 'rail'}
               className={`app-stage relative flex min-w-0 flex-1 flex-col ${
-                material === 'fluent' ? 'overflow-hidden rounded-tl-[8px] border-t border-l border-[var(--stroke)] bg-[var(--surface)]' : ''
+                material === 'fluent' ? 'overflow-hidden rounded-tl-(--radius-dialog) border-t border-l border-[var(--stroke)] bg-[var(--surface)]' : ''
               }`}
             >
             <main className="app-main relative min-h-0 flex-1 overflow-y-auto px-6 pt-7 [scrollbar-gutter:stable] lg:px-9">

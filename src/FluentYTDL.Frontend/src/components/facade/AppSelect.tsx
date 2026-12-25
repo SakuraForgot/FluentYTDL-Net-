@@ -136,7 +136,7 @@ function FluentSelect<T extends string | number>({
       <div className={`flex flex-col gap-1.5 ${/(^|\s)w-/.test(className) ? className : `w-52 ${className}`}`}>
         <SelectLabel className={hideLabel ? 'sr-only' : 'text-[12px] text-[var(--text-2)]'}>{label}</SelectLabel>
         <SelectTrigger
-          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[4px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] text-[14px] text-[var(--text-1)] outline-none transition-colors duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 h-8 px-3`}
+          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-(--radius-control) border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] text-[14px] text-[var(--text-1)] outline-none transition-colors duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 h-8 px-3`}
         >
           <SelectValue className="min-w-0 truncate" />
           <ChevronDown className="size-3.5 shrink-0 text-[var(--text-2)]" aria-hidden="true" />
@@ -144,7 +144,7 @@ function FluentSelect<T extends string | number>({
       </div>
       <SelectContent
         sideOffset={4}
-        className="fluent-flyout-in z-[90] min-w-[var(--anchor-width)] rounded-[8px] border border-[var(--stroke)] bg-[var(--flyout-bg)] p-1 text-[var(--text-1)] shadow-[var(--shadow-flyout)] outline-none"
+        className="fluent-flyout-in z-[90] min-w-[var(--anchor-width)] rounded-(--radius-overlay) border border-[var(--stroke)] bg-[var(--flyout-bg)] p-1 text-[var(--text-1)] shadow-[var(--shadow-flyout)] outline-none"
       >
         <SelectList className="max-h-72 overflow-y-auto outline-none">
           {options.map((o) => (
@@ -152,7 +152,7 @@ function FluentSelect<T extends string | number>({
               key={String(o.value)}
               value={String(o.value)}
               disabled={o.disabled}
-              className={`relative flex h-9 cursor-pointer items-center rounded-[4px] text-[14px] outline-none select-none before:absolute before:left-0 before:h-4 before:w-[3px] before:rounded-full data-[highlighted]:bg-[var(--hover)] data-[selected]:bg-[var(--hover)] data-[selected]:before:bg-[var(--accent)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 ${
+              className={`relative flex h-9 cursor-pointer items-center rounded-(--radius-control) text-[14px] outline-none select-none before:absolute before:left-0 before:h-4 before:w-[3px] before:rounded-full data-[highlighted]:bg-[var(--hover)] data-[selected]:bg-[var(--hover)] data-[selected]:before:bg-[var(--accent)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 ${
                 centered ? 'justify-center px-3 tabular-nums' : 'pr-4 pl-3'
               }`}
             >

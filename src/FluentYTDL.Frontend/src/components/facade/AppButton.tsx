@@ -77,7 +77,7 @@ export function AppButton({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[4px] border whitespace-nowrap transition-[background-color,border-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${WINUI_SIZES[size]} ${toneClass} ${block ? 'w-full' : ''} ${className}`}
+      className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-(--radius-control) border whitespace-nowrap transition-[background-color,border-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${WINUI_SIZES[size]} ${toneClass} ${block ? 'w-full' : ''} ${className}`}
       {...rest}
     >
       {icon && iconPosition === 'start' && icon}

@@ -477,6 +477,9 @@ internal sealed class MainForm : ModernChromeForm
 
                     break;
                 }
+                case "chrome:appearanceFade":
+                    OnPageFadeStarted();
+                    break;
                 case "chrome:pageDim":
                 {
                     if (payload.Deserialize(AppJsonContext.Default.PageDimPayload) is { } dim)

@@ -110,7 +110,7 @@ export function AppDrawer({
           className={`flex h-full flex-col ${
             isGlass
               ? 'rounded-3xl shadow-[-10px_0_32px_rgba(15,23,42,0.08),0_14px_34px_rgba(15,23,42,0.10)]'
-              : 'rounded-[14px] border-[var(--stroke-surface)]/45 bg-[var(--dialog-bg)] shadow-[var(--shadow-dialog)]'
+              : 'rounded-(--radius-dialog) border-[var(--stroke-surface)]/45 bg-[var(--dialog-bg)] shadow-[var(--shadow-dialog)]'
           }`}
         >
           <div className="flex h-full flex-col overflow-hidden rounded-[inherit]">
@@ -126,7 +126,7 @@ export function AppDrawer({
                 variant="subtle"
                 aria-label={t('common.close')}
                 onClick={onClose}
-                className={isGlass ? 'size-8! rounded-full! px-0!' : 'size-8! rounded-[5px]! px-0!'}
+                className={isGlass ? 'size-8! rounded-full! px-0!' : 'size-8! rounded-(--radius-control)! px-0!'}
               >
                 <X className="size-4" />
               </AppButton>

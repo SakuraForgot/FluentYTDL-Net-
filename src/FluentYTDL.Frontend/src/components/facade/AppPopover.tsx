@@ -69,7 +69,7 @@ export function AppPopoverTrigger({
 
   return (
     <PopoverTrigger
-      className={`inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-3.5 text-[14px] text-[var(--text-1)] transition-[background-color,color,opacity] duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:text-[var(--text-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
+      className={`inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-(--radius-control) border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] px-3.5 text-[14px] text-[var(--text-1)] transition-[background-color,color,opacity] duration-[83ms] ease-linear hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:text-[var(--text-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
       {...(domRest as ComponentPropsWithoutRef<typeof PopoverTrigger>)}
     >
       {children}
@@ -106,7 +106,7 @@ export function AppPopoverContent({
       side={side}
       align={align}
       sideOffset={sideOffset}
-      className={`fluent-flyout-in z-50 rounded-[8px] border border-[var(--stroke)] bg-[var(--flyout-bg)] text-[var(--text-1)] shadow-[var(--shadow-flyout)] outline-none transition-opacity duration-150 ease-[cubic-bezier(0,0,0,1)] data-[ending-style]:opacity-0 ${className}`}
+      className={`fluent-flyout-in z-50 rounded-(--radius-overlay) border border-[var(--stroke)] bg-[var(--flyout-bg)] text-[var(--text-1)] shadow-[var(--shadow-flyout)] outline-none transition-opacity duration-150 ease-[cubic-bezier(0,0,0,1)] data-[ending-style]:opacity-0 ${className}`}
       {...(domRest as ComponentPropsWithoutRef<typeof PopoverContent>)}
     >
       {children}
@@ -153,7 +153,7 @@ export function AppPopoverClose({
 
   return (
     <PopoverClose
-      className={`inline-flex h-8 cursor-pointer items-center justify-center rounded-[4px] border px-3.5 text-[14px] transition-[background-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${toneClass} ${className}`}
+      className={`inline-flex h-8 cursor-pointer items-center justify-center rounded-(--radius-control) border px-3.5 text-[14px] transition-[background-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${toneClass} ${className}`}
       {...(rest as ComponentPropsWithoutRef<typeof PopoverClose>)}
     />
   )

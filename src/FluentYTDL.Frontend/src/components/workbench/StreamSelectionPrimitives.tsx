@@ -14,7 +14,7 @@ export function AnimatedCheckIndicator({
   size?: 'sm' | 'md'
 }) {
   const dim = size === 'sm' ? 'size-[18px]' : 'size-5'
-  const radius = shape === 'circle' ? 'rounded-full' : 'rounded-[5px]'
+  const radius = shape === 'circle' ? 'rounded-full' : 'rounded-[6px]'
 
   return (
     <span

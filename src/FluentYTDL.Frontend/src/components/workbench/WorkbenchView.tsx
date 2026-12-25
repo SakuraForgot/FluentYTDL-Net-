@@ -254,7 +254,7 @@ export function WorkbenchView() {
               className={
                 isGlass
                   ? 'rounded-[18px] border border-transparent bg-[var(--field-bg)] transition-[border-color,box-shadow] duration-150 focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-soft)]'
-                  : 'relative rounded-[6px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] transition-colors duration-[83ms] focus-within:bg-[var(--card-solid)] after:pointer-events-none after:absolute after:inset-x-[1px] after:bottom-[-1px] after:h-[2px] after:origin-center after:scale-x-0 after:rounded-b-[6px] after:bg-[var(--accent)] after:transition-transform after:duration-150 after:ease-[cubic-bezier(0,0,0,1)] focus-within:after:scale-x-100'
+                  : 'relative rounded-[10px] border border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] transition-[background-color,border-color,box-shadow] duration-[120ms] focus-within:border-[var(--accent)] focus-within:bg-[var(--card-solid)] focus-within:shadow-[inset_0_0_0_1px_var(--accent)]'
               }
             >
               <textarea

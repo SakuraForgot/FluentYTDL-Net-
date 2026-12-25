@@ -65,7 +65,7 @@ export function AppTabs<T extends string>({
       aria-orientation={orientation}
       aria-label={rest['aria-label']}
       className={`${
-        vertical ? 'flex flex-col items-stretch gap-1' : `${stretch ? 'flex w-full *:flex-1' : 'inline-flex'} items-center rounded-[6px] border border-[var(--stroke)] bg-[var(--segment-track)]`
+        vertical ? 'flex flex-col items-stretch gap-1' : `${stretch ? 'flex w-full *:flex-1' : 'inline-flex'} items-center rounded-(--radius-control) border border-[var(--stroke)] bg-[var(--segment-track)]`
       } ${className}`}
     >
       {options.map((o) => (
@@ -76,10 +76,10 @@ export function AppTabs<T extends string>({
           aria-selected={o.value === value}
           disabled={o.disabled}
           onClick={() => onValueChange(o.value)}
-          className={`relative inline-flex cursor-pointer items-center gap-3 rounded-[4px] border border-transparent whitespace-nowrap text-[var(--text-2)] transition-colors duration-[83ms] ease-linear hover:text-[var(--text-1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 aria-selected:text-[var(--text-1)] ${padSize} ${
+          className={`relative inline-flex cursor-pointer items-center gap-3 rounded-(--radius-control) border border-transparent whitespace-nowrap text-[var(--text-2)] transition-colors duration-[83ms] ease-linear hover:text-[var(--text-1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 aria-selected:text-[var(--text-1)] ${padSize} ${
             vertical
               ? 'justify-start before:absolute before:left-0 before:h-4 before:w-[3px] before:rounded-full hover:bg-[var(--hover)] aria-selected:bg-[var(--hover)] aria-selected:before:bg-[var(--accent)]'
-              : '-m-px justify-center rounded-[6px]! after:absolute after:bottom-0 after:h-[3px] after:w-4 after:scale-x-0 after:rounded-full after:bg-[var(--accent)] after:transition-transform after:duration-150 aria-selected:border-[var(--stroke-control)] aria-selected:bg-[var(--segment-thumb)] aria-selected:after:scale-x-100'
+              : '-m-px justify-center after:absolute after:bottom-0 after:h-[3px] after:w-4 after:scale-x-0 after:rounded-full after:bg-[var(--accent)] after:transition-transform after:duration-150 aria-selected:border-[var(--stroke-control)] aria-selected:bg-[var(--segment-thumb)] aria-selected:after:scale-x-100'
           }`}
         >
           {o.icon}

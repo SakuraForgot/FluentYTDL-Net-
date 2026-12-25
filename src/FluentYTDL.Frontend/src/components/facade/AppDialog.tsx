@@ -74,7 +74,7 @@ export function AppDialog({
 
   const backdropClass =
     'fixed inset-0 z-50 bg-black/35 transition-opacity duration-200 ease-[cubic-bezier(0,0,0,1)] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0'
-  const panelClass = `fluent-dialog-in fixed top-1/2 left-1/2 z-50 flex max-h-[86vh] w-[min(460px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[8px] border border-[var(--stroke-surface)]/45 bg-[var(--dialog-bg)] text-[var(--text-1)] shadow-[var(--shadow-dialog)] outline-none transition-[opacity,scale] duration-200 ease-[cubic-bezier(0,0,0,1)] data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98] ${className}`
+  const panelClass = `fluent-dialog-in fixed top-1/2 left-1/2 z-50 flex max-h-[86vh] w-[min(460px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-(--radius-dialog) border border-[var(--stroke-surface)]/45 bg-[var(--dialog-bg)] text-[var(--text-1)] shadow-[var(--shadow-dialog)] outline-none transition-[opacity,scale] duration-200 ease-[cubic-bezier(0,0,0,1)] data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98] ${className}`
 
   if (alert) {
     return (
@@ -84,7 +84,7 @@ export function AppDialog({
           <AlertDialogContent className={panelClass}>
             <div className="min-h-0 flex-1 overflow-y-auto p-6">
               {icon && (
-                <div className="mb-3 inline-flex size-10 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent)]">
+                <div className="mb-3 inline-flex size-10 items-center justify-center rounded-(--radius-control) bg-[var(--accent-soft)] text-[var(--accent)]">
                   {icon}
                 </div>
               )}
@@ -116,7 +116,7 @@ export function AppDialog({
         <DialogContent className={panelClass}>
           <div className="min-h-0 flex-1 overflow-y-auto p-6">
             {icon && (
-              <div className="mb-3 inline-flex size-10 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent)]">
+              <div className="mb-3 inline-flex size-10 items-center justify-center rounded-(--radius-control) bg-[var(--accent-soft)] text-[var(--accent)]">
                 {icon}
               </div>
             )}
@@ -156,7 +156,7 @@ export function AppDialogClose({ variant, className = '', ...rest }: AppDialogCl
       ? 'border-transparent border-b-black/15 dark:border-b-white/20 bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] active:bg-[var(--accent-pressed)] active:opacity-85'
       : 'border-[var(--stroke-control-rest)] border-b-[var(--stroke-control-bottom-rest)] bg-[var(--control-bg)] text-[var(--text-1)] shadow-[var(--shadow-card)] hover:bg-[var(--control-hover)] active:bg-[var(--control-pressed)] active:text-[var(--text-2)]'
 
-  const closeClass = `inline-flex h-8 min-w-[84px] cursor-pointer items-center justify-center rounded-[5px] border px-4 text-[14px] font-medium transition-[background-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${toneClass} ${className}`
+  const closeClass = `inline-flex h-8 min-w-[84px] cursor-pointer items-center justify-center rounded-(--radius-control) border px-4 text-[14px] font-medium transition-[background-color,color,opacity] duration-[83ms] ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${toneClass} ${className}`
 
   if (dialogMode === 'alert') {
     return <AlertDialogClose className={closeClass} {...(rest as ComponentPropsWithoutRef<typeof AlertDialogClose>)} />
