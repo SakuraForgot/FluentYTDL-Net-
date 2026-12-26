@@ -72,12 +72,18 @@ internal sealed class AppHostController : IAsyncDisposable
         Toolchain.AttachPotRuntime(Pot, Activity, OnDeferredPotCommitCompletedAsync);
         Auth = new AuthService(Paths, Settings, Database, Pot, SabrPolicy);
         Gatekeeper = new NetworkGatekeeper(Settings);
-        Extractor = new ExtractionCoordinator(Paths, Settings, Auth, Toolchain, Pot, Diagnostics, Observability, Gatekeeper, Activity);
+        Sessions = new AccountSessionManager(
+            Auth,
+            Settings,
+            Observability,
+            new BrowserAccountRenewer(Paths, Settings.GetSnapshot, RunOnPrimaryWindowAsync));
+        Extractor = new ExtractionCoordinator(Paths, Settings, Auth, Toolchain, Pot, Diagnostics, Observability, Gatekeeper, Activity) { Sessions = Sessions };
         Inspector = new MediaInspector(Paths, Toolchain);
         CoverProber = new ThumbnailProber(Settings);
         PostProcessor = new PostProcessor(Paths, Toolchain, Inspector, settings: Settings);
-        Downloads = new DownloadEngine(Paths, Settings, Database, Auth, Toolchain, Pot, Extractor, PostProcessor, Diagnostics, Observability, Gatekeeper, Activity);
+        Downloads = new DownloadEngine(Paths, Settings, Database, Auth, Toolchain, Pot, Extractor, PostProcessor, Diagnostics, Observability, Gatekeeper, Activity) { Sessions = Sessions };
 
+        Sessions.Changed += platform => _ = PushAccountsAsync(platform);
         Toolchain.DownloadProgressChanged += OnToolDownloadProgressChanged;
         Downloads.TaskUpdated += OnDownloadTaskUpdated;
         Observability.EntryLogged += OnObservabilityEntryLogged;
@@ -98,6 +104,7 @@ internal sealed class AppHostController : IAsyncDisposable
     public ToolchainManager Toolchain { get; }
     public PotSupervisor Pot { get; }
     public AuthService Auth { get; }
+    public AccountSessionManager Sessions { get; }
     public NetworkGatekeeper Gatekeeper { get; }
     public ExtractionCoordinator Extractor { get; }
     public MediaInspector Inspector { get; }
@@ -196,6 +203,61 @@ internal sealed class AppHostController : IAsyncDisposable
             {
                 PrimaryWindow = form;
             }
+        }
+
+        if (isPrimary && !HeadlessMode)
+        {
+            form.Shown += (_, _) =>
+            {
+                _ = SweepBrowserProfilesAsync(form);
+                Sessions.Start();
+            };
+        }
+    }
+
+    /// <summary>WebView2 needs the UI thread. The primary window keeps its handle while it sits in the tray.</summary>
+    private Task<RenewalCapture> RunOnPrimaryWindowAsync(Func<Task<RenewalCapture>> work) =>
+        PrimaryWindow is { IsDisposed: false, IsHandleCreated: true } window
+            ? RunOnUiAsync(window, work)
+            : Task.FromResult(new RenewalCapture(RenewalOutcome.Busy, [], null));
+
+    private async Task PushAccountsAsync(AccountPlatformKind platform)
+    {
+        try
+        {
+            AccountAuthStatus status = await Auth.GetAuthStatusAsync(platform, _disposeCts.Token).ConfigureAwait(false);
+            BroadcastPush(ContractCodeCatalog.PushTopics.AccountsChanged, status, AppJsonContext.Default.AccountAuthStatus);
+        }
+        catch (Exception ex)
+        {
+            Observability.Log(TraceLogLevel.Warning, "auth", $"Could not publish the account state: {ex.Message}");
+        }
+    }
+
+    /// <summary>Removes browser profiles left by a cancelled sign-in or a deletion that did not finish.</summary>
+    private async Task SweepBrowserProfilesAsync(Form uiOwner)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15), _disposeCts.Token).ConfigureAwait(false);
+            int removed = await RunOnUiAsync(
+                uiOwner,
+                () => AccountBrowser.DeleteUnusedProfilesAsync(
+                    Paths,
+                    Settings.GetSnapshot(),
+                    () => Database.ListAccountProfilesAsync(null, _disposeCts.Token))).ConfigureAwait(false);
+            if (removed > 0)
+            {
+                Observability.Log(TraceLogLevel.Info, "auth", $"Deleted {removed} unused browser profile(s).");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The app is closing.
+        }
+        catch (Exception ex)
+        {
+            Observability.Log(TraceLogLevel.Warning, "auth", $"Browser profile sweep skipped: {ex.Message}");
         }
     }
 
@@ -336,6 +398,9 @@ internal sealed class AppHostController : IAsyncDisposable
                 "auth.open_interactive" => await HandleOpenInteractiveAuthAsync(req, callerForm, ct).ConfigureAwait(false),
                 "auth.import_cookies" => await HandleImportCookiesAsync(req, ct).ConfigureAwait(false),
                 "auth.switch_profile" => await HandleSwitchProfileAsync(req, ct).ConfigureAwait(false),
+                "auth.renew_profile" => await HandleRenewProfileAsync(req, ct).ConfigureAwait(false),
+                "auth.delete_profile" => await HandleDeleteProfileAsync(req, callerForm, ct).ConfigureAwait(false),
+                "auth.rename_profile" => await HandleRenameProfileAsync(req, ct).ConfigureAwait(false),
                 "auth.set_sabr" => await HandleToggleSabrAsync(req, ct).ConfigureAwait(false),
                 "gatekeeper.resume" => HandleGatekeeperResume(req),
                 "toolchain.inspect" => await HandleInspectToolchainAsync(req, ct).ConfigureAwait(false),
@@ -655,7 +720,7 @@ internal sealed class AppHostController : IAsyncDisposable
             ytLiveAuth = await Auth.ResolveExecutionAuthAsync(AccountPlatformKind.YouTube, null, ct).ConfigureAwait(false);
         }
 
-        Dictionary<(PlatformKind Platform, bool ForceGuest), RuntimeCapabilities> capsCache = [];
+        Dictionary<(PlatformKind Platform, bool ForceGuest, string? AccountId), RuntimeCapabilities> capsCache = [];
 
         foreach (EnqueueBatchItem item in body.Items)
         {
@@ -675,14 +740,16 @@ internal sealed class AppHostController : IAsyncDisposable
                 intent = intent with { ForceGuestMode = lockAsGuest };
             }
 
-            var capKey = (item.Target.Platform, intent.ForceGuestMode == true);
+            intent = await BindAccountAsync(item.Target.Platform, intent, effectiveMedia, ct).ConfigureAwait(false);
+            var capKey = (item.Target.Platform, intent.ForceGuestMode == true, intent.AccountProfileId);
             if (!capsCache.TryGetValue(capKey, out RuntimeCapabilities? caps))
             {
                 caps = await BuildRuntimeCapabilitiesAsync(
                     item.Target.Platform,
                     settings,
                     ct,
-                    forceGuestMode: intent.ForceGuestMode).ConfigureAwait(false);
+                    forceGuestMode: intent.ForceGuestMode,
+                    accountProfileId: intent.AccountProfileId).ConfigureAwait(false);
                 capsCache[capKey] = caps;
             }
 
@@ -730,13 +797,27 @@ internal sealed class AppHostController : IAsyncDisposable
             intent = intent with { ForceGuestMode = lockAsGuest };
         }
 
+        intent = await BindAccountAsync(target.Platform, intent, effectiveMedia, ct).ConfigureAwait(false);
         RuntimeCapabilities caps = await BuildRuntimeCapabilitiesAsync(
             target.Platform,
             settings,
             ct,
-            forceGuestMode: intent.ForceGuestMode).ConfigureAwait(false);
+            forceGuestMode: intent.ForceGuestMode,
+            accountProfileId: intent.AccountProfileId).ConfigureAwait(false);
         ExecutionPlan plan = PlanResolver.ResolvePlan(effectiveMedia, intent, caps, SabrPolicy);
         return (intent, effectiveMedia, plan);
+    }
+
+    /// <summary>Ties the task to the account that parsed it, so a later switch does not change it.</summary>
+    private async Task<EffectiveIntent> BindAccountAsync(PlatformKind platform, EffectiveIntent intent, CanonicalMedia? media, CancellationToken ct)
+    {
+        AccountPlatformKind accounts = platform == PlatformKind.Twitter ? AccountPlatformKind.X : AccountPlatformKind.YouTube;
+        return intent with
+        {
+            AccountProfileId = intent.ForceGuestMode == true
+                ? null
+                : await Auth.ResolveBindingAsync(accounts, media?.AccountScopeKey, ct).ConfigureAwait(false),
+        };
     }
 
     private async Task<IpcResponseEnvelope> HandleQueryTasksAsync(IpcRequestEnvelope req, CancellationToken ct)
@@ -924,23 +1005,19 @@ internal sealed class AppHostController : IAsyncDisposable
     {
         OpenInteractiveAuthRequest body = DeserializePayload(req, AppJsonContext.Default.OpenInteractiveAuthRequest);
         AppSettings settings = Settings.GetSnapshot();
-        string label = string.IsNullOrWhiteSpace(body.AccountLabel)
-            ? (body.Platform == AccountPlatformKind.X ? "X Account" : "YouTube Account")
-            : body.AccountLabel.Trim();
-
-        CookieImportResult? importResult = await RunOnUiAsync(
+        SignInOutcome outcome = await RunOnUiAsync(
             callerForm,
-            () => WebView2AuthDialog.ShowAndCaptureAsync(callerForm, body.Platform, label, Paths, settings, Auth, Observability)).ConfigureAwait(false);
+            () => WebView2AuthDialog.ShowAndCaptureAsync(callerForm, body.Platform, body.ProfileId, Paths, settings, ResolveEffectiveLanguage(settings.Language), Auth, Observability)).ConfigureAwait(false);
 
         AccountAuthStatus status = await Auth.GetAuthStatusAsync(body.Platform, ct).ConfigureAwait(false);
-        return Ok(req.RequestId, new AuthOperationResponse(status, importResult), AppJsonContext.Default.AuthOperationResponse);
+        return Ok(req.RequestId, new AuthOperationResponse(status, outcome.Import, outcome.NextStep), AppJsonContext.Default.AuthOperationResponse);
     }
 
     private async Task<IpcResponseEnvelope> HandleImportCookiesAsync(IpcRequestEnvelope req, CancellationToken ct)
     {
         ImportCookieTextRequest body = DeserializePayload(req, AppJsonContext.Default.ImportCookieTextRequest);
         string label = string.IsNullOrWhiteSpace(body.AccountLabel) ? "Imported Cookies" : body.AccountLabel.Trim();
-        CookieImportResult result = await Auth.ImportCookieTextAsync(body.Platform, label, body.CookieText, ct: ct).ConfigureAwait(false);
+        CookieImportResult result = await Auth.ImportCookieTextAsync(body.Platform, label, body.CookieText, body.ProfileId, ct).ConfigureAwait(false);
         AccountAuthStatus status = await Auth.GetAuthStatusAsync(body.Platform, ct).ConfigureAwait(false);
         return Ok(req.RequestId, new AuthOperationResponse(status, result), AppJsonContext.Default.AuthOperationResponse);
     }
@@ -949,8 +1026,56 @@ internal sealed class AppHostController : IAsyncDisposable
     {
         SwitchAccountProfileRequest body = DeserializePayload(req, AppJsonContext.Default.SwitchAccountProfileRequest);
         await Auth.SwitchActiveProfileAsync(body.Platform, body.ProfileId, ct).ConfigureAwait(false);
+        Sessions.CheckSoon();
         AccountAuthStatus status = await Auth.GetAuthStatusAsync(body.Platform, ct).ConfigureAwait(false);
         return Ok(req.RequestId, new AuthOperationResponse(status), AppJsonContext.Default.AuthOperationResponse);
+    }
+
+    /// <summary>"Renew now". The result is the account's new state, which the push also carries to other windows.</summary>
+    private async Task<IpcResponseEnvelope> HandleRenewProfileAsync(IpcRequestEnvelope req, CancellationToken ct)
+    {
+        RenewAccountProfileRequest body = DeserializePayload(req, AppJsonContext.Default.RenewAccountProfileRequest);
+        await Sessions.RenewAsync(body.ProfileId, evenIfInUse: false, ct).ConfigureAwait(false);
+        AccountAuthStatus status = await Auth.GetAuthStatusAsync(body.Platform, ct).ConfigureAwait(false);
+        return Ok(req.RequestId, new AuthOperationResponse(status), AppJsonContext.Default.AuthOperationResponse);
+    }
+
+    private async Task<IpcResponseEnvelope> HandleDeleteProfileAsync(IpcRequestEnvelope req, MainForm callerForm, CancellationToken ct)
+    {
+        DeleteAccountProfileRequest body = DeserializePayload(req, AppJsonContext.Default.DeleteAccountProfileRequest);
+        string? browserProfile = await Auth.DeleteProfileAsync(body.ProfileId, ct).ConfigureAwait(false);
+        if (browserProfile is not null)
+        {
+            _ = DeleteBrowserProfilesAsync(callerForm, [browserProfile]);
+        }
+
+        AccountAuthStatus status = await Auth.GetAuthStatusAsync(body.Platform, ct).ConfigureAwait(false);
+        return Ok(req.RequestId, new AuthOperationResponse(status), AppJsonContext.Default.AuthOperationResponse);
+    }
+
+    private async Task<IpcResponseEnvelope> HandleRenameProfileAsync(IpcRequestEnvelope req, CancellationToken ct)
+    {
+        RenameAccountProfileRequest body = DeserializePayload(req, AppJsonContext.Default.RenameAccountProfileRequest);
+        await Auth.RenameProfileAsync(body.ProfileId, body.Label, ct).ConfigureAwait(false);
+        AccountAuthStatus status = await Auth.GetAuthStatusAsync(body.Platform, ct).ConfigureAwait(false);
+        return Ok(req.RequestId, new AuthOperationResponse(status), AppJsonContext.Default.AuthOperationResponse);
+    }
+
+    /// <summary>Failures are only logged: the sweep at the next start tries again.</summary>
+    private async Task DeleteBrowserProfilesAsync(Form uiOwner, IReadOnlyCollection<string> names)
+    {
+        try
+        {
+            await RunOnUiAsync(uiOwner, async () =>
+            {
+                await AccountBrowser.DeleteProfilesAsync(Paths, Settings.GetSnapshot(), names);
+                return true;
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Observability.Log(TraceLogLevel.Warning, "auth", $"Could not delete {names.Count} browser profile(s): {ex.Message}");
+        }
     }
 
     private async Task<IpcResponseEnvelope> HandleToggleSabrAsync(IpcRequestEnvelope req, CancellationToken ct)
@@ -1182,10 +1307,11 @@ internal sealed class AppHostController : IAsyncDisposable
         PlatformKind platform,
         AppSettings settings,
         CancellationToken ct,
-        bool? forceGuestMode = null)
+        bool? forceGuestMode = null,
+        string? accountProfileId = null)
     {
         AccountPlatformKind acctPlatform = platform == PlatformKind.Twitter ? AccountPlatformKind.X : AccountPlatformKind.YouTube;
-        ResolvedExecutionAuth auth = await Auth.ResolveExecutionAuthAsync(acctPlatform, forceGuestMode, ct).ConfigureAwait(false);
+        ResolvedExecutionAuth auth = await Auth.ResolveExecutionAuthAsync(acctPlatform, forceGuestMode, ct, accountProfileId).ConfigureAwait(false);
         bool potReady = platform != PlatformKind.Youtube || (settings.PotEnabled && Pot.IsReadyAndUsable);
         return new RuntimeCapabilities(
             PotEnabled: settings.PotEnabled,
@@ -1457,6 +1583,7 @@ internal sealed class AppHostController : IAsyncDisposable
 
         _disposeCts.Cancel();
         _logFlushTimer.Dispose();
+        Sessions.Dispose();
 
         Downloads.TaskUpdated -= OnDownloadTaskUpdated;
         Observability.EntryLogged -= OnObservabilityEntryLogged;

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import {
+  ACCOUNTS_CHANGED_PUSH_TOPIC,
   SYSTEM_ACCENT_PUSH_TOPIC,
   type AccountAuthStatus,
   type AccountPlatformKind,
@@ -102,6 +103,13 @@ export interface AppState {
   pendingExternalUrl: string | null
   pendingInspectFile: string | null
 
+  /** The sign-in window is in front of the app. */
+  signInOpen: boolean
+  setSignInOpen: (open: boolean) => void
+  /** Opens the cookie import in the account settings; `profileId` updates that account. */
+  cookieImportRequest: { platform: AccountPlatformKind; profileId: string | null } | null
+  requestCookieImport: (platform: AccountPlatformKind, profileId?: string | null) => void
+  clearCookieImportRequest: () => void
   navigateTo: (tab: NavTab, section?: SettingsSection) => void
   setSettingsSection: (section: SettingsSection) => void
   setNotificationDrawerOpen: (open: boolean) => void
@@ -201,6 +209,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   paneDir: 'down',
   notificationDrawerOpen: false,
   welcomeWizardOpen: false,
+  signInOpen: false,
+  cookieImportRequest: null,
 
   settings: null,
   customArgsValidation: null,
@@ -262,6 +272,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setNotificationDrawerOpen: (notificationDrawerOpen) => set({ notificationDrawerOpen }),
+  setSignInOpen: (signInOpen) => set({ signInOpen }),
+  requestCookieImport: (platform, profileId = null) => {
+    set({ cookieImportRequest: { platform, profileId } })
+    get().navigateTo('settings', 'account')
+  },
+  clearCookieImportRequest: () => set({ cookieImportRequest: null }),
   setWelcomeWizardOpen: (welcomeWizardOpen) => set({ welcomeWizardOpen }),
   setPendingExternalUrl: (pendingExternalUrl) => set({ pendingExternalUrl }),
   setPendingInspectFile: (pendingInspectFile) => set({ pendingInspectFile }),
@@ -337,6 +353,10 @@ export const useAppStore = create<AppState>((set, get) => ({
             get().syncAppearance()
           },
         )
+      })
+
+      onHostPush<AccountAuthStatus>(ACCOUNTS_CHANGED_PUSH_TOPIC, (status) => {
+        get().updateAuthStatus(status.platform, status)
       })
 
       onHostPush<GatekeeperStatusDto>('gatekeeper.changed', (next) => {

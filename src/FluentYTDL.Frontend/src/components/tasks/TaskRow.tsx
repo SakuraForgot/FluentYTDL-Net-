@@ -26,6 +26,7 @@ import {
 import { isTaskActiveStatus, useTasksStore } from '@/stores/useTasksStore'
 import { applyTaskFix, exportTaskReport } from './taskActions'
 import type { TaskMenuTarget } from './TaskMenu'
+import { TaskProgressDetail } from './TaskProgressDetail'
 
 /** Memoised: a progress push re-renders only the row it belongs to. */
 export const TaskRow = memo(function TaskRow({
@@ -52,7 +53,9 @@ export const TaskRow = memo(function TaskRow({
   const missing = isTaskFileMissing(task)
   const progress = running || paused ? taskProgressState(task) : null
   const problem = attention && expanded ? presentDiagnosis(task.diagnosisJson, task.statusDetailCode) : null
-  const streamBadge = taskStreamBadge(task, t)
+  // Several streams get their own line below; the post-processing step is named there too.
+  const streamBadge =
+    task.status === 'downloading' && (task.streams?.length ?? 0) < 2 ? taskStreamBadge(task, t) : null
   const extLabel = taskExtensionLabel(task)
   const pct = Math.max(0, Math.min(1, task.progressRatio)) * 100
 
@@ -116,12 +119,13 @@ export const TaskRow = memo(function TaskRow({
           )}
 
           <div
-            className={`truncate text-[14px] tabular-nums ${progress ? '' : 'mt-1'} ${
+            className={`text-[14px] tabular-nums ${progress ? '' : 'mt-1 truncate'} ${
               attention ? 'text-[var(--critical)]' : missing ? 'text-[var(--caution)]' : 'text-[var(--text-2)]'
             }`}
           >
             {presentTaskStatus(task, queuePosition)}
           </div>
+          {progress && <TaskProgressDetail task={task} />}
           {!progress && task.channelName && (
             <div className="mt-0.5 truncate text-[12px] leading-5 text-[var(--text-2)]">{task.channelName}</div>
           )}

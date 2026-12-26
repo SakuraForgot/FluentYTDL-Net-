@@ -50,6 +50,9 @@ public sealed partial class ExtractionCoordinator
     private readonly ConcurrentDictionary<string, Lazy<Task<CanonicalMedia>>> _inFlight = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, bool> _recordedGuestByFetchKey = new(StringComparer.Ordinal);
 
+    /// <summary>Renews dead account sessions. Without it, a dead session is only reported.</summary>
+    public AccountSessionManager? Sessions { get; init; }
+
     internal Func<string, IReadOnlyList<string>, string, AppPaths, Action<string>?, CancellationToken, Task<ProcessRunResult>>? ProcessRunnerOverride { get; init; }
 
     internal YouTubeSabrPolicy? SabrPolicy { get; init; }
@@ -201,13 +204,14 @@ public sealed partial class ExtractionCoordinator
         bool bypassCache = false,
         string? flowId = null,
         bool? forceGuestMode = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? accountProfileId = null)
     {
         AppSettings settings = _settings.GetSnapshot();
         AccountPlatformKind cookiePlatform = target.Platform == PlatformKind.Twitter
             ? AccountPlatformKind.X
             : AccountPlatformKind.YouTube;
-        ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct).ConfigureAwait(false);
+        ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct, accountProfileId).ConfigureAwait(false);
 
         string cacheKey = BuildSingleCacheKey(target, authState.CacheIdentityKey, settings);
 
@@ -218,7 +222,7 @@ public sealed partial class ExtractionCoordinator
 
         Lazy<Task<CanonicalMedia>> entry = _inFlight.GetOrAdd(
             cacheKey,
-            _ => new Lazy<Task<CanonicalMedia>>(() => ExecuteSingleCoreAsync(target, cacheKey, forceGuestMode, flowId, ct)));
+            _ => new Lazy<Task<CanonicalMedia>>(() => ExecuteSingleCoreAsync(target, cacheKey, forceGuestMode, accountProfileId, flowId, ct)));
 
         try
         {
@@ -355,7 +359,8 @@ public sealed partial class ExtractionCoordinator
         (CookieRunfileLease? cookieLease, _) = await _auth.LeaseWritableCookieRunfileAsync(
             cookiePlatform,
             ct,
-            forceGuest: authState.IsEffectiveGuest).ConfigureAwait(false);
+            forceGuest: authState.IsEffectiveGuest,
+            boundProfileId: authState.SavedProfile?.ProfileId).ConfigureAwait(false);
         using CookieRunfileLease? leaseToDispose = cookieLease;
 
         List<MediaSummary> capturedItems = [];
@@ -385,6 +390,24 @@ public sealed partial class ExtractionCoordinator
             CaptureAndForwardAsync,
             CaptureMeta,
             ct).ConfigureAwait(false);
+
+        using CookieRunfileLease? renewedLease = res.ExitCode != 0 && count == 0
+            ? await ReplaceDeadLeaseAsync(cookieLease, res.OutputLines, cookiePlatform, ct).ConfigureAwait(false)
+            : null;
+        if (renewedLease is not null)
+        {
+            cookieLease = renewedLease;
+            (count, res) = await RunFlatStreamAttemptAsync(
+                effectiveTarget,
+                settings,
+                potReady,
+                authState.EffectiveSabrOnly,
+                cookieLease.FilePath,
+                skipAuthCheck: false,
+                CaptureAndForwardAsync,
+                CaptureMeta,
+                ct).ConfigureAwait(false);
+        }
 
         if (res.ExitCode == 0 || count > 0)
         {
@@ -562,6 +585,7 @@ public sealed partial class ExtractionCoordinator
         ParsedUrlTarget target,
         string cacheKey,
         bool? forceGuestMode,
+        string? accountProfileId,
         string? flowId,
         CancellationToken ct)
     {
@@ -573,7 +597,7 @@ public sealed partial class ExtractionCoordinator
         AccountPlatformKind cookiePlatform = target.Platform == PlatformKind.Twitter
             ? AccountPlatformKind.X
             : AccountPlatformKind.YouTube;
-        ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct).ConfigureAwait(false);
+        ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct, accountProfileId).ConfigureAwait(false);
         DiagnosticRuntimeContext diagCtx = BuildDiagnosticContext(authState, settings);
 
         bool potReady = false;
@@ -585,12 +609,30 @@ public sealed partial class ExtractionCoordinator
         (CookieRunfileLease? cookieLease, _) = await _auth.LeaseWritableCookieRunfileAsync(
             cookiePlatform,
             ct,
-            forceGuest: authState.IsEffectiveGuest).ConfigureAwait(false);
+            forceGuest: authState.IsEffectiveGuest,
+            boundProfileId: authState.SavedProfile?.ProfileId).ConfigureAwait(false);
         using CookieRunfileLease? leaseToDispose = cookieLease;
 
         bool sabrOnly = authState.EffectiveSabrOnly;
         (CanonicalMedia? media, bool sabrSeen, DiagnosisResult? diag) = await RunSingleExtractAttemptAsync(
             target, settings, potReady, sabrOnly, cookieLease?.FilePath, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
+
+        // A run that came back signed out may still have media, but only what a visitor sees.
+        bool sessionDead = AccountSessionManager.IsSessionDead(cookieLease) || diag?.Code == "cookie_expired";
+        using CookieRunfileLease? renewedLease = sessionDead
+            ? await ReplaceDeadLeaseAsync(cookieLease, ["cookies are no longer valid"], cookiePlatform, ct).ConfigureAwait(false)
+            : null;
+        if (renewedLease is not null)
+        {
+            cookieLease = renewedLease;
+            (CanonicalMedia? newMedia, bool newSabrSeen, DiagnosisResult? newDiag) = await RunSingleExtractAttemptAsync(
+                target, settings, potReady, sabrOnly, cookieLease.FilePath, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
+            if (newMedia is not null || media is null)
+            {
+                (media, sabrSeen, diag) = (newMedia, newSabrSeen, newDiag);
+                sessionDead = false;
+            }
+        }
 
         bool needsSabrRetry = YouTubeSabrModule.ShouldAttemptFallbackRetry(
             target.Platform,
@@ -629,6 +671,12 @@ public sealed partial class ExtractionCoordinator
 
         if (media is null)
         {
+            if (sessionDead && diag is not null)
+            {
+                // yt-dlp ends with "sign in to confirm you're not a bot"; the cause is the dead session.
+                diag = _diagnostics.DiagnoseDeadSession(diag, diagCtx);
+            }
+
             DiagnosisResult finalDiag = diag ?? _diagnostics.Diagnose(1, "Extraction failed without JSON payload", phase: "parse", runtimeContext: diagCtx);
             if (finalDiag.Code == "rate_limited_429")
             {
@@ -642,15 +690,33 @@ public sealed partial class ExtractionCoordinator
             throw new ExtractionException(finalDiag, finalDiag.OverrideTitle ?? finalDiag.Code);
         }
 
-        if (!settings.PotEnabled || potReady)
+        if ((!settings.PotEnabled || potReady) && !sessionDead)
         {
             _sessionCache[cacheKey] = media;
-            ResolvedExecutionAuth updatedAuth = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct).ConfigureAwait(false);
+            ResolvedExecutionAuth updatedAuth = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct, authState.SavedProfile?.ProfileId).ConfigureAwait(false);
             string postCacheKey = BuildSingleCacheKey(target, updatedAuth.CacheIdentityKey, settings);
             _sessionCache[postCacheKey] = media;
         }
 
         return media;
+    }
+
+    /// <summary>A lease with newer cookies when yt-dlp found the session dead and it could be renewed, else null.</summary>
+    private async Task<CookieRunfileLease?> ReplaceDeadLeaseAsync(
+        CookieRunfileLease? lease,
+        IReadOnlyList<string> output,
+        AccountPlatformKind platform,
+        CancellationToken ct)
+    {
+        if (Sessions is null || lease is null || !AccountSessionManager.IsSessionDead(lease, output))
+        {
+            return null;
+        }
+
+        lease.Dispose();
+        return await Sessions.RecoverAsync(lease, ct).ConfigureAwait(false)
+            ? (await _auth.LeaseWritableCookieRunfileAsync(platform, ct, boundProfileId: lease.ProfileId).ConfigureAwait(false)).Lease
+            : null;
     }
 
     private static DiagnosticRuntimeContext BuildDiagnosticContext(ResolvedExecutionAuth authState, AppSettings settings) =>

@@ -366,7 +366,7 @@ public sealed class DownloadCliAndProgressTests
             new DownloadProgressUpdate("downloading", 0.10, 10_000_000, 9, 10_000_000, videoBytes, "avc1.640028", "none", "137", "demo.f137.mp4.part"),
             AtSec(0.0));
         Assert.Equal(10_000_000.0, s1.SpeedBytesPerSec!.Value, 0);
-        Assert.Equal(9, s1.EtaSeconds);
+        Assert.Equal(10, s1.EtaSeconds); // (90 MB video + 5 MB audio still to come) / 10 MB/s
 
         // 2. Transient NA speed/ETA ticks within 8s window must preserve speed & count down ETA smoothly.
         StreamProgressSnapshot s2 = tracker.ObserveDownload(
@@ -374,13 +374,13 @@ public sealed class DownloadCliAndProgressTests
             AtSec(1.5));
         Assert.NotNull(s2.SpeedBytesPerSec);
         Assert.Equal(10_000_000.0, s2.SpeedBytesPerSec!.Value, 0);
-        Assert.Equal(8, s2.EtaSeconds);
+        Assert.Equal(9, s2.EtaSeconds);
 
         StreamProgressSnapshot s3 = tracker.ObserveDownload(
             new DownloadProgressUpdate("downloading", 0.10, null, null, 10_000_000, videoBytes, "avc1.640028", "none", "137", "demo.f137.mp4.part"),
             AtSec(6.0));
         Assert.NotNull(s3.SpeedBytesPerSec);
-        Assert.Equal(3, s3.EtaSeconds);
+        Assert.Equal(4, s3.EtaSeconds);
 
         // 3. Stalled beyond 8.0s holdover window must clear speed & ETA cleanly rather than lying forever.
         StreamProgressSnapshot s4 = tracker.ObserveDownload(
@@ -405,6 +405,152 @@ public sealed class DownloadCliAndProgressTests
             AtSec(11.0));
         Assert.Null(s6.SpeedBytesPerSec);
         Assert.Null(s6.EtaSeconds);
+    }
+
+    private static StreamDownloadTracker CreateSplitTracker(string videoSize, string audioSize)
+    {
+        string mediaJson = $$"""
+            {
+              "id": "SIDE_BY_SIDE",
+              "title": "Side by side",
+              "formats": [
+                { "format_id": "313", "ext": "webm", "vcodec": "vp9", "acodec": "none", "width": 3840, "height": 2160{{videoSize}} },
+                { "format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "abr": 128{{audioSize}} }
+              ]
+            }
+            """;
+        using JsonDocument doc = JsonDocument.Parse(mediaJson);
+        CanonicalMedia media = CanonicalMediaMapper.MapCanonicalMedia(doc.RootElement, "acct");
+        IntentLayer layer = IntentLayer.Empty with
+        {
+            Video = new VideoSelectionExplicit("313"),
+            Audio = new AudioSelectionExplicit(["251"]),
+        };
+        EffectiveIntent intent = IntentCascade.Collapse(GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL"), layer);
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, false, true, PotReady: true));
+        return new StreamDownloadTracker(plan, media);
+    }
+
+    private static StreamProgressSnapshot Feed(StreamDownloadTracker tracker, string line, double second)
+    {
+        DownloadProgressUpdate? update = DownloadCommandBuilder.TryParseProgressLine(line);
+        Assert.NotNull(update);
+        return tracker.ObserveDownload(update!, Stopwatch.Frequency * 100 + (long)Math.Round(second * Stopwatch.Frequency));
+    }
+
+    [Fact]
+    public void StreamDownloadTracker_SideBySideStreams_KeepTotalsStable_AndDoNotJumpAhead()
+    {
+        // SABR writes both files at once: yt-dlp prefixes the lines "1: " / "2: " and they arrive in turns.
+        const string Audio = "1: [FluentYTDL]{0};{1};7000000;NA;{2};NA;none;opus;251;v.f251.webm";
+        const string Video = "2: [FluentYTDL]{0};{1};400000000;NA;{2};NA;vp9;none;313;v.f313.webm";
+        StreamDownloadTracker tracker = CreateSplitTracker(", \"filesize\": 400000000", ", \"filesize\": 7000000");
+
+        // Audio reports first and is far ahead; the task must still be at its real start.
+        StreamProgressSnapshot first = Feed(tracker, string.Format(Audio, "downloading", 3_500_000, 1_000_000), 0.0);
+        Assert.Equal(407_000_000, first.TotalBytes);
+        Assert.InRange(first.GlobalRatio, 0.0, 0.02);
+
+        double lastRatio = first.GlobalRatio;
+        long lastDone = first.DownloadedBytes!.Value;
+        for (int i = 1; i <= 10; i++)
+        {
+            foreach (string line in new[]
+            {
+                string.Format(Video, "downloading", i * 20_000_000, 20_000_000),
+                string.Format(Audio, "downloading", 3_500_000 + i * 300_000, 1_000_000),
+            })
+            {
+                StreamProgressSnapshot s = Feed(tracker, line, i);
+                Assert.Equal(407_000_000, s.TotalBytes);
+                Assert.False(s.TotalBytesIsEstimate);
+                Assert.True(s.DownloadedBytes >= lastDone);
+                Assert.True(s.GlobalRatio >= lastRatio);
+                Assert.Equal(TaskStreamKind.Video, s.StreamKind);
+                Assert.Equal(21_000_000, s.SpeedBytesPerSec!.Value, 0);
+                lastDone = s.DownloadedBytes!.Value;
+                lastRatio = s.GlobalRatio;
+            }
+        }
+
+        // Audio completes long before the video.
+        StreamProgressSnapshot audioDone = Feed(tracker, string.Format(Audio, "finished", 7_000_000, "NA"), 10.2);
+        Assert.Equal(407_000_000, audioDone.TotalBytes);
+        Assert.Equal(207_000_000, audioDone.DownloadedBytes);
+        Assert.InRange(audioDone.GlobalRatio, 0.45, 0.52);
+        Assert.False(tracker.IsPrimaryMediaCompleted);
+        Assert.Equal(TaskStreamKind.Video, audioDone.StreamKind);
+        Assert.Equal(10, audioDone.EtaSeconds!.Value, 1.0);
+
+        TaskStreamProgress video = audioDone.Streams!.Single(x => x.Kind == TaskStreamKind.Video);
+        TaskStreamProgress audio = audioDone.Streams!.Single(x => x.Kind == TaskStreamKind.Audio);
+        Assert.Equal(0.5, video.Ratio, 3);
+        Assert.False(video.IsFinished);
+        Assert.True(audio.IsFinished);
+
+        StreamProgressSnapshot videoDone = Feed(tracker, string.Format(Video, "finished", 400_000_000, "NA"), 20.0);
+        Assert.True(tracker.IsPrimaryMediaCompleted);
+        Assert.Equal(0.96, videoDone.GlobalRatio, 3);
+        Assert.Equal(407_000_000, videoDone.DownloadedBytes);
+        Assert.Null(videoDone.SpeedBytesPerSec);
+        Assert.Null(videoDone.EtaSeconds);
+    }
+
+    [Fact]
+    public void StreamDownloadTracker_StreamsInTurn_CountFinishedStream_InsteadOfRestartingTotals()
+    {
+        StreamDownloadTracker tracker = CreateSplitTracker(", \"filesize\": 400000000", ", \"filesize\": 7000000");
+        Feed(tracker, "[FluentYTDL]downloading;200000000;400000000;NA;20000000;10;vp9;none;313;v.f313.webm", 0);
+        StreamProgressSnapshot videoDone = Feed(tracker, "[FluentYTDL]finished;400000000;400000000;NA;NA;NA;vp9;none;313;v.f313.webm", 10);
+        Assert.Equal(407_000_000, videoDone.TotalBytes);
+        Assert.Equal(400_000_000, videoDone.DownloadedBytes);
+        Assert.False(videoDone.Streams!.Single(x => x.Kind == TaskStreamKind.Audio).IsStarted);
+
+        StreamProgressSnapshot audio = Feed(tracker, "[FluentYTDL]downloading;3500000;7000000;NA;1000000;4;none;opus;251;v.f251.webm", 11);
+        Assert.Equal(TaskStreamKind.Audio, audio.StreamKind);
+        Assert.Equal(407_000_000, audio.TotalBytes);
+        Assert.Equal(403_500_000, audio.DownloadedBytes);
+    }
+
+    [Fact]
+    public void StreamDownloadTracker_MarksEstimatedTotals_AndPrefersListedExactSize()
+    {
+        const string Estimating = "[FluentYTDL]downloading;1000000;NA;{0};1000000;NA;vp9;none;313;v.f313.webm";
+
+        // Exact listed sizes: the running estimate must not make the total wobble.
+        StreamDownloadTracker exact = CreateSplitTracker(", \"filesize\": 400000000", ", \"filesize\": 7000000");
+        foreach (int estimate in new[] { 390_000_000, 420_000_000, 405_000_000 })
+        {
+            StreamProgressSnapshot s = Feed(exact, string.Format(Estimating, estimate), 0);
+            Assert.Equal(407_000_000, s.TotalBytes);
+            Assert.False(s.TotalBytesIsEstimate);
+        }
+
+        // Nothing listed: only the estimate is known, and the audio size is still missing.
+        StreamProgressSnapshot unknown = Feed(CreateSplitTracker("", ""), string.Format(Estimating, 390_000_000), 0);
+        Assert.Equal(390_000_000, unknown.TotalBytes);
+        Assert.True(unknown.TotalBytesIsEstimate);
+    }
+
+    [Fact]
+    public void StreamDownloadTracker_FileLeftCompleteByAnEarlierRun_CountsAsDownloaded()
+    {
+        StreamDownloadTracker tracker = CreateSplitTracker(", \"filesize\": 400000000", ", \"filesize\": 7000000");
+        StreamProgressSnapshot s = Feed(tracker, "[FluentYTDL]finished;NA;400000000;NA;NA;NA;vp9;none;313;v.f313.webm", 0);
+        Assert.Equal(400_000_000, s.DownloadedBytes);
+        Assert.Equal(407_000_000, s.TotalBytes);
+    }
+
+    [Fact]
+    public void StreamDownloadTracker_LateSubtitle_DoesNotReplaceVideoNumbers()
+    {
+        StreamDownloadTracker tracker = CreateSplitTracker(", \"filesize\": 400000000", ", \"filesize\": 7000000");
+        Feed(tracker, "2: [FluentYTDL]downloading;200000000;400000000;NA;20000000;NA;vp9;none;313;v.f313.webm", 0);
+        StreamProgressSnapshot s = Feed(tracker, "3: [FluentYTDL]finished;4096;4096;NA;NA;NA;vp9;none;313;v.en.vtt", 0.5);
+        Assert.Equal(TaskStreamKind.Video, s.StreamKind);
+        Assert.Equal(200_000_000, s.DownloadedBytes);
+        Assert.Equal(407_000_000, s.TotalBytes);
+        Assert.False(tracker.IsPrimaryMediaCompleted);
     }
 
     private static void CreateSyntheticPotBundle(FluentYTDL.Core.Runtime.AppPaths paths, string version)

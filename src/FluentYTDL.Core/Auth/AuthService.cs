@@ -28,34 +28,101 @@ public sealed record ResolvedExecutionAuth(
     bool IsTemporaryGuestMode,
     bool EffectiveSabrOnly,
     string ScopeKey,
-    string CacheIdentityKey);
+    string CacheIdentityKey,
+    bool BoundAccountMissing = false);
 
+/// <summary>Who signed in, read from the signed-in page. Every part may be missing.</summary>
+public sealed record AccountIdentity(
+    string? ExternalId,
+    string? DisplayName,
+    string? Handle,
+    string? AvatarDataUri);
+
+/// <param name="ObsoleteBrowserProfile">WebView2 profile that no account uses any more; the host deletes it.</param>
+public sealed record BrowserSignInResult(
+    CookieImportResult Import,
+    string? ObsoleteBrowserProfile);
+
+/// <summary>A throwaway cookie file for one yt-dlp run. yt-dlp rewrites it on exit.</summary>
 public sealed class CookieRunfileLease : IDisposable
 {
-    public CookieRunfileLease(string filePath, string? profileId)
+    private readonly bool _hadLoginInfo;
+    private readonly Action<CookieRunfileLease>? _onRelease;
+    private int _disposed;
+
+    public CookieRunfileLease(
+        string filePath,
+        string? profileId,
+        string originalText = "",
+        Action<CookieRunfileLease>? onRelease = null)
     {
         FilePath = filePath;
         ProfileId = profileId;
+        OriginalText = originalText;
+        _hadLoginInfo = HasCookie(originalText, "LOGIN_INFO");
+        _onRelease = onRelease;
     }
 
     public string FilePath { get; }
     public string? ProfileId { get; }
+    public DateTimeOffset LeasedAtUtc { get; } = DateTimeOffset.UtcNow;
+    internal string OriginalText { get; }
 
-    public void Dispose()
+    /// <summary>
+    /// YouTube ended the session during the run: it cleared LOGIN_INFO and kept the rest.
+    /// yt-dlp only warns about this, so the run may still have succeeded, but as a signed-out visitor.
+    /// </summary>
+    public bool SessionLost => _hadLoginInfo
+        && ReadCurrentText() is string now
+        && HasCookie(now, "SAPISID")
+        && !HasCookie(now, "LOGIN_INFO");
+
+    internal string? ReadCurrentText()
     {
         try
         {
-            if (File.Exists(FilePath))
-            {
-                File.SetAttributes(FilePath, FileAttributes.Normal);
-                File.Delete(FilePath);
-            }
+            return File.ReadAllText(FilePath);
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Best-effort scrub; TempOrphanCleaner sweeps stragglers.
+            return null;
         }
     }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _onRelease?.Invoke(this);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    File.SetAttributes(FilePath, FileAttributes.Normal);
+                    File.Delete(FilePath);
+                }
+            }
+            catch
+            {
+                // Best-effort scrub; TempOrphanCleaner sweeps stragglers.
+            }
+        }
+    }
+
+    private static bool HasCookie(string netscapeText, string name) =>
+        netscapeText.Split('\n').Any(line =>
+        {
+            string[] parts = line.TrimEnd('\r').Split('\t');
+            return parts.Length >= 7 && parts[5] == name && parts[6].Length > 0;
+        });
 }
 
 /// <summary>
@@ -66,6 +133,9 @@ public sealed class AuthService
 {
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly string[] YouTubeCoreCookies = ["LOGIN_INFO", "SID", "SAPISID", "__Secure-1PSID"];
+    private static readonly string[] SessionCookieNames =
+        ["LOGIN_INFO", "SID", "SAPISID", "__Secure-1PSID", "__Secure-3PSID", "auth_token", "ct0"];
+    private static readonly string[] YouTubeInteractiveSessionCoreCookies = ["__Secure-1PSID", "SAPISID", "SID"];
 
     private readonly AppPaths _paths;
     private readonly SettingsService _settings;
@@ -87,6 +157,11 @@ public sealed class AuthService
     }
 
     public SabrSessionTracker Sabr { get; }
+
+    public AccountUseGate UseGate { get; } = new();
+
+    /// <summary>A finished yt-dlp run came back signed out, even if it succeeded.</summary>
+    public event Action<CookieRunfileLease>? SessionLost;
 
     public bool GuestSessionSabrOnly => Sabr.GuestSessionSabrOnly;
 
@@ -234,6 +309,29 @@ public sealed class AuthService
         return hasAuthToken && hasCt0;
     }
 
+    public static bool HasCompleteInteractiveYouTubeSession(
+        IReadOnlyList<CookieEntryData> cookies,
+        long? nowUnixSeconds = null)
+    {
+        long nowUnix = nowUnixSeconds ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        bool hasLoginInfo = cookies.Any(c =>
+            c.Domain.EndsWith("youtube.com", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(c.Name, "LOGIN_INFO", StringComparison.Ordinal)
+            && !string.IsNullOrWhiteSpace(c.Value)
+            && (c.ExpiresUnixSeconds <= 0 || c.ExpiresUnixSeconds >= nowUnix));
+
+        if (!hasLoginInfo)
+        {
+            return false;
+        }
+
+        return cookies.Any(c =>
+            IsDomainAllowed(AccountPlatformKind.YouTube, c.Domain)
+            && YouTubeInteractiveSessionCoreCookies.Contains(c.Name, StringComparer.Ordinal)
+            && !string.IsNullOrWhiteSpace(c.Value)
+            && (c.ExpiresUnixSeconds <= 0 || c.ExpiresUnixSeconds >= nowUnix));
+    }
+
     public async Task<CookieImportResult> SaveCapturedCookiesAsync(
         AccountPlatformKind platform,
         string label,
@@ -241,7 +339,7 @@ public sealed class AuthService
         string? existingProfileId = null,
         CancellationToken ct = default)
     {
-        List<CookieEntryData> allowed = cookies.Where(c => IsDomainAllowed(platform, c.Domain)).ToList();
+        List<CookieEntryData> allowed = FilterUsable(platform, cookies);
         if (!HasValidCoreMarker(platform, allowed))
         {
             return new CookieImportResult(false, null, 0, "cookie_import_missing_core_marker", "Required domain authentication cookies were not found.");
@@ -250,6 +348,183 @@ public sealed class AuthService
         string formatted = FormatNetscapeCookies(allowed);
         return await EncryptAndPersistAsync(platform, label, formatted, allowed.Count, existingProfileId, ct).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Saves a finished browser sign-in. The same platform account always updates its one record, whichever
+    /// button the user pressed; signing in to a different account than <paramref name="requestedProfileId"/> adds one.
+    /// </summary>
+    public async Task<BrowserSignInResult> SaveBrowserSignInAsync(
+        AccountPlatformKind platform,
+        IReadOnlyList<CookieEntryData> cookies,
+        AccountIdentity? identity,
+        string browserProfileName,
+        string? requestedProfileId = null,
+        CancellationToken ct = default)
+    {
+        string? idHash = HashExternalId(platform, identity?.ExternalId);
+        IReadOnlyList<AccountProfileRecord> all = await _db.ListAccountProfilesAsync(platform, ct).ConfigureAwait(false);
+        AccountProfileRecord? requested = all.FirstOrDefault(p => string.Equals(p.ProfileId, requestedProfileId, StringComparison.Ordinal));
+        AccountProfileRecord? target = idHash is null
+            ? requested
+            : all.FirstOrDefault(p => string.Equals(p.ExternalIdHash, idHash, StringComparison.Ordinal))
+                ?? (requested is { ExternalIdHash: null } ? requested : null);
+
+        string displayName = CleanName(identity?.DisplayName) ?? target?.DisplayName ?? DefaultLabel(platform);
+        CookieImportResult saved = await SaveCapturedCookiesAsync(platform, displayName, cookies, target?.ProfileId, ct).ConfigureAwait(false);
+        if (!saved.Success || saved.ProfileId is null)
+        {
+            return new BrowserSignInResult(saved, browserProfileName);
+        }
+
+        AccountProfileRecord record = (await FindProfileAsync(saved.ProfileId, ct).ConfigureAwait(false))!;
+        bool followsAccountName = target is null
+            || target.Label == target.DisplayName
+            || target.Label == DefaultLabel(platform);
+        await _db.UpsertAccountProfileAsync(
+            record with
+            {
+                Label = followsAccountName ? displayName : target!.Label,
+                DisplayName = CleanName(identity?.DisplayName) ?? target?.DisplayName,
+                Handle = CleanName(identity?.Handle) ?? target?.Handle,
+                AvatarDataUri = identity?.AvatarDataUri ?? target?.AvatarDataUri,
+                ExternalIdHash = idHash ?? target?.ExternalIdHash,
+                Source = AccountSourceKind.Browser,
+                BrowserProfileName = browserProfileName,
+                SessionState = AccountSessionState.Ready,
+                LastRenewedAtUtc = DateTimeOffset.UtcNow,
+            },
+            ct).ConfigureAwait(false);
+
+        string? obsolete = target?.BrowserProfileName;
+        return new BrowserSignInResult(
+            saved,
+            string.Equals(obsolete, browserProfileName, StringComparison.Ordinal) ? null : obsolete);
+    }
+
+    /// <summary>
+    /// Takes over what a renewal found. The vault only changes for a complete session of the same account,
+    /// so a failed renewal never costs working cookies.
+    /// </summary>
+    public async Task<RenewalOutcome> ApplyRenewalAsync(
+        AccountProfileRecord account,
+        RenewalCapture capture,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+    {
+        RenewalOutcome outcome = capture.Outcome;
+        List<CookieEntryData> cookies = FilterUsable(account.Platform, capture.Cookies);
+        if (outcome == RenewalOutcome.SignedIn)
+        {
+            if (IsDifferentAccount(account, capture.Identity))
+            {
+                outcome = RenewalOutcome.SignedOut;
+            }
+            else if (!HasCompleteSession(account.Platform, cookies))
+            {
+                outcome = RenewalOutcome.Unreachable;
+            }
+        }
+
+        if (outcome != RenewalOutcome.SignedIn)
+        {
+            AccountSessionState state = outcome == RenewalOutcome.SignedOut || account.SessionState == AccountSessionState.SignInRequired
+                ? AccountSessionState.SignInRequired
+                : AccountSessionState.Stale;
+            await _db.UpdateAccountSessionAsync(account, state, null, null, null, null, ct).ConfigureAwait(false);
+            return outcome;
+        }
+
+        // The record first: it refuses an account that was deleted or signed in again while the browser was open.
+        bool current = await _db.UpdateAccountSessionAsync(
+            account,
+            AccountSessionState.Ready,
+            now,
+            CleanName(capture.Identity?.DisplayName),
+            CleanName(capture.Identity?.Handle),
+            capture.Identity?.AvatarDataUri,
+            ct).ConfigureAwait(false);
+        if (current)
+        {
+            await WriteVaultAsync(account.DpapiFileName, FormatNetscapeCookies(cookies), ct).ConfigureAwait(false);
+        }
+
+        return outcome;
+    }
+
+    private static List<CookieEntryData> FilterUsable(AccountPlatformKind platform, IReadOnlyList<CookieEntryData> cookies)
+    {
+        long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        return cookies
+            .Where(c => IsDomainAllowed(platform, c.Domain)
+                && !string.IsNullOrWhiteSpace(c.Name)
+                && !string.IsNullOrWhiteSpace(c.Value)
+                && (c.ExpiresUnixSeconds <= 0 || c.ExpiresUnixSeconds >= nowUnix))
+            .ToList();
+    }
+
+    public static bool HasCompleteSession(AccountPlatformKind platform, IReadOnlyList<CookieEntryData> cookies) =>
+        platform == AccountPlatformKind.YouTube
+            ? HasCompleteInteractiveYouTubeSession(cookies)
+            : HasValidCoreMarker(platform, cookies);
+
+    public Task<IReadOnlyList<AccountProfileRecord>> ListProfilesAsync(AccountPlatformKind? platform, CancellationToken ct = default) =>
+        _db.ListAccountProfilesAsync(platform, ct);
+
+    /// <summary>Forgets an account and its cookies. Returns the WebView2 profile the host must delete, if it had one.</summary>
+    public async Task<string?> DeleteProfileAsync(string profileId, CancellationToken ct = default)
+    {
+        AccountProfileRecord? target = await FindProfileAsync(profileId, ct).ConfigureAwait(false);
+        if (target is null)
+        {
+            return null;
+        }
+
+        File.Delete(Path.Combine(_paths.AuthDir, target.DpapiFileName));
+        await _db.DeleteAccountProfileAsync(profileId, ct).ConfigureAwait(false);
+        if (_pot is not null && target.IsActive && target.Platform == AccountPlatformKind.YouTube)
+        {
+            await _pot.InvalidateCachesAsync(ct).ConfigureAwait(false);
+        }
+
+        return target.BrowserProfileName;
+    }
+
+    /// <summary>Renames an account. An empty name goes back to the name of the platform account.</summary>
+    public async Task RenameProfileAsync(string profileId, string label, CancellationToken ct = default)
+    {
+        AccountProfileRecord? target = await FindProfileAsync(profileId, ct).ConfigureAwait(false);
+        if (target is not null)
+        {
+            string name = CleanName(label) ?? target.DisplayName ?? DefaultLabel(target.Platform);
+            await _db.UpsertAccountProfileAsync(target with { Label = name }, ct).ConfigureAwait(false);
+        }
+    }
+
+    public async Task<AccountProfileRecord?> FindProfileAsync(string profileId, CancellationToken ct = default)
+    {
+        IReadOnlyList<AccountProfileRecord> all = await _db.ListAccountProfilesAsync(null, ct).ConfigureAwait(false);
+        return all.FirstOrDefault(p => string.Equals(p.ProfileId, profileId, StringComparison.Ordinal));
+    }
+
+    private static string DefaultLabel(AccountPlatformKind platform) =>
+        platform == AccountPlatformKind.X ? "X Account" : "YouTube Account";
+
+    private static string? CleanName(string? name)
+    {
+        string trimmed = name?.Trim() ?? string.Empty;
+        return trimmed.Length == 0 ? null : trimmed.Length > 80 ? trimmed[..80] : trimmed;
+    }
+
+    /// <summary>False when either side is unknown: an unreadable name must not get in the way of signing in.</summary>
+    public static bool IsDifferentAccount(AccountProfileRecord account, AccountIdentity? identity) =>
+        account.ExternalIdHash is not null
+        && HashExternalId(account.Platform, identity?.ExternalId) is string hash
+        && hash != account.ExternalIdHash;
+
+    private static string? HashExternalId(AccountPlatformKind platform, string? externalId) =>
+        string.IsNullOrWhiteSpace(externalId)
+            ? null
+            : Convert.ToHexStringLower(SHA256.HashData(Utf8NoBom.GetBytes($"FluentYTDL:{platform}:{externalId.Trim()}")));
 
     public async Task<CookieImportResult> ImportCookieTextAsync(
         AccountPlatformKind platform,
@@ -270,7 +545,15 @@ public sealed class AuthService
 
     public async Task<AccountAuthStatus> GetAuthStatusAsync(AccountPlatformKind platform, CancellationToken ct = default)
     {
-        IReadOnlyList<AccountProfileRecord> profiles = await _db.ListAccountProfilesAsync(platform, ct).ConfigureAwait(false);
+        IReadOnlyList<AccountProfileRecord> stored = await _db.ListAccountProfilesAsync(platform, ct).ConfigureAwait(false);
+        List<AccountProfileRecord> profiles = stored
+            .Select(p => p with
+            {
+                SessionState = p.Source == AccountSourceKind.Imported ? AccountSessionState.Imported
+                    : UseGate.IsRenewing(p.ProfileId) ? AccountSessionState.Refreshing
+                    : p.SessionState,
+            })
+            .ToList();
         AccountProfileRecord? active = profiles.FirstOrDefault(p => p.IsActive) ?? profiles.FirstOrDefault();
         bool anon = platform == AccountPlatformKind.YouTube && _settings.GetSnapshot().TemporaryAnonymousMode;
 
@@ -325,7 +608,7 @@ public sealed class AuthService
         }
 
         await _db.UpsertAccountProfileAsync(
-            target with { SabrOnly = sabrOnly, UpdatedAtUtc = DateTimeOffset.UtcNow },
+            target with { SabrOnly = sabrOnly },
             ct).ConfigureAwait(false);
     }
 
@@ -338,7 +621,7 @@ public sealed class AuthService
             return;
         }
 
-        await _db.UpsertAccountProfileAsync(target with { IsActive = true, UpdatedAtUtc = DateTimeOffset.UtcNow }, ct).ConfigureAwait(false);
+        await _db.UpsertAccountProfileAsync(target with { IsActive = true }, ct).ConfigureAwait(false);
         if (_pot is not null && platform == AccountPlatformKind.YouTube)
         {
             await _pot.InvalidateCachesAsync(ct).ConfigureAwait(false);
@@ -348,9 +631,10 @@ public sealed class AuthService
     public async Task<ResolvedExecutionAuth> ResolveExecutionAuthAsync(
         AccountPlatformKind platform,
         bool? forceGuestMode = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? boundProfileId = null)
     {
-        AccountProfileRecord? active = await GetActiveProfileAsync(platform, ct).ConfigureAwait(false);
+        AccountProfileRecord? active = await ResolveProfileAsync(platform, boundProfileId, ct).ConfigureAwait(false);
         bool tempAnon = platform == AccountPlatformKind.YouTube && _settings.GetSnapshot().TemporaryAnonymousMode;
         bool isGuest = (platform == AccountPlatformKind.YouTube && (forceGuestMode == true || tempAnon))
             || active is null;
@@ -361,7 +645,7 @@ public sealed class AuthService
         string scopeKey = isGuest ? "anon" : active!.ProfileId;
         string cacheIdentity = isGuest
             ? $"anon:{sabrIdentityFlag}"
-            : $"{active!.ProfileId}:{active.UpdatedAtUtc.ToUnixTimeSeconds()}:{sabrIdentityFlag}";
+            : $"{active!.ProfileId}:{active.LoginGeneration}:{sabrIdentityFlag}";
 
         return new ResolvedExecutionAuth(
             Platform: platform,
@@ -370,37 +654,120 @@ public sealed class AuthService
             IsTemporaryGuestMode: tempAnon,
             EffectiveSabrOnly: effectiveSabr,
             ScopeKey: scopeKey,
-            CacheIdentityKey: cacheIdentity);
+            CacheIdentityKey: cacheIdentity,
+            BoundAccountMissing: active is null && !string.IsNullOrEmpty(boundProfileId) && forceGuestMode != true && !tempAnon);
     }
+
+    /// <summary>Account id for a new task: the one that parsed the media if it still exists, else the active one.</summary>
+    public async Task<string?> ResolveBindingAsync(AccountPlatformKind platform, string? parsedByProfileId, CancellationToken ct = default)
+    {
+        IReadOnlyList<AccountProfileRecord> all = await _db.ListAccountProfilesAsync(platform, ct).ConfigureAwait(false);
+        AccountProfileRecord? parsedBy = all.FirstOrDefault(p => string.Equals(p.ProfileId, parsedByProfileId, StringComparison.Ordinal));
+        return (parsedBy ?? all.FirstOrDefault(p => p.IsActive) ?? all.FirstOrDefault())?.ProfileId;
+    }
+
+    /// <summary>The account a task is bound to, or the active one. A deleted account never falls back to another.</summary>
+    private Task<AccountProfileRecord?> ResolveProfileAsync(AccountPlatformKind platform, string? boundProfileId, CancellationToken ct) =>
+        string.IsNullOrEmpty(boundProfileId)
+            ? GetActiveProfileAsync(platform, ct)
+            : FindProfileAsync(boundProfileId, ct);
 
     public async Task<(CookieRunfileLease? Lease, string? DecryptError)> LeaseWritableCookieRunfileAsync(
         AccountPlatformKind platform,
         CancellationToken ct = default,
-        bool forceGuest = false)
+        bool forceGuest = false,
+        string? boundProfileId = null)
     {
         if (forceGuest || (platform == AccountPlatformKind.YouTube && _settings.GetSnapshot().TemporaryAnonymousMode))
         {
             return (null, null);
         }
 
-        AccountProfileRecord? active = await GetActiveProfileAsync(platform, ct).ConfigureAwait(false);
+        AccountProfileRecord? active = await ResolveProfileAsync(platform, boundProfileId, ct).ConfigureAwait(false);
         if (active is null)
         {
             return (null, null);
         }
 
-        (bool ok, string? netscapeText, string? error) = TryDecryptProfile(active);
-        if (!ok || string.IsNullOrWhiteSpace(netscapeText))
+        // Waits out a renewal of this account, then reads the vault it wrote.
+        await UseGate.EnterAsync(active.ProfileId, ct).ConfigureAwait(false);
+        try
         {
-            return (null, error ?? "dpapi_decrypt_failed");
+            (bool ok, string? netscapeText, string? error) = TryDecryptProfile(active);
+            if (!ok || string.IsNullOrWhiteSpace(netscapeText))
+            {
+                UseGate.Leave(active.ProfileId);
+                return (null, error ?? "dpapi_decrypt_failed");
+            }
+
+            Directory.CreateDirectory(_paths.TempDir);
+            string tempPath = Path.Combine(_paths.TempDir, $"cookies_run_{Guid.NewGuid():N}.txt");
+            await File.WriteAllTextAsync(tempPath, netscapeText, Utf8NoBom, ct).ConfigureAwait(false);
+            // Explicitly ensure writable so yt-dlp's exit-time cookie jar writeback succeeds.
+            File.SetAttributes(tempPath, FileAttributes.Normal);
+            return (new CookieRunfileLease(tempPath, active.ProfileId, netscapeText, lease => ReleaseLease(active, lease)), null);
+        }
+        catch
+        {
+            UseGate.Leave(active.ProfileId);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// A browser account belongs to its browser profile, so yt-dlp's copy is dropped. Imported cookies have no other
+    /// owner: YouTube's updates to them live only in the copy, which goes back if it still holds a whole session.
+    /// </summary>
+    private void ReleaseLease(AccountProfileRecord account, CookieRunfileLease lease)
+    {
+        try
+        {
+            if (account.Source != AccountSourceKind.Imported
+                || lease.SessionLost
+                || lease.ReadCurrentText() is not string text
+                || text == lease.OriginalText)
+            {
+                return;
+            }
+
+            (IReadOnlyList<CookieEntryData> cookies, string? error) = ParseAndFilterNetscapeCookies(account.Platform, text);
+            (IReadOnlyList<CookieEntryData> before, _) = ParseAndFilterNetscapeCookies(account.Platform, lease.OriginalText);
+            HashSet<string> names = cookies.Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
+            bool keptSession = SessionCookieNames.Intersect(before.Select(c => c.Name)).All(names.Contains);
+
+            // Someone else wrote the vault meanwhile (another run, a new import, a deletion): theirs stays.
+            if (error is null && keptSession && TryDecryptProfile(account).PlainText == lease.OriginalText)
+            {
+                WriteVaultAsync(account.DpapiFileName, FormatNetscapeCookies(cookies), CancellationToken.None).GetAwaiter().GetResult();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            // The vault keeps the earlier cookies.
+        }
+        finally
+        {
+            UseGate.Leave(account.ProfileId);
         }
 
-        Directory.CreateDirectory(_paths.TempDir);
-        string tempPath = Path.Combine(_paths.TempDir, $"cookies_run_{Guid.NewGuid():N}.txt");
-        await File.WriteAllTextAsync(tempPath, netscapeText, Utf8NoBom, ct).ConfigureAwait(false);
-        // Explicitly ensure writable so yt-dlp's exit-time cookie jar writeback succeeds.
-        File.SetAttributes(tempPath, FileAttributes.Normal);
-        return (new CookieRunfileLease(tempPath, active.ProfileId), null);
+        if (lease.SessionLost)
+        {
+            SessionLost?.Invoke(lease);
+        }
+    }
+
+    private async Task WriteVaultAsync(string dpapiFileName, string netscapeText, CancellationToken ct)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            throw new PlatformNotSupportedException("Windows DPAPI required.");
+        }
+
+        Directory.CreateDirectory(_paths.AuthDir);
+        string path = Path.Combine(_paths.AuthDir, dpapiFileName);
+        string tmp = $"{path}.{Guid.NewGuid():N}.tmp";
+        await File.WriteAllBytesAsync(tmp, ProtectBytesWindows(Utf8NoBom.GetBytes(netscapeText)), ct).ConfigureAwait(false);
+        File.Move(tmp, path, overwrite: true);
     }
 
     private async Task<CookieImportResult> EncryptAndPersistAsync(
@@ -420,25 +787,30 @@ public sealed class AuthService
             ? $"{(platform == AccountPlatformKind.X ? "x" : "yt")}_{Guid.NewGuid():N}"[..16]
             : existingProfileId;
         string dpapiFileName = $"{profileId}.dpapi";
-        string fullPath = Path.Combine(_paths.AuthDir, dpapiFileName);
-
-        byte[] plainBytes = Utf8NoBom.GetBytes(netscapeText);
-        byte[] encrypted = ProtectBytesWindows(plainBytes);
-        Directory.CreateDirectory(_paths.AuthDir);
-        string tmp = fullPath + ".tmp";
-        await File.WriteAllBytesAsync(tmp, encrypted, ct).ConfigureAwait(false);
-        File.Move(tmp, fullPath, overwrite: true);
+        await WriteVaultAsync(dpapiFileName, netscapeText, ct).ConfigureAwait(false);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        await _db.UpsertAccountProfileAsync(new AccountProfileRecord(
-            ProfileId: profileId,
-            Platform: platform,
-            Label: string.IsNullOrWhiteSpace(label) ? (platform == AccountPlatformKind.X ? "X Account" : "YouTube Account") : label.Trim(),
-            DpapiFileName: dpapiFileName,
-            SabrOnly: false,
-            IsActive: true,
-            CreatedAtUtc: now,
-            UpdatedAtUtc: now), ct).ConfigureAwait(false);
+        AccountProfileRecord? existing = await FindProfileAsync(profileId, ct).ConfigureAwait(false);
+        string cleanLabel = CleanName(label) ?? DefaultLabel(platform);
+        await _db.UpsertAccountProfileAsync(
+            existing is not null
+                ? existing with
+                {
+                    Label = cleanLabel,
+                    IsActive = true,
+                    UpdatedAtUtc = now,
+                    LoginGeneration = existing.LoginGeneration + 1,
+                }
+                : new AccountProfileRecord(
+                    ProfileId: profileId,
+                    Platform: platform,
+                    Label: cleanLabel,
+                    DpapiFileName: dpapiFileName,
+                    SabrOnly: false,
+                    IsActive: true,
+                    CreatedAtUtc: now,
+                    UpdatedAtUtc: now),
+            ct).ConfigureAwait(false);
 
         if (_pot is not null && platform == AccountPlatformKind.YouTube)
         {

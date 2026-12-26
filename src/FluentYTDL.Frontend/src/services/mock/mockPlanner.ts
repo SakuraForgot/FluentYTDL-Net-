@@ -34,6 +34,7 @@ export function cascade(defaults: GlobalDefaultsConfig, layers: readonly (Intent
     embedChapters: defaults.embedChapters,
     loudnessNormalize: defaults.loudnessNormalize,
     forceGuestMode: null,
+    accountProfileId: null,
   }
   for (const l of layers) {
     if (!l) continue
@@ -54,6 +55,7 @@ export function cascade(defaults: GlobalDefaultsConfig, layers: readonly (Intent
       embedChapters: l.embedChapters.state === 'explicit' ? l.embedChapters.value : e.embedChapters,
       loudnessNormalize: l.loudnessNormalize.state === 'explicit' ? l.loudnessNormalize.value : e.loudnessNormalize,
       forceGuestMode: e.forceGuestMode,
+      accountProfileId: e.accountProfileId,
     }
   }
   return e
@@ -228,7 +230,14 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
       forceKeyframesAtCuts: intent.clipSection.state === 'explicit' && intent.clipSection.mode === 'precise',
       rateLimitArg: intent.rateLimitKiBps ? `${intent.rateLimitKiBps}K` : null,
     },
-    postProcessSteps: [],
+    postProcessSteps: [
+      ...(video && auds.length > 0 && !video.hasBundledAudio
+        ? [{ stepKey: 'merge_mux', owner: 'yt_dlp_native' as const, targetScope: ext ?? '' }]
+        : []),
+      ...(video || auds.length > 0
+        ? [{ stepKey: 'embed_cover_and_metadata', owner: 'app_ffmpeg_metadata' as const, targetScope: ext ?? '' }]
+        : []),
+    ],
     diagnostics,
     receipt: {
       isExecutable: !blocked, requiresFactsBeforeExecution: blind, factsState: blind ? 'deferred_blind_preset' : 'resolved_from_canonical', deliveryMode: mode,

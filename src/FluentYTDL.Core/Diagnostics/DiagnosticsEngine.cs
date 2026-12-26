@@ -90,6 +90,16 @@ public sealed partial class DiagnosticsEngine
         return events;
     }
 
+    /// <summary>
+    /// yt-dlp only warns that the account session is dead, then fails with "sign in to confirm you're not a bot".
+    /// Names the real cause; failures that a dead session does not explain stay as they are.
+    /// </summary>
+    public DiagnosisResult DiagnoseDeadSession(DiagnosisResult original, DiagnosticRuntimeContext? runtimeContext = null) =>
+        original.Code is "bot_check_sign_in" or "login_required"
+            ? Diagnose(original.ExitCode, "ERROR: account cookies are no longer valid", phase: original.Phase, runtimeContext: runtimeContext)
+                with { RawTail = original.RawTail }
+            : original;
+
     public DiagnosisResult Diagnose(
         int exitCode,
         string? rawOutput,

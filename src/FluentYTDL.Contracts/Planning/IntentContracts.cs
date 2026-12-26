@@ -438,7 +438,8 @@ public sealed record EffectiveIntent(
     bool EmbedMetadata,
     bool EmbedChapters,
     bool LoudnessNormalize,
-    bool? ForceGuestMode = null);
+    bool? ForceGuestMode = null,
+    string? AccountProfileId = null);
 
 public sealed record RuntimeCapabilities(
     bool PotEnabled,

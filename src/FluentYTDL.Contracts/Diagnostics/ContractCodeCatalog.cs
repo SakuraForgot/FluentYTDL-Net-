@@ -67,6 +67,9 @@ public static class ContractCodeCatalog
         /// <summary>Payload: <see cref="Ipc.SystemAppearancePayload"/>.</summary>
         public const string SystemAccent = "system.accent";
 
+        /// <summary>Payload: <see cref="Auth.AccountAuthStatus"/> of the platform whose accounts changed.</summary>
+        public const string AccountsChanged = "accounts.changed";
+
         /// <summary>Payload: <see cref="Toolchain.ToolDownloadProgressPayload"/>.</summary>
         public const string ToolchainProgress = "toolchain.progress";
     }
@@ -290,6 +293,7 @@ public static class ContractCodeCatalog
     /// value (extraction/download failed), or <c>degraded:{PostProcessWarningCode}[:{argument}]</c>.
     /// </summary>
     public static readonly IReadOnlyList<string> TaskStatusDetailCodes = Sorted(
+        "account_removed",
         "cancelled_by_user",
         "cover_download_failed",
         DegradedStatusDetailPrefix,

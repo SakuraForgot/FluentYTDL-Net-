@@ -24,7 +24,8 @@ public sealed record DownloadProgressUpdate(
     string? FormatId = null,
     string? FileName = null,
     TaskPostProcessKind? PostProcessKind = null,
-    string? PostProcessStatus = null);
+    string? PostProcessStatus = null,
+    bool TotalBytesIsEstimate = false);
 
 /// <summary>
 /// Pure compiler translating an <see cref="ExecutionPlan"/> + <see cref="AppSettings"/> + <see cref="StagingTransaction"/>
@@ -307,7 +308,8 @@ public static partial class DownloadCommandBuilder
                 VCodec: vcodec,
                 ACodec: acodec,
                 FormatId: formatId,
-                FileName: fileName);
+                FileName: fileName,
+                TotalBytesIsEstimate: total.HasValue && totalExact is not > 0);
         }
 
         if (expectedClipDurationSeconds is > 0)

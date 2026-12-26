@@ -447,6 +447,14 @@
     color: #ffffff;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0)) var(--tile, #8e8e93);
   }
+
+  /* An avatar in place of the setting icon keeps its own shape and colour in both skins. */
+  .app-account-row .app-setting-icon.app-setting-icon.app-setting-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: none;
+  }
 }
 
 /* Page body + pinned action bar (see ActionBar.tsx).

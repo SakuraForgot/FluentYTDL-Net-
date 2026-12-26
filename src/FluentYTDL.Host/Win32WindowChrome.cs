@@ -710,7 +710,7 @@ internal class ModernChromeForm : Form
         return bmp;
     }
 
-    private static void BlitPremultipliedBitmap(Graphics target, Bitmap pargbBmp, int dstX, int dstY) =>
+    protected static void BlitPremultipliedBitmap(Graphics target, Bitmap pargbBmp, int dstX, int dstY) =>
         BlitPremultipliedSubBitmap(target, pargbBmp, 0, 0, dstX, dstY, pargbBmp.Width, pargbBmp.Height);
 
     private static void BlitPremultipliedSubBitmap(

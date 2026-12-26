@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Text.Json;
 using FluentYTDL.Contracts.Auth;
 using FluentYTDL.Contracts.Diagnostics;
@@ -153,27 +154,54 @@ public sealed record ValidateCustomArgsRequest(
     string DiscoveryArgs,
     string DownloadArgs);
 
+/// <param name="ProfileId">Account to sign in again; null adds an account.</param>
 public sealed record OpenInteractiveAuthRequest(
     AccountPlatformKind Platform,
-    string AccountLabel);
+    string? ProfileId = null);
 
 public sealed record ImportCookieTextRequest(
     AccountPlatformKind Platform,
     string AccountLabel,
-    string CookieText);
+    string CookieText,
+    string? ProfileId = null);
 
 public sealed record SwitchAccountProfileRequest(
     AccountPlatformKind Platform,
     string ProfileId);
+
+public sealed record RenewAccountProfileRequest(
+    AccountPlatformKind Platform,
+    string ProfileId);
+
+public sealed record DeleteAccountProfileRequest(
+    AccountPlatformKind Platform,
+    string ProfileId);
+
+public sealed record RenameAccountProfileRequest(
+    AccountPlatformKind Platform,
+    string ProfileId,
+    string Label);
 
 public sealed record ToggleSabrFlagRequest(
     AccountPlatformKind Platform,
     string ProfileId,
     bool SabrOnly);
 
+/// <summary>What the user chose in the sign-in window instead of signing in.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<AccountSignInNextStep>))]
+public enum AccountSignInNextStep
+{
+    [JsonStringEnumMemberName("import_cookies")]
+    ImportCookies,
+
+    [JsonStringEnumMemberName("proxy_settings")]
+    ProxySettings,
+}
+
 public sealed record AuthOperationResponse(
     AccountAuthStatus Status,
-    CookieImportResult? ImportResult = null);
+    CookieImportResult? ImportResult = null,
+    AccountSignInNextStep? NextStep = null);
 
 public sealed record PickFileSystemRequest(
     string Mode,

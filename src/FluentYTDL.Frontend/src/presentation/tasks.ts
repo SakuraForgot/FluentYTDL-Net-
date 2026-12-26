@@ -2,6 +2,8 @@ import type {
   ArtifactManifestEntry,
   DeliveryMode,
   DynamicRangeKind,
+  ExecutionPlan,
+  TaskPostProcessKind,
   TaskRecord,
   VideoCodecFamily,
 } from '../contracts/generated'
@@ -11,7 +13,7 @@ import type { QualityBadgeSpec } from './badges'
 export type ProgressState = 'determinate' | 'indeterminate' | 'paused' | 'error'
 import { dynamicRangeBadge, tierBadge, videoCodecBadge } from './badges'
 import { presentDiagnosis } from './diagnostics'
-import { formatBytes, formatPercent, formatRemaining, formatSpeed, formatWhen } from './format'
+import { formatApproxBytes, formatBytes, formatPercent, formatRemaining, formatSpeed, formatWhen } from './format'
 
 export type TaskGroup = 'active' | 'completed' | 'attention'
 
@@ -166,11 +168,99 @@ export function taskProgressState(task: TaskRecord): ProgressState | null {
   }
 }
 
+export interface TaskStreamView {
+  key: string
+  label: string
+  value: string
+  state: 'waiting' | 'active' | 'done'
+}
+
+/** One entry per stream, only when the task has several: a single stream is already the whole line above. */
+export function taskStreamViews(task: TaskRecord): TaskStreamView[] {
+  if (task.status !== 'downloading' && task.status !== 'paused') return []
+  const streams = task.streams ?? []
+  if (streams.length < 2 || !streams.some((s) => s.isStarted)) return []
+  return streams.map((s) => ({
+    key: `${s.kind}:${s.index ?? 0}`,
+    label:
+      s.kind === 'audio'
+        ? s.index
+          ? t('tasks.streamAudioIndexed', { index: s.index })
+          : t('tasks.streamAudio')
+        : t('tasks.streamVideo'),
+    value: s.isFinished ? t('tasks.streamDone') : s.isStarted ? formatPercent(s.ratio) : t('tasks.streamWaiting'),
+    state: s.isFinished ? 'done' : s.isStarted ? 'active' : 'waiting',
+  }))
+}
+
+type TaskStepKey = 'download' | 'merge' | 'audio' | 'clip' | 'embed' | 'save'
+
+export interface TaskStepView {
+  key: TaskStepKey
+  label: string
+  state: 'waiting' | 'active' | 'done'
+}
+
+const STEP_OF_POST_PROCESS: Record<TaskPostProcessKind, TaskStepKey> = {
+  merging: 'merge',
+  extracting_audio: 'audio',
+  normalizing_audio: 'audio',
+  clipping_precise: 'clip',
+  embedding_subtitles: 'embed',
+  converting_subtitles: 'embed',
+  embedding_thumbnail: 'embed',
+  converting_thumbnail: 'embed',
+  embedding_metadata: 'embed',
+  moving_files: 'save',
+}
+
+const planStepCache = new Map<string, readonly TaskStepKey[]>()
+
+function planSteps(planJson: string | null): readonly TaskStepKey[] {
+  if (!planJson) return []
+  const cached = planStepCache.get(planJson)
+  if (cached) return cached
+  let steps: TaskStepKey[] = []
+  try {
+    const plan = JSON.parse(planJson) as Partial<ExecutionPlan>
+    if (plan.deliveryMode !== 'subtitle_only' && plan.deliveryMode !== 'cover_only') {
+      const has = (key: string) => plan.postProcessSteps?.some((s) => s.stepKey === key) ?? false
+      steps = ['download']
+      if (has('merge_mux')) steps.push('merge')
+      if (plan.cliSpec?.extractAudio || has('loudnorm_r128')) steps.push('audio')
+      if (plan.clip?.enabled && plan.clip.mode === 'precise') steps.push('clip')
+      if (has('embed_cover_and_metadata') || has('embed_chapters') || plan.subtitles?.embed) steps.push('embed')
+      steps.push('save')
+    }
+  } catch {
+    // ignore invalid stored plan JSON
+  }
+  if (planStepCache.size >= MAX_PARSE_CACHE) planStepCache.clear()
+  planStepCache.set(planJson, steps)
+  return steps
+}
+
+/** What the task goes through from download to saved file; empty while it is not running. */
+export function taskStepViews(task: TaskRecord): TaskStepView[] {
+  if (task.status !== 'downloading' && task.status !== 'postprocessing') return []
+  const steps = planSteps(task.executionPlanJson)
+  let current = 0
+  if (task.status === 'postprocessing') {
+    const key = task.activePostProcessKind ? STEP_OF_POST_PROCESS[task.activePostProcessKind] : null
+    // Work the plan did not list still belongs somewhere after the download.
+    current = Math.max(1, key ? steps.indexOf(key) : 1)
+  }
+  return steps.map((key, i) => ({
+    key,
+    label: t(`tasks.step.${key}`),
+    state: i < current ? 'done' : i === current ? 'active' : 'waiting',
+  }))
+}
+
 const TELEMETRY_HOLD_MS = 8000
 const MAX_TELEMETRY_HOLD_ENTRIES = 2000
 
 interface TelemetryHoldEntry {
-  streamKey: string
   speedBps: number | null
   speedAt: number
   etaSec: number | null
@@ -188,84 +278,58 @@ export function presentTaskStatus(task: TaskRecord, queuePosition = 0): string {
 
   switch (task.status) {
     case 'downloading': {
+      const streamsWaiting = !task.streams?.some((s) => s.isStarted)
+      if (streamsWaiting && task.activeStreamKind === 'subtitle') return t('tasks.statusDownloadingSubtitles')
+      if (streamsWaiting && task.activeStreamKind === 'cover') return t('tasks.statusDownloadingCover')
+
       const now = Date.now()
-      const streamKey = `${task.activeStreamKind ?? ''}:${task.activeStreamIndex ?? ''}`
       const prev = telemetryHoldCache.get(task.id)
-      const sameStream = prev?.streamKey === streamKey
 
-      let speedBps: number | null =
-        task.speedBytesPerSec !== null && task.speedBytesPerSec !== undefined && task.speedBytesPerSec > 0
-          ? task.speedBytesPerSec
-          : null
-      const speedAt =
-        speedBps !== null
-          ? now
-          : prev && now - prev.speedAt <= TELEMETRY_HOLD_MS
-            ? prev.speedAt
-            : 0
-      if (speedBps === null && prev?.speedBps !== null && prev?.speedBps !== undefined && now - prev.speedAt <= TELEMETRY_HOLD_MS) {
-        speedBps = prev.speedBps
+      let speedBps = task.speedBytesPerSec && task.speedBytesPerSec > 0 ? task.speedBytesPerSec : null
+      let speedAt = now
+      if (speedBps === null) {
+        speedAt = prev?.speedAt ?? 0
+        if (prev && now - prev.speedAt <= TELEMETRY_HOLD_MS) speedBps = prev.speedBps
       }
 
-      const totalBytes: number | null =
-        task.totalBytes !== null && task.totalBytes !== undefined && task.totalBytes > 0
-          ? task.totalBytes
-          : sameStream
-            ? (prev?.totalBytes ?? null)
-            : null
+      // Sizes cover the whole task (all streams), so they only ever grow while it downloads.
+      const totalBytes = task.totalBytes && task.totalBytes > 0 ? task.totalBytes : (prev?.totalBytes ?? null)
+      const doneBytes =
+        task.downloadedBytes === null ? (prev?.doneBytes ?? null) : Math.max(task.downloadedBytes, prev?.doneBytes ?? 0)
 
-      let doneBytes: number | null =
-        task.downloadedBytes !== null && task.downloadedBytes !== undefined && task.downloadedBytes >= 0
-          ? task.downloadedBytes
-          : sameStream
-            ? (prev?.doneBytes ?? null)
-            : null
-      if (sameStream && doneBytes !== null && prev?.doneBytes !== null && prev?.doneBytes !== undefined) {
-        doneBytes = Math.max(doneBytes, prev.doneBytes)
-      }
-
-      let etaSec: number | null =
-        task.etaSeconds !== null &&
-        task.etaSeconds !== undefined &&
-        task.etaSeconds >= 0 &&
-        (task.etaSeconds > 0 || task.progressRatio >= 0.995)
+      let etaSec =
+        task.etaSeconds !== null && (task.etaSeconds > 0 || (task.etaSeconds === 0 && task.progressRatio >= 0.95))
           ? task.etaSeconds
           : null
-      let etaAt = etaSec !== null ? now : sameStream ? (prev?.etaAt ?? 0) : 0
-
-      if (etaSec === null && speedBps !== null && speedBps > 0 && totalBytes !== null && doneBytes !== null && totalBytes > doneBytes) {
-        etaSec = Math.max(0, Math.round((totalBytes - doneBytes) / speedBps))
-        etaAt = now
-      } else if (etaSec === null && sameStream && prev?.etaSec !== null && prev?.etaSec !== undefined && now - prev.etaAt <= TELEMETRY_HOLD_MS) {
-        etaSec = Math.max(0, prev.etaSec - Math.floor((now - prev.etaAt) / 1000))
+      let etaAt = now
+      if (etaSec === null && speedBps !== null && totalBytes !== null && doneBytes !== null && totalBytes > doneBytes) {
+        etaSec = Math.round((totalBytes - doneBytes) / speedBps)
+      } else if (etaSec === null) {
+        etaAt = prev?.etaAt ?? 0
+        if (prev && prev.etaSec !== null && now - prev.etaAt <= TELEMETRY_HOLD_MS) {
+          return finishDownloading(prev.etaSec - Math.floor((now - prev.etaAt) / 1000))
+        }
       }
 
       if (telemetryHoldCache.size >= MAX_TELEMETRY_HOLD_ENTRIES && !telemetryHoldCache.has(task.id)) {
         telemetryHoldCache.clear()
       }
-      telemetryHoldCache.set(task.id, {
-        streamKey,
-        speedBps: speedBps !== null ? speedBps : null,
-        speedAt,
-        etaSec,
-        etaAt,
-        doneBytes,
-        totalBytes,
-      })
+      telemetryHoldCache.set(task.id, { speedBps, speedAt, etaSec, etaAt, doneBytes, totalBytes })
+      return finishDownloading(etaSec)
 
-      const pct = formatPercent(task.progressRatio)
-      const done = formatBytes(doneBytes ?? (totalBytes ? totalBytes * task.progressRatio : 0))
-      const speed = formatSpeed(speedBps)
-      if (totalBytes && totalBytes > 0) {
+      function finishDownloading(eta: number | null): string {
+        const pct = formatPercent(task.progressRatio)
+        const speed = formatSpeed(speedBps)
+        const done = formatBytes(doneBytes ?? (totalBytes ? totalBytes * task.progressRatio : 0))
+        if (!totalBytes) return t('tasks.statusDownloadingNoTotalPct', { pct, speed, done })
         return t('tasks.statusDownloadingPct', {
           pct,
           speed,
-          eta: formatRemaining(etaSec),
+          eta: formatRemaining(eta === null ? null : Math.max(0, eta)),
           done,
-          total: formatBytes(totalBytes),
+          total: task.totalBytesIsEstimate ? formatApproxBytes(totalBytes) : formatBytes(totalBytes),
         })
       }
-      return t('tasks.statusDownloadingNoTotalPct', { pct, speed, done })
     }
     case 'queued':
       return queuePosition > 0 ? t('tasks.statusQueuedPos', { pos: queuePosition }) : t('tasks.statusQueued')

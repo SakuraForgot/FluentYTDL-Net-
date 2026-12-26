@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { followGlass } from '@/components/liquid-glass'
 import { ActionBarSlot, AppButton, AppCard, AppToaster } from '@/components/facade'
 import { useI18n } from '@/i18n'
@@ -9,6 +9,7 @@ import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
 import { FirstRunWizard } from '@/components/shell/FirstRunWizard'
 import { GlobalBanners } from '@/components/shell/GlobalBanners'
 import { NotificationItemsList } from '@/components/shell/NotificationFlyout'
+import { SignInScrim } from '@/components/shell/SignInScrim'
 import { PrimaryNavigation } from '@/components/shell/PrimaryNavigation'
 import { StudioBackdrop } from '@/components/shell/StudioBackdrop'
 import { TitleBar } from '@/components/shell/TitleBar'
@@ -21,6 +22,9 @@ export default function App() {
   const { t } = useI18n()
   const activeTab = useAppStore((s) => s.activeTab)
   const navDir = useAppStore((s) => s.navDir)
+  // The navigation answers the click on its own frame; the page behind it is built right after, in slices.
+  const stageTab = useDeferredValue(activeTab)
+  const stageDir = useDeferredValue(navDir)
   const ready = useAppStore((s) => s.ready)
   const windowRoute = useAppStore((s) => s.windowRoute)
   const notifications = useAppStore((s) => s.notifications)
@@ -52,12 +56,12 @@ export default function App() {
       : null
 
   const isBottomDock = !detachedRoute && material === 'liquid_glass' && navLayout === 'bottom_dock'
-  const hasStickyDownloadBar = !detachedRoute && activeTab === 'workbench' && (workbenchMode === 'single' || workbenchMode === 'list')
+  const hasStickyDownloadBar = !detachedRoute && stageTab === 'workbench' && (workbenchMode === 'single' || workbenchMode === 'list')
   const visibleNotifCount = notifications.filter((n) => n.id > dismissedBeforeId).length
   const unreadNotifCount = notifications.filter((n) => n.id > dismissedBeforeId && !n.isRead).length
 
-  function renderStage() {
-    switch (activeTab) {
+  const stage = useMemo(() => {
+    switch (stageTab) {
       case 'tasks':
         return <TasksView />
       case 'inspector':
@@ -67,7 +71,7 @@ export default function App() {
       default:
         return <WorkbenchView />
     }
-  }
+  }, [stageTab])
 
   return (
     <div
@@ -161,13 +165,13 @@ export default function App() {
                   </div>
                 ) : (
                   <div
-                    key={activeTab}
+                    key={stageTab}
                     onAnimationEnd={(e) => followGlass(e.currentTarget)}
                     className={`flex min-h-0 flex-1 flex-col ${
-                      navDir === 'backward' ? 'stage-enter-backward' : 'stage-enter-forward'
+                      stageDir === 'backward' ? 'stage-enter-backward' : 'stage-enter-forward'
                     }`}
                   >
-                    {renderStage()}
+                    {stage}
                   </div>
                 )}
               </div>
@@ -181,6 +185,7 @@ export default function App() {
       </div>
 
       {!detachedRoute && <FirstRunWizard />}
+      <SignInScrim />
 
       <AppToaster
         side="bottom"

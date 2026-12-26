@@ -131,12 +131,35 @@ public sealed class SqliteDatabase
             mig2.CommandText = "INSERT OR IGNORE INTO schema_migrations (version, applied_at_utc) VALUES (2, $ts);";
             mig2.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
             await mig2.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            foreach ((string column, string definition) in AccountColumnsV3)
+            {
+                await EnsureColumnExistsAsync(conn, "account_profiles", column, definition, ct).ConfigureAwait(false);
+            }
+
+            await using SqliteCommand mig3 = conn.CreateCommand();
+            mig3.CommandText = "INSERT OR IGNORE INTO schema_migrations (version, applied_at_utc) VALUES (3, $ts);";
+            mig3.Parameters.AddWithValue("$ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+            await mig3.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
         finally
         {
             _writeLock.Release();
         }
     }
+
+    private static readonly (string Column, string Definition)[] AccountColumnsV3 =
+    [
+        ("display_name", "TEXT NULL"),
+        ("handle", "TEXT NULL"),
+        ("avatar_data_uri", "TEXT NULL"),
+        ("external_id_hash", "TEXT NULL"),
+        ("source", "TEXT NOT NULL DEFAULT 'imported'"),
+        ("browser_profile_name", "TEXT NULL"),
+        ("login_generation", "INTEGER NOT NULL DEFAULT 1"),
+        ("session_state", "TEXT NOT NULL DEFAULT 'ready'"),
+        ("last_renewed_at_utc", "TEXT NULL"),
+    ];
 
     private const string UpsertTaskSql = """
         INSERT INTO tasks (
@@ -548,6 +571,11 @@ public sealed class SqliteDatabase
         }
     }
 
+    private const string AccountColumns =
+        "profile_id, platform, label, dpapi_file_name, sabr_only, is_active, created_at_utc, updated_at_utc, "
+        + "display_name, handle, avatar_data_uri, external_id_hash, source, browser_profile_name, login_generation, "
+        + "session_state, last_renewed_at_utc";
+
     public async Task UpsertAccountProfileAsync(AccountProfileRecord profile, CancellationToken ct = default)
     {
         await _writeLock.WaitAsync(ct).ConfigureAwait(false);
@@ -568,14 +596,26 @@ public sealed class SqliteDatabase
             await using SqliteCommand cmd = conn.CreateCommand();
             cmd.Transaction = tx;
             cmd.CommandText = """
-                INSERT INTO account_profiles (profile_id, platform, label, dpapi_file_name, sabr_only, is_active, created_at_utc, updated_at_utc)
-                VALUES ($pid, $plat, $lbl, $file, $sabr, $act, $cre, $upd)
+                INSERT INTO account_profiles (profile_id, platform, label, dpapi_file_name, sabr_only, is_active, created_at_utc, updated_at_utc,
+                    display_name, handle, avatar_data_uri, external_id_hash, source, browser_profile_name, login_generation,
+                    session_state, last_renewed_at_utc)
+                VALUES ($pid, $plat, $lbl, $file, $sabr, $act, $cre, $upd,
+                    $name, $handle, $avatar, $ext, $src, $browser, $gen, $state, $renewed)
                 ON CONFLICT(profile_id) DO UPDATE SET
                     label = excluded.label,
                     dpapi_file_name = excluded.dpapi_file_name,
                     sabr_only = excluded.sabr_only,
                     is_active = excluded.is_active,
-                    updated_at_utc = excluded.updated_at_utc;
+                    updated_at_utc = excluded.updated_at_utc,
+                    display_name = excluded.display_name,
+                    handle = excluded.handle,
+                    avatar_data_uri = excluded.avatar_data_uri,
+                    external_id_hash = excluded.external_id_hash,
+                    source = excluded.source,
+                    browser_profile_name = excluded.browser_profile_name,
+                    login_generation = excluded.login_generation,
+                    session_state = excluded.session_state,
+                    last_renewed_at_utc = excluded.last_renewed_at_utc;
                 """;
             cmd.Parameters.AddWithValue("$pid", profile.ProfileId);
             cmd.Parameters.AddWithValue("$plat", ToWirePlatform(profile.Platform));
@@ -585,9 +625,91 @@ public sealed class SqliteDatabase
             cmd.Parameters.AddWithValue("$act", profile.IsActive ? 1 : 0);
             cmd.Parameters.AddWithValue("$cre", profile.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture));
             cmd.Parameters.AddWithValue("$upd", profile.UpdatedAtUtc.ToString("O", CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("$name", (object?)profile.DisplayName ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$handle", (object?)profile.Handle ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$avatar", (object?)profile.AvatarDataUri ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$ext", (object?)profile.ExternalIdHash ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$src", profile.Source == AccountSourceKind.Browser ? "browser" : "imported");
+            cmd.Parameters.AddWithValue("$browser", (object?)profile.BrowserProfileName ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$gen", profile.LoginGeneration);
+            cmd.Parameters.AddWithValue("$state", ToText(profile.SessionState));
+            cmd.Parameters.AddWithValue("$renewed", ToText(profile.LastRenewedAtUtc));
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
             await tx.CommitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    private static string ToText(AccountSessionState state) => state switch
+    {
+        AccountSessionState.Stale => "stale",
+        AccountSessionState.SignInRequired => "sign_in_required",
+        _ => "ready",
+    };
+
+    private static object ToText(DateTimeOffset? time) =>
+        time is null ? DBNull.Value : time.Value.ToString("O", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Stores the result of a renewal. Touches only those columns, so a rename or switch made meanwhile stays.
+    /// Null details keep what is stored; a label that still equals the old account name follows the new one.
+    /// </summary>
+    /// <returns>False when the account is gone or was signed in again since <paramref name="account"/> was read.</returns>
+    public async Task<bool> UpdateAccountSessionAsync(
+        AccountProfileRecord account,
+        AccountSessionState state,
+        DateTimeOffset? renewedAt,
+        string? displayName,
+        string? handle,
+        string? avatarDataUri,
+        CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await using SqliteConnection conn = await OpenConnectionAsync(ct).ConfigureAwait(false);
+            await using SqliteCommand cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                UPDATE account_profiles SET
+                    session_state = $state,
+                    last_renewed_at_utc = COALESCE($renewed, last_renewed_at_utc),
+                    label = CASE WHEN $name IS NOT NULL AND (label = display_name OR (display_name IS NULL AND label = $label))
+                        THEN $name ELSE label END,
+                    display_name = COALESCE($name, display_name),
+                    handle = COALESCE($handle, handle),
+                    avatar_data_uri = COALESCE($avatar, avatar_data_uri)
+                WHERE profile_id = $pid AND login_generation = $gen;
+                """;
+            cmd.Parameters.AddWithValue("$state", ToText(state));
+            cmd.Parameters.AddWithValue("$renewed", ToText(renewedAt));
+            cmd.Parameters.AddWithValue("$name", (object?)displayName ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$handle", (object?)handle ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$avatar", (object?)avatarDataUri ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$label", account.Label);
+            cmd.Parameters.AddWithValue("$pid", account.ProfileId);
+            cmd.Parameters.AddWithValue("$gen", account.LoginGeneration);
+            return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async Task DeleteAccountProfileAsync(string profileId, CancellationToken ct = default)
+    {
+        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await using SqliteConnection conn = await OpenConnectionAsync(ct).ConfigureAwait(false);
+            await using SqliteCommand cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM account_profiles WHERE profile_id = $pid;";
+            cmd.Parameters.AddWithValue("$pid", profileId);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
         finally
         {
@@ -600,8 +722,8 @@ public sealed class SqliteDatabase
         await using SqliteConnection conn = await OpenConnectionAsync(ct).ConfigureAwait(false);
         await using SqliteCommand cmd = conn.CreateCommand();
         cmd.CommandText = platform.HasValue
-            ? "SELECT * FROM account_profiles WHERE platform = $p ORDER BY is_active DESC, updated_at_utc DESC;"
-            : "SELECT * FROM account_profiles ORDER BY platform ASC, is_active DESC, updated_at_utc DESC;";
+            ? $"SELECT {AccountColumns} FROM account_profiles WHERE platform = $p ORDER BY is_active DESC, updated_at_utc DESC;"
+            : $"SELECT {AccountColumns} FROM account_profiles ORDER BY platform ASC, is_active DESC, updated_at_utc DESC;";
         if (platform.HasValue)
         {
             cmd.Parameters.AddWithValue("$p", ToWirePlatform(platform.Value));
@@ -619,7 +741,21 @@ public sealed class SqliteDatabase
                 r.GetInt64(4) != 0,
                 r.GetInt64(5) != 0,
                 DateTimeOffset.Parse(r.GetString(6), CultureInfo.InvariantCulture),
-                DateTimeOffset.Parse(r.GetString(7), CultureInfo.InvariantCulture)));
+                DateTimeOffset.Parse(r.GetString(7), CultureInfo.InvariantCulture),
+                DisplayName: r.IsDBNull(8) ? null : r.GetString(8),
+                Handle: r.IsDBNull(9) ? null : r.GetString(9),
+                AvatarDataUri: r.IsDBNull(10) ? null : r.GetString(10),
+                ExternalIdHash: r.IsDBNull(11) ? null : r.GetString(11),
+                Source: r.GetString(12) == "browser" ? AccountSourceKind.Browser : AccountSourceKind.Imported,
+                BrowserProfileName: r.IsDBNull(13) ? null : r.GetString(13),
+                LoginGeneration: r.GetInt32(14),
+                SessionState: r.GetString(15) switch
+                {
+                    "stale" => AccountSessionState.Stale,
+                    "sign_in_required" => AccountSessionState.SignInRequired,
+                    _ => AccountSessionState.Ready,
+                },
+                LastRenewedAtUtc: r.IsDBNull(16) ? null : DateTimeOffset.Parse(r.GetString(16), CultureInfo.InvariantCulture)));
         }
 
         return results;

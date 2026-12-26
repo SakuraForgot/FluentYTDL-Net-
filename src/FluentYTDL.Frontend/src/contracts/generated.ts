@@ -13,6 +13,8 @@ export type RetryPolicyKind = 'never' | 'immediate' | 'backoff' | 'after_fix';
 
 export type TraceLogLevel = 'trace' | 'debug' | 'info' | 'warning' | 'error';
 
+export type AccountSignInNextStep = 'import_cookies' | 'proxy_settings';
+
 export type TaskBlockingReason = 'none' | 'user_paused' | 'global_rate_limit' | 'auth_required' | 'disk_error' | 'quality_below_floor';
 
 export type TaskLifecycleState = 'queued' | 'running' | 'pausing' | 'paused' | 'cancelling' | 'completed' | 'failed' | 'cancelled' | 'needs_attention';
@@ -101,9 +103,13 @@ export type YtDlpChannelKind = 'sabr' | 'stable' | 'nightly' | 'master';
 
 export type AccountPlatformKind = 'youtube' | 'x';
 
+export type AccountSessionState = 'ready' | 'refreshing' | 'stale' | 'sign_in_required' | 'imported';
+
+export type AccountSourceKind = 'imported' | 'browser';
+
 export type ArtifactKind = 'primary_media' | 'subtitle' | 'thumbnail' | 'partial_temp';
 
-export type TaskPostProcessKind = 'merging' | 'extracting_audio' | 'embedding_subtitles' | 'converting_subtitles' | 'embedding_thumbnail' | 'converting_thumbnail' | 'embedding_metadata' | 'clipping_precise' | 'moving_files';
+export type TaskPostProcessKind = 'merging' | 'extracting_audio' | 'embedding_subtitles' | 'converting_subtitles' | 'embedding_thumbnail' | 'converting_thumbnail' | 'embedding_metadata' | 'normalizing_audio' | 'clipping_precise' | 'moving_files';
 
 export type TaskStatusKind = 'queued' | 'extracting' | 'downloading' | 'postprocessing' | 'paused' | 'interrupted' | 'attention_needed' | 'completed' | 'failed' | 'cancelled';
 
@@ -421,12 +427,18 @@ export interface ApplyOnlineYtDlpUpdateRequest {
 export interface AuthOperationResponse {
   readonly status: AccountAuthStatus;
   readonly importResult: CookieImportResult | null;
+  readonly nextStep: AccountSignInNextStep | null;
 }
 
 export interface CheckToolUpdateRequest {
   readonly channel: YtDlpChannelKind;
   readonly forceRefresh: boolean;
   readonly toolKind: ExternalToolKind | null;
+}
+
+export interface DeleteAccountProfileRequest {
+  readonly platform: AccountPlatformKind;
+  readonly profileId: string;
 }
 
 export interface EnqueueBatchItem {
@@ -508,6 +520,7 @@ export interface ImportCookieTextRequest {
   readonly platform: AccountPlatformKind;
   readonly accountLabel: string;
   readonly cookieText: string;
+  readonly profileId: string | null;
 }
 
 export interface ImportLegacyDataRequest {
@@ -559,7 +572,7 @@ export interface OpenDetachedWindowRequest {
 
 export interface OpenInteractiveAuthRequest {
   readonly platform: AccountPlatformKind;
-  readonly accountLabel: string;
+  readonly profileId: string | null;
 }
 
 export interface PageDimPayload {
@@ -613,6 +626,17 @@ export interface QueryTasksRequest {
   readonly statusFilter: TaskStatusKind | null;
   readonly searchQuery: string | null;
   readonly limit: number;
+}
+
+export interface RenameAccountProfileRequest {
+  readonly platform: AccountPlatformKind;
+  readonly profileId: string;
+  readonly label: string;
+}
+
+export interface RenewAccountProfileRequest {
+  readonly platform: AccountPlatformKind;
+  readonly profileId: string;
 }
 
 export interface ResolvePlanRequest {
@@ -949,6 +973,7 @@ export interface EffectiveIntent {
   readonly embedChapters: boolean;
   readonly loudnessNormalize: boolean;
   readonly forceGuestMode: boolean | null;
+  readonly accountProfileId: string | null;
 }
 
 export interface ExecutionPlan {
@@ -1168,6 +1193,7 @@ export interface AppSettings {
   readonly navLayout: NavLayoutKind;
   readonly glassTempo: GlassTempoKind;
   readonly ambientMode: AmbientModeKind;
+  readonly autoRenewAccounts: boolean;
 }
 
 export interface CustomArgsValidationResult {
@@ -1188,6 +1214,15 @@ export interface AccountProfileRecord {
   readonly isActive: boolean;
   readonly createdAtUtc: string;
   readonly updatedAtUtc: string;
+  readonly displayName: string | null;
+  readonly handle: string | null;
+  readonly avatarDataUri: string | null;
+  readonly externalIdHash: string | null;
+  readonly source: AccountSourceKind;
+  readonly browserProfileName: string | null;
+  readonly loginGeneration: number;
+  readonly sessionState: AccountSessionState;
+  readonly lastRenewedAtUtc: string | null;
 }
 
 export interface ArtifactManifestEntry {
@@ -1248,6 +1283,19 @@ export interface TaskRecord {
   readonly activeStreamIndex: number | null;
   readonly activeStreamTotal: number | null;
   readonly activePostProcessKind: TaskPostProcessKind | null;
+  readonly streams: readonly (TaskStreamProgress)[] | null;
+  readonly totalBytesIsEstimate: boolean;
+}
+
+export interface TaskStreamProgress {
+  readonly kind: TaskStreamKind;
+  readonly index: number | null;
+  readonly downloadedBytes: number | null;
+  readonly totalBytes: number | null;
+  readonly totalBytesIsEstimate: boolean;
+  readonly ratio: number;
+  readonly isStarted: boolean;
+  readonly isFinished: boolean;
 }
 
 export interface PotDiagnosticStatus {
@@ -1493,6 +1541,7 @@ export const URL_REJECTION_CODES = [
 export type UrlRejectionCode = (typeof URL_REJECTION_CODES)[number];
 
 export const TASK_STATUS_DETAIL_CODES = [
+  'account_removed',
   'cancelled_by_user',
   'cover_download_failed',
   'degraded',
@@ -1667,5 +1716,6 @@ export const IPC_DIAGNOSIS_ERROR_PARAMETERS: readonly string[] = ['category', 'e
 export const DIAGNOSIS_FALLBACK_CODE = 'unknown';
 export const CONTAINER_UPGRADED_DIAGNOSTIC_PREFIX = 'container_upgraded_';
 export const DEGRADED_STATUS_DETAIL_PREFIX = 'degraded';
+export const ACCOUNTS_CHANGED_PUSH_TOPIC = 'accounts.changed';
 export const SYSTEM_ACCENT_PUSH_TOPIC = 'system.accent';
 export const TOOLCHAIN_PROGRESS_PUSH_TOPIC = 'toolchain.progress';

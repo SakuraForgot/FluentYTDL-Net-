@@ -177,14 +177,5 @@ export function taskStreamBadge(task: TaskRecord, t: BadgeTranslator): QualityBa
         return { key: 'stream', text: t('tasks.streamBadgeCover'), tone: 'gold' }
     }
   }
-  if (task.status === 'postprocessing') {
-    return {
-      key: 'pp',
-      text: task.activePostProcessKind
-        ? t(`enum.TaskPostProcessKind.${task.activePostProcessKind}` as MessageKey)
-        : t('enum.TaskStatusKind.postprocessing'),
-      tone: 'purple',
-    }
-  }
   return null
 }

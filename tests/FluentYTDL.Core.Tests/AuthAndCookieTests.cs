@@ -100,4 +100,79 @@ public sealed class AuthAndCookieTests
         Assert.Null(badLease);
         Assert.Equal("dpapi_decrypt_failed", badErr);
     }
+
+    [Fact]
+    public void HasCompleteInteractiveYouTubeSession_RequiresUnexpiredLoginInfoAndCoreCookie()
+    {
+        const long now = 1_800_000_000;
+
+        // SID + SAPISID without LOGIN_INFO must NOT complete interactive capture.
+        Assert.False(AuthService.HasCompleteInteractiveYouTubeSession(
+        [
+            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "SID", "sid_val"),
+            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "SAPISID", "sapisid_val"),
+            new CookieEntryData(".youtube.com", true, "/", true, now + 120, "YTSESSION-abc", "sess_val"),
+        ], now));
+
+        // LOGIN_INFO alone without core Google/YouTube auth cookie is also incomplete.
+        Assert.False(AuthService.HasCompleteInteractiveYouTubeSession(
+        [
+            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "LOGIN_INFO", "login_val"),
+        ], now));
+
+        // Expired LOGIN_INFO must be rejected.
+        Assert.False(AuthService.HasCompleteInteractiveYouTubeSession(
+        [
+            new CookieEntryData(".youtube.com", true, "/", true, now - 10, "LOGIN_INFO", "login_val"),
+            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "SID", "sid_val"),
+        ], now));
+
+        // Valid LOGIN_INFO on .youtube.com + core cookie on .youtube.com or .google.com succeeds.
+        Assert.True(AuthService.HasCompleteInteractiveYouTubeSession(
+        [
+            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "LOGIN_INFO", "login_val"),
+            new CookieEntryData(".google.com", true, "/", true, now + 3600, "__Secure-1PSID", "psid_val"),
+        ], now));
+    }
+
+    [Fact]
+    public async Task SaveCapturedCookiesAsync_DropsExpiredCookiesBeforePersisting()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var sb = new TestSandbox();
+        var settings = new SettingsService(sb.Paths);
+        var db = new SqliteDatabase(sb.Paths);
+        await db.InitializeAsync();
+        var auth = new AuthService(sb.Paths, settings, db);
+
+        long future = DateTimeOffset.UtcNow.AddDays(30).ToUnixTimeSeconds();
+        long past = DateTimeOffset.UtcNow.AddDays(-1).ToUnixTimeSeconds();
+
+        CookieImportResult saved = await auth.SaveCapturedCookiesAsync(
+            AccountPlatformKind.YouTube,
+            "InteractiveYT",
+            [
+                new CookieEntryData(".youtube.com", true, "/", true, future, "LOGIN_INFO", "valid_login"),
+                new CookieEntryData(".youtube.com", true, "/", true, 0, "YSC", "session_ysc"),
+                new CookieEntryData(".youtube.com", true, "/", true, past, "SID", "expired_sid"),
+            ]);
+
+        Assert.True(saved.Success);
+        Assert.Equal(2, saved.ImportedCookieCount);
+
+        (CookieRunfileLease? lease, string? err) = await auth.LeaseWritableCookieRunfileAsync(AccountPlatformKind.YouTube);
+        Assert.Null(err);
+        Assert.NotNull(lease);
+        using (lease)
+        {
+            string text = await File.ReadAllTextAsync(lease!.FilePath);
+            Assert.Contains("LOGIN_INFO\tvalid_login", text);
+            Assert.Contains("YSC\tsession_ysc", text);
+            Assert.DoesNotContain("expired_sid", text);
+        }
+    }
 }

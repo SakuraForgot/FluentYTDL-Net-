@@ -210,7 +210,8 @@ public sealed record AppSettings(
     UiMaterialKind UiMaterial = UiMaterialKind.Fluent,
     NavLayoutKind NavLayout = NavLayoutKind.BottomDock,
     GlassTempoKind GlassTempo = GlassTempoKind.Default,
-    AmbientModeKind AmbientMode = AmbientModeKind.Aurora)
+    AmbientModeKind AmbientMode = AmbientModeKind.Aurora,
+    bool AutoRenewAccounts = true)
 {
     public static AppSettings CreateDefault(string defaultOutputDirectory) => new(
         SchemaVersion: 1,
@@ -246,5 +247,6 @@ public sealed record AppSettings(
         UiMaterial: UiMaterialKind.Fluent,
         NavLayout: NavLayoutKind.BottomDock,
         GlassTempo: GlassTempoKind.Default,
-        AmbientMode: AmbientModeKind.Aurora);
+        AmbientMode: AmbientModeKind.Aurora,
+        AutoRenewAccounts: true);
 }

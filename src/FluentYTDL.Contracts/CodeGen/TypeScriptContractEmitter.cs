@@ -88,6 +88,9 @@ public static class TypeScriptContractEmitter
         typeof(OpenInteractiveAuthRequest),
         typeof(ImportCookieTextRequest),
         typeof(SwitchAccountProfileRequest),
+        typeof(RenewAccountProfileRequest),
+        typeof(DeleteAccountProfileRequest),
+        typeof(RenameAccountProfileRequest),
         typeof(ToggleSabrFlagRequest),
         typeof(AuthOperationResponse),
         typeof(PickFileSystemRequest),
@@ -246,6 +249,7 @@ public static class TypeScriptContractEmitter
         sb.Append("export const DIAGNOSIS_FALLBACK_CODE = ").Append(TsString(ContractCodeCatalog.DiagnosisFallbackCode)).AppendLine(";");
         sb.Append("export const CONTAINER_UPGRADED_DIAGNOSTIC_PREFIX = ").Append(TsString(ContractCodeCatalog.ContainerUpgradedDiagnosticPrefix)).AppendLine(";");
         sb.Append("export const DEGRADED_STATUS_DETAIL_PREFIX = ").Append(TsString(ContractCodeCatalog.DegradedStatusDetailPrefix)).AppendLine(";");
+        sb.Append("export const ACCOUNTS_CHANGED_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.AccountsChanged)).AppendLine(";");
         sb.Append("export const SYSTEM_ACCENT_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.SystemAccent)).AppendLine(";");
         sb.Append("export const TOOLCHAIN_PROGRESS_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.ToolchainProgress)).AppendLine(";");
     }

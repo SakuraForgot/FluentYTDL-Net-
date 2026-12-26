@@ -1,5 +1,7 @@
 import type {
   AccountAuthStatus,
+  AccountPlatformKind,
+  AccountProfileRecord,
   AppSettings,
   AudioStreamFact,
   CanonicalMedia,
@@ -8,6 +10,7 @@ import type {
   PotDiagnosticStatus,
   SubtitleTrackFact,
   TaskRecord,
+  TaskStreamProgress,
   ToolStatusRecord,
   TraceLogEntry,
   VideoStreamFact,
@@ -152,6 +155,7 @@ export function defaultSettings(): AppSettings {
     skippedAppVersion: null,
     potEnabled: true,
     temporaryAnonymousMode: false,
+    autoRenewAccounts: true,
     customDiscoveryArgs: '',
     customDownloadArgs: '',
     allowUnsafeCustomArgs: false,
@@ -181,6 +185,29 @@ export function defaultSettings(): AppSettings {
   }
 }
 
+const MOCK_AVATAR =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23f4a261'/%3E%3Ccircle cx='20' cy='16' r='7' fill='%23fff'/%3E%3Cellipse cx='20' cy='36' rx='13' ry='11' fill='%23fff'/%3E%3C/svg%3E"
+
+export function mockAccount(over: Partial<AccountProfileRecord> & Pick<AccountProfileRecord, 'profileId' | 'platform' | 'label'>): AccountProfileRecord {
+  return {
+    dpapiFileName: `${over.profileId}.dpapi`,
+    sabrOnly: false,
+    isActive: false,
+    createdAtUtc: '2026-10-01T08:00:00Z',
+    updatedAtUtc: '2026-11-16T08:00:00Z',
+    displayName: null,
+    handle: null,
+    avatarDataUri: null,
+    externalIdHash: null,
+    source: 'browser',
+    browserProfileName: null,
+    loginGeneration: 1,
+    sessionState: 'ready',
+    lastRenewedAtUtc: null,
+    ...over,
+  }
+}
+
 export function authStatus(platform: 'youtube' | 'x'): AccountAuthStatus {
   const yt = platform === 'youtube'
   return {
@@ -195,8 +222,9 @@ export function authStatus(platform: 'youtube' | 'x'): AccountAuthStatus {
     errorMessage: null,
     profiles: yt
       ? [
-          { profileId: 'main', platform, label: 'Main', dpapiFileName: 'main.dpapi', sabrOnly: false, isActive: true, createdAtUtc: '2026-10-01T08:00:00Z', updatedAtUtc: '2026-11-16T08:00:00Z' },
-          { profileId: 'alt', platform, label: 'Backup', dpapiFileName: 'alt.dpapi', sabrOnly: false, isActive: false, createdAtUtc: '2026-10-11T08:00:00Z', updatedAtUtc: '2026-11-01T08:00:00Z' },
+          mockAccount({ profileId: 'main', platform, label: 'Alice Chen', displayName: 'Alice Chen', handle: '@alicechen', avatarDataUri: MOCK_AVATAR, isActive: true, lastRenewedAtUtc: new Date(Date.now() - 3 * 3600000).toISOString() }),
+          mockAccount({ profileId: 'alt', platform, label: '工作号', displayName: 'Studio Backup', sessionState: 'sign_in_required' }),
+          mockAccount({ profileId: 'old', platform, label: 'cookies.txt', source: 'imported', sessionState: 'imported' }),
         ]
       : [],
   }
@@ -222,6 +250,29 @@ export const POT: PotDiagnosticStatus = {
   ],
 }
 
+const SAMPLE_PLAN_JSON = JSON.stringify({
+  deliveryMode: 'video_with_audio',
+  video: { enabled: true, selectedNominalTier: 1080, selectedCodecLabel: 'VP9', dynamicRange: 'sdr' },
+  postProcessSteps: [
+    { stepKey: 'merge_mux', owner: 'yt_dlp_native', targetScope: 'mkv' },
+    { stepKey: 'embed_cover_and_metadata', owner: 'app_ffmpeg_metadata', targetScope: 'mkv' },
+  ],
+})
+
+/** Side-by-side video and audio, the audio running well ahead. */
+export function mockStreams(totalBytes: number, ratio: number): TaskStreamProgress[] {
+  const audioTotal = Math.round(totalBytes * 0.04)
+  const videoTotal = totalBytes - audioTotal
+  const done = totalBytes * ratio
+  const audioDone = Math.min(audioTotal, Math.round(audioTotal * ratio * 1.8))
+  const videoDone = Math.min(videoTotal, Math.max(0, Math.round(done - audioDone)))
+  const part = (kind: 'video' | 'audio', downloadedBytes: number, total: number): TaskStreamProgress => ({
+    kind, index: null, downloadedBytes, totalBytes: total, totalBytesIsEstimate: false,
+    ratio: downloadedBytes / total, isStarted: true, isFinished: downloadedBytes >= total,
+  })
+  return [part('video', videoDone, videoTotal), part('audio', audioDone, audioTotal)]
+}
+
 function task(partial: Partial<TaskRecord> & Pick<TaskRecord, 'id' | 'title' | 'status'>): TaskRecord {
   const now = Date.now()
   return {
@@ -230,7 +281,7 @@ function task(partial: Partial<TaskRecord> & Pick<TaskRecord, 'id' | 'title' | '
     effectiveIntentJson: JSON.stringify({ deliveryMode: 'video_with_audio', video: { state: 'auto', maxNominalTier: 1080, preferredCodec: null, preferHdr: false }, audio: { state: 'auto', strategy: 'original_first', preferredLangs: ['en'], allowDescriptive: false, enableMultistreams: false, quality: 'best' }, subtitles: { state: 'auto', preferredLangs: ['zh-Hans'], sourcePolicy: 'manual_only', maxLanguages: null, outputFormat: 'srt', embed: true, keepExternal: false }, cover: { state: 'auto', outputFormat: 'jpg', embed: true, saveExternal: false }, clipSection: { state: 'disabled' }, preferredContainer: 'auto', audioExtractPreset: 'mp3_320', outputDirectory: MOCK_DOWNLOAD_DIR, filenameTemplate: '%(title)s.%(ext)s', rateLimitKiBps: null, minAcceptableNominalTier: null, embedMetadata: true, embedChapters: true, loudnessNormalize: false }),
     executionPlanJson: null, diagnosisJson: null, failureLogPath: null,
     createdAtMs: now - 3600_000, updatedAtMs: now, completedAtMs: null, artifacts: [],
-    thumbnailUrl: thumb(partial.id), activeStreamKind: null, activeStreamIndex: null, activeStreamTotal: null, activePostProcessKind: null,
+    thumbnailUrl: thumb(partial.id), activeStreamKind: null, activeStreamIndex: null, activeStreamTotal: null, activePostProcessKind: null, streams: null, totalBytesIsEstimate: false,
     ...partial,
   }
 }
@@ -238,7 +289,7 @@ function task(partial: Partial<TaskRecord> & Pick<TaskRecord, 'id' | 'title' | '
 export function initialTasks(): TaskRecord[] {
   const now = Date.now()
   return [
-    task({ id: 'nlfg01xxxxx', title: 'Northern Lights Field Guide', status: 'downloading', activeStreamKind: 'video', progressRatio: 0.46, speedBytesPerSec: 3.4e6, etaSeconds: 66, downloadedBytes: 1.9e8, totalBytes: 4.12e8, updatedAtMs: now }),
+    task({ id: 'nlfg01xxxxx', title: 'Northern Lights Field Guide', status: 'downloading', activeStreamKind: 'video', executionPlanJson: SAMPLE_PLAN_JSON, streams: mockStreams(4.12e8, 0.46), progressRatio: 0.46, speedBytesPerSec: 3.4e6, etaSeconds: 66, downloadedBytes: 1.9e8, totalBytes: 4.12e8, updatedAtMs: now }),
     task({ id: 'storm02xxxx', title: 'Storm over Hamnøy', status: 'queued', updatedAtMs: now - 1000 }),
     task({
       id: 'mbrqa03xxxx', title: 'Members-only Q&A from the Cabin', status: 'attention_needed', statusDetailCode: null, updatedAtMs: now - 2000,

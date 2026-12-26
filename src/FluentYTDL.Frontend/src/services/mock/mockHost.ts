@@ -28,6 +28,9 @@ import {
   type MediaSummary,
   type NotificationRecord,
   type OpenInteractiveAuthRequest,
+  type DeleteAccountProfileRequest,
+  type RenameAccountProfileRequest,
+  type RenewAccountProfileRequest,
   type ParsedUrlTarget,
   type ParseInputRequest,
   type PickFileSystemRequest,
@@ -68,6 +71,8 @@ import {
   MOCK_DOWNLOAD_DIR,
   POT,
   summary,
+  mockAccount,
+  mockStreams,
   TOOLS,
 } from './mockData'
 import { cascade, resolvePlan } from './mockPlanner'
@@ -184,9 +189,18 @@ function startTicker(): void {
         }
         replaceTask(merging)
         push('task.updated', merging)
+        const showStep = (kind: TaskRecord['activePostProcessKind'], delay: number) =>
+          window.setTimeout(() => {
+            const next: TaskRecord = { ...merging, activePostProcessKind: kind, updatedAtMs: Date.now() }
+            replaceTask(next)
+            push('task.updated', next)
+          }, delay)
+        showStep('embedding_thumbnail', 1500)
+        showStep('moving_files', 3000)
         window.setTimeout(() => {
           const done: TaskRecord = {
             ...merging,
+            streams: null,
             status: 'completed',
             progressRatio: 1,
             activeStreamKind: null,
@@ -214,12 +228,12 @@ function startTicker(): void {
           push('task.updated', done)
           addNotif('info', 'task_completed', { title: done.title, taskId: done.id, detail: '' })
           addLog('info', 'download', `Task ${done.id} completed: ${done.title}`)
-        }, 1200)
+        }, 4000)
       } else {
-        const streamKind: TaskRecord['activeStreamKind'] = ratio < 0.8 ? 'video' : 'audio'
         const updated: TaskRecord = {
           ...task,
-          activeStreamKind: streamKind,
+          activeStreamKind: 'video',
+          streams: mockStreams(total, ratio),
           progressRatio: ratio,
           speedBytesPerSec: speed,
           etaSeconds: eta,
@@ -373,6 +387,8 @@ function makeTaskFromMedia(
     activeStreamIndex: null,
     activeStreamTotal: null,
     activePostProcessKind: null,
+    streams: null,
+    totalBytesIsEstimate: false,
   }
 }
 
@@ -675,16 +691,18 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
     case 'auth.open_interactive':
     case 'auth.import_cookies': {
       const req = payload as OpenInteractiveAuthRequest | ImportCookieTextRequest
-      const label = req.accountLabel?.trim() || 'Main'
       const cur = req.platform === 'youtube' ? stateYtAuth : stateXAuth
-      const id = label.toLowerCase().replace(/[^a-z0-9]/g, '') || 'acct'
+      const browser = !('cookieText' in req)
+      const again = 'profileId' in req ? cur.profiles.find((p) => p.profileId === req.profileId) : undefined
+      const label = again?.label ?? ('accountLabel' in req ? req.accountLabel.trim() || 'Main' : `Account ${cur.profiles.length + 1}`)
+      const id = again?.profileId ?? (label.toLowerCase().replace(/[^a-z0-9]/g, '') || 'acct')
       const profiles = cur.profiles.some((p) => p.profileId === id)
-        ? cur.profiles.map((p) => ({ ...p, isActive: p.profileId === id }))
-        : [...cur.profiles.map((p) => ({ ...p, isActive: false })), { profileId: id, platform: req.platform, label, dpapiFileName: `${id}.dpapi`, sabrOnly: false, isActive: true, createdAtUtc: new Date().toISOString(), updatedAtUtc: new Date().toISOString() }]
+        ? cur.profiles.map((p) => ({ ...p, isActive: p.profileId === id, sessionState: p.profileId === id && browser ? ('ready' as const) : p.sessionState }))
+        : [...cur.profiles.map((p) => ({ ...p, isActive: false })), mockAccount({ profileId: id, platform: req.platform, label, isActive: true, displayName: browser ? label : null, source: browser ? 'browser' : 'imported', sessionState: browser ? 'ready' : 'imported', lastRenewedAtUtc: browser ? new Date().toISOString() : null })]
       const next: AccountAuthStatus = { ...cur, activeProfileId: id, hasSavedCookie: true, cookieCount: 34, hasValidAuthMarker: true, updatedAtText: new Date().toISOString(), profiles }
       if (req.platform === 'youtube') stateYtAuth = next
       else stateXAuth = next
-      return { status: next, importResult: { success: true, profileId: id, importedCookieCount: 34, errorCode: null, errorDetail: null } } satisfies AuthOperationResponse as TRes
+      return { status: next, importResult: { success: true, profileId: id, importedCookieCount: 34, errorCode: null, errorDetail: null }, nextStep: null } satisfies AuthOperationResponse as TRes
     }
 
     case 'auth.switch_profile': {
@@ -693,7 +711,30 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       const next: AccountAuthStatus = { ...cur, activeProfileId: req.profileId, profiles: cur.profiles.map((p) => ({ ...p, isActive: p.profileId === req.profileId })) }
       if (req.platform === 'youtube') stateYtAuth = next
       else stateXAuth = next
-      return { status: next, importResult: null } satisfies AuthOperationResponse as TRes
+      return { status: next, importResult: null, nextStep: null } satisfies AuthOperationResponse as TRes
+    }
+
+    case 'auth.renew_profile': {
+      const req = payload as RenewAccountProfileRequest
+      const cur = req.platform === 'youtube' ? stateYtAuth : stateXAuth
+      const next: AccountAuthStatus = { ...cur, profiles: cur.profiles.map((p) => (p.profileId === req.profileId && p.sessionState === 'ready' ? { ...p, lastRenewedAtUtc: new Date().toISOString() } : p)) }
+      if (req.platform === 'youtube') stateYtAuth = next
+      else stateXAuth = next
+      return { status: next, importResult: null, nextStep: null } satisfies AuthOperationResponse as TRes
+    }
+
+    case 'auth.delete_profile':
+    case 'auth.rename_profile': {
+      const req = payload as DeleteAccountProfileRequest | RenameAccountProfileRequest
+      const cur = req.platform === 'youtube' ? stateYtAuth : stateXAuth
+      const profiles = 'label' in req
+        ? cur.profiles.map((p) => (p.profileId === req.profileId ? { ...p, label: req.label.trim() || p.displayName || p.label } : p))
+        : cur.profiles.filter((p) => p.profileId !== req.profileId)
+      const active = profiles.find((p) => p.isActive) ?? profiles[0]
+      const next: AccountAuthStatus = { ...cur, profiles, activeProfileId: active?.profileId ?? null, hasSavedCookie: active !== undefined, hasValidAuthMarker: active !== undefined }
+      if (req.platform === 'youtube') stateYtAuth = next
+      else stateXAuth = next
+      return { status: next, importResult: null, nextStep: null } satisfies AuthOperationResponse as TRes
     }
 
     case 'auth.set_sabr': {
@@ -702,7 +743,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       const next: AccountAuthStatus = { ...cur, sabrOnly: req.sabrOnly, profiles: cur.profiles.map((p) => (p.profileId === req.profileId ? { ...p, sabrOnly: req.sabrOnly } : p)) }
       if (req.platform === 'youtube') stateYtAuth = next
       else stateXAuth = next
-      return { status: next, importResult: null } satisfies AuthOperationResponse as TRes
+      return { status: next, importResult: null, nextStep: null } satisfies AuthOperationResponse as TRes
     }
 
     case 'gatekeeper.resume': {

@@ -84,6 +84,9 @@ public sealed class DownloadEngine : IAsyncDisposable
         _dispatcherTask = Task.Run(() => DispatchLoopAsync(_shutdownCts.Token));
     }
 
+    /// <summary>Renews dead account sessions. Without it, a dead session is only reported.</summary>
+    public AccountSessionManager? Sessions { get; init; }
+
     public event Action<TaskRecord>? TaskUpdated;
 
     internal Func<string, IReadOnlyList<string>, string, Action<string>?, Action<ManagedProcessController>?, CancellationToken, Task<ProcessRunResult>>? DownloadRunnerOverride { get; set; }
@@ -725,6 +728,13 @@ public sealed class DownloadEngine : IAsyncDisposable
             return (false, existing, target.RejectionCode ?? "Invalid task URL.");
         }
 
+        if (forceClearGuestOverride)
+        {
+            // Retry uses the account chosen now: switching accounts is how a members-only or sign-in failure is fixed.
+            AccountPlatformKind platform = target.Platform == PlatformKind.Twitter ? AccountPlatformKind.X : AccountPlatformKind.YouTube;
+            intent = intent with { AccountProfileId = (await _auth.GetActiveProfileAsync(platform, ct).ConfigureAwait(false))?.ProfileId };
+        }
+
         TaskRecord queued = existing with
         {
             NormalizedUrl = target.NormalizedUrl,
@@ -735,6 +745,8 @@ public sealed class DownloadEngine : IAsyncDisposable
             EtaSeconds = null,
             DownloadedBytes = resetProgress ? null : existing.DownloadedBytes,
             TotalBytes = resetProgress ? null : existing.TotalBytes,
+            TotalBytesIsEstimate = !resetProgress && existing.TotalBytesIsEstimate,
+            Streams = null,
             EffectiveIntentJson = JsonSerializer.Serialize(intent, AppJsonContext.Default.EffectiveIntent),
             DiagnosisJson = null,
             FailureLogPath = null,
@@ -902,7 +914,13 @@ public sealed class DownloadEngine : IAsyncDisposable
             AccountPlatformKind cookiePlatform = work.Target.Platform == PlatformKind.Twitter
                 ? AccountPlatformKind.X
                 : AccountPlatformKind.YouTube;
-            ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, work.Intent.ForceGuestMode, ct).ConfigureAwait(false);
+            ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, work.Intent.ForceGuestMode, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
+
+            if (authState.BoundAccountMissing)
+            {
+                await PersistStateAsync(exec, TaskStatusKind.AttentionNeeded, "account_removed").ConfigureAwait(false);
+                return;
+            }
 
             CanonicalMedia? media = work.Media;
             ExecutionPlan? plan = work.Plan;
@@ -930,8 +948,9 @@ public sealed class DownloadEngine : IAsyncDisposable
                     bypassCache: false,
                     flowId: runId,
                     forceGuestMode: work.Intent.ForceGuestMode,
+                    accountProfileId: work.Intent.AccountProfileId,
                     ct: ct).ConfigureAwait(false);
-                authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, work.Intent.ForceGuestMode, ct).ConfigureAwait(false);
+                authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, work.Intent.ForceGuestMode, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
                 bool potReadyForPlan = work.Target.Platform != PlatformKind.Youtube
                     || (settings.PotEnabled && _pot.IsReadyAndUsable);
                 RuntimeCapabilities caps = new(
@@ -1000,6 +1019,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                             ActiveStreamKind = tracker.InitialStreamKind,
                             ActiveStreamIndex = tracker.InitialStreamIndex,
                             ActiveStreamTotal = tracker.InitialStreamTotal,
+                            Streams = tracker.SnapshotStreams(),
                             ActivePostProcessKind = null,
                         };
                     }
@@ -1023,317 +1043,350 @@ public sealed class DownloadEngine : IAsyncDisposable
                 }
                 else
                 {
-                    bool potReady = work.Target.Platform == PlatformKind.Youtube && settings.PotEnabled
-                        && await _pot.EnsureStartedAsync(ct: ct).ConfigureAwait(false);
-                    authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, work.Intent.ForceGuestMode, ct).ConfigureAwait(false);
-                    (CookieRunfileLease? cookieLease, _) = await _auth.LeaseWritableCookieRunfileAsync(
-                        cookiePlatform,
-                        ct,
-                        forceGuest: authState.IsEffectiveGuest).ConfigureAwait(false);
-                    using CookieRunfileLease? leaseGuard = cookieLease;
-
-                    IReadOnlyList<string> args = DownloadCommandBuilder.BuildDownloadArguments(
-                        work.Target,
-                        plan,
-                        settings,
-                        _paths,
-                        _toolchain,
-                        staging,
-                        _pot.BaseUrl,
-                        potReady,
-                        authState.EffectiveSabrOnly,
-                        cookieLease?.FilePath,
-                        _pot.RunningVersion,
-                        _auth.Sabr.Policy,
-                        filenameTemplateOverride: work.Intent.FilenameTemplate);
-
-                    _observability.Log(
-                        TraceLogLevel.Info,
-                        "download.start",
-                        CustomArgsSanitizer.FormatRedactedCommandPreview("yt-dlp.exe", args),
-                        taskId: work.InitialRecord.Id,
-                        runId: runId);
-
-                    double? expectedClipSec = plan.Clip is { Enabled: true, StartSeconds: not null, EndSeconds: not null }
-                        ? Math.Max(0.1, plan.Clip.EndSeconds.Value - plan.Clip.StartSeconds.Value)
-                        : null;
-
-                    string? reportedPrimaryPath = null;
-                    long lastEmitTicks = 0;
-
-                    void HandleOutputLine(string line)
+                    // Runs twice at most: again after yt-dlp found the account session dead and it was renewed.
+                    bool sessionRenewed = false;
+                    while (true)
                     {
-                        if (ct.IsCancellationRequested)
-                        {
-                            return;
-                        }
+                        bool potReady = work.Target.Platform == PlatformKind.Youtube && settings.PotEnabled
+                            && await _pot.EnsureStartedAsync(ct: ct).ConfigureAwait(false);
+                        authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, work.Intent.ForceGuestMode, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
+                        (CookieRunfileLease? cookieLease, _) = await _auth.LeaseWritableCookieRunfileAsync(
+                            cookiePlatform,
+                            ct,
+                            forceGuest: authState.IsEffectiveGuest,
+                            boundProfileId: work.Intent.AccountProfileId).ConfigureAwait(false);
+                        using CookieRunfileLease? leaseGuard = cookieLease;
 
-                        DownloadProgressUpdate? prog = DownloadCommandBuilder.TryParseProgressLine(line, expectedClipSec);
-                        if (prog is not null)
-                        {
-                            TaskRecord? emitSnapshot = null;
-                            bool forceEmit = false;
-
-                            if (string.Equals(prog.Stage, "postprocess", StringComparison.Ordinal))
-                            {
-                                bool isFinished = string.Equals(prog.PostProcessStatus, "finished", StringComparison.OrdinalIgnoreCase);
-                                PostProcessProgressSnapshot ppSnap = tracker.ObservePostProcess(prog.PostProcessKind, isFinished);
-
-                                lock (exec.StateLock)
-                                {
-                                    if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
-                                    {
-                                        return;
-                                    }
-
-                                    if (ppSnap.IsPreDownloadAuxiliary)
-                                    {
-                                        forceEmit = exec.CurrentRecord.Status != TaskStatusKind.Downloading
-                                            || exec.CurrentRecord.ActiveStreamKind != ppSnap.StreamKind;
-                                        exec.CurrentRecord = exec.CurrentRecord with
-                                        {
-                                            Status = TaskStatusKind.Downloading,
-                                            ActiveStreamKind = ppSnap.StreamKind,
-                                            ActiveStreamIndex = null,
-                                            ActiveStreamTotal = null,
-                                            ActivePostProcessKind = null,
-                                            ProgressRatio = ppSnap.GlobalRatio,
-                                            SpeedBytesPerSec = null,
-                                            EtaSeconds = null,
-                                            UpdatedAtMs = NowMs(),
-                                        };
-                                    }
-                                    else
-                                    {
-                                        TaskPostProcessKind? ppKind = prog.PostProcessKind
-                                            ?? exec.CurrentRecord.ActivePostProcessKind
-                                            ?? ppSnap.PostProcessKind;
-                                        forceEmit = exec.CurrentRecord.Status != TaskStatusKind.PostProcessing
-                                            || exec.CurrentRecord.ActivePostProcessKind != ppKind;
-                                        exec.CurrentRecord = exec.CurrentRecord with
-                                        {
-                                            Status = TaskStatusKind.PostProcessing,
-                                            ActiveStreamKind = null,
-                                            ActiveStreamIndex = null,
-                                            ActiveStreamTotal = null,
-                                            ActivePostProcessKind = ppKind,
-                                            ProgressRatio = ppSnap.GlobalRatio,
-                                            SpeedBytesPerSec = null,
-                                            EtaSeconds = null,
-                                            UpdatedAtMs = NowMs(),
-                                        };
-                                    }
-
-                                    long nowTicks = Stopwatch.GetTimestamp();
-                                    if (forceEmit || (nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
-                                    {
-                                        lastEmitTicks = nowTicks;
-                                        emitSnapshot = exec.CurrentRecord;
-                                    }
-                                }
-                            }
-                            else if (string.Equals(prog.Stage, "clipping", StringComparison.Ordinal))
-                            {
-                                double nextRatio = tracker.UpdateClipping(prog.Ratio);
-                                lock (exec.StateLock)
-                                {
-                                    if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
-                                    {
-                                        return;
-                                    }
-
-                                    exec.CurrentRecord = exec.CurrentRecord with
-                                    {
-                                        Status = TaskStatusKind.Downloading,
-                                        ActivePostProcessKind = null,
-                                        SpeedBytesPerSec = null,
-                                        EtaSeconds = null,
-                                        ProgressRatio = nextRatio,
-                                        UpdatedAtMs = NowMs(),
-                                    };
-                                    long nowTicks = Stopwatch.GetTimestamp();
-                                    if ((nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
-                                    {
-                                        lastEmitTicks = nowTicks;
-                                        emitSnapshot = exec.CurrentRecord;
-                                    }
-                                }
-                            }
-                            else
-                            {
-                                StreamProgressSnapshot snap = tracker.ObserveDownload(prog);
-                                bool isStreamFinished = string.Equals(prog.Stage, "postprocessing", StringComparison.Ordinal);
-                                bool isAuxiliaryPreStream = snap.StreamKind is TaskStreamKind.Subtitle or TaskStreamKind.Cover && tracker.HasPrimaryMedia;
-
-                                lock (exec.StateLock)
-                                {
-                                    if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
-                                    {
-                                        return;
-                                    }
-
-                                    if (isAuxiliaryPreStream)
-                                    {
-                                        TaskStreamKind? displayKind = isStreamFinished ? tracker.InitialStreamKind : snap.StreamKind;
-                                        forceEmit = isStreamFinished
-                                            || exec.CurrentRecord.Status != TaskStatusKind.Downloading
-                                            || exec.CurrentRecord.ActiveStreamKind != displayKind;
-                                        exec.CurrentRecord = exec.CurrentRecord with
-                                        {
-                                            Status = TaskStatusKind.Downloading,
-                                            ActiveStreamKind = displayKind,
-                                            ActiveStreamIndex = null,
-                                            ActiveStreamTotal = null,
-                                            ActivePostProcessKind = null,
-                                            ProgressRatio = snap.GlobalRatio,
-                                            SpeedBytesPerSec = null,
-                                            EtaSeconds = null,
-                                            UpdatedAtMs = NowMs(),
-                                        };
-                                    }
-                                    else
-                                    {
-                                        bool allPrimaryFinished = isStreamFinished && tracker.IsPrimaryMediaCompleted;
-                                        double? effectiveSpeed = allPrimaryFinished ? null : snap.SpeedBytesPerSec;
-                                        int? effectiveEta = allPrimaryFinished ? null : snap.EtaSeconds;
-                                        bool gainedLiveTelemetry =
-                                            (exec.CurrentRecord.SpeedBytesPerSec is not > 0 && effectiveSpeed is > 0)
-                                            || (exec.CurrentRecord.EtaSeconds is null && effectiveEta is not null);
-                                        forceEmit = isStreamFinished
-                                            || gainedLiveTelemetry
-                                            || exec.CurrentRecord.Status != TaskStatusKind.Downloading
-                                            || exec.CurrentRecord.ActiveStreamKind != snap.StreamKind
-                                            || exec.CurrentRecord.ActiveStreamIndex != snap.StreamIndex
-                                            || exec.CurrentRecord.ActiveStreamTotal != snap.StreamTotal;
-                                        exec.CurrentRecord = exec.CurrentRecord with
-                                        {
-                                            Status = TaskStatusKind.Downloading,
-                                            ActiveStreamKind = snap.StreamKind,
-                                            ActiveStreamIndex = snap.StreamIndex,
-                                            ActiveStreamTotal = snap.StreamTotal,
-                                            ActivePostProcessKind = null,
-                                            ProgressRatio = snap.GlobalRatio,
-                                            SpeedBytesPerSec = effectiveSpeed,
-                                            EtaSeconds = effectiveEta,
-                                            DownloadedBytes = snap.DownloadedBytes,
-                                            TotalBytes = snap.TotalBytes,
-                                            UpdatedAtMs = NowMs(),
-                                        };
-                                    }
-
-                                    long nowTicks = Stopwatch.GetTimestamp();
-                                    if (forceEmit || (nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
-                                    {
-                                        lastEmitTicks = nowTicks;
-                                        emitSnapshot = exec.CurrentRecord;
-                                    }
-                                }
-                            }
-
-                            if (emitSnapshot is not null)
-                            {
-                                NotifyUpdated(emitSnapshot);
-                            }
-
-                            return;
-                        }
-
-                        string trimmed = line.Trim();
-                        if (!trimmed.StartsWith('[') && !trimmed.StartsWith("WARNING:", StringComparison.OrdinalIgnoreCase) &&
-                            !trimmed.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase) && File.Exists(trimmed))
-                        {
-                            reportedPrimaryPath = trimmed;
-                        }
-                    }
-
-                    void HandleControllerCreated(ManagedProcessController ctrl)
-                    {
-                        lock (exec.StateLock)
-                        {
-                            exec.ProcessController = ctrl;
-                            exec.Process = ctrl.Process;
-                        }
-                    }
-
-                    ProcessRunResult res = DownloadRunnerOverride is not null
-                        ? await DownloadRunnerOverride(
-                            _toolchain.GetYtDlpPath(),
-                            args,
-                            staging.PayloadDir,
-                            HandleOutputLine,
-                            HandleControllerCreated,
-                            ct).ConfigureAwait(false)
-                        : await ManagedProcessRunner.RunStreamingAsync(
-                            _toolchain.GetYtDlpPath(),
-                            args,
-                            staging.PayloadDir,
+                        IReadOnlyList<string> args = DownloadCommandBuilder.BuildDownloadArguments(
+                            work.Target,
+                            plan,
+                            settings,
                             _paths,
-                            onLineReceived: HandleOutputLine,
-                            onProcessStarted: proc =>
-                            {
-                                lock (exec.StateLock)
-                                {
-                                    exec.Process = proc;
-                                }
-                            },
-                            ct: ct,
-                            onControllerCreated: HandleControllerCreated).ConfigureAwait(false);
+                            _toolchain,
+                            staging,
+                            _pot.BaseUrl,
+                            potReady,
+                            authState.EffectiveSabrOnly,
+                            cookieLease?.FilePath,
+                            _pot.RunningVersion,
+                            _auth.Sabr.Policy,
+                            filenameTemplateOverride: work.Intent.FilenameTemplate);
 
-                    lock (exec.StateLock)
-                    {
-                        exec.ProcessController = null;
-                        exec.Process = null;
-                    }
+                        _observability.Log(
+                            TraceLogLevel.Info,
+                            "download.start",
+                            CustomArgsSanitizer.FormatRedactedCommandPreview("yt-dlp.exe", args),
+                            taskId: work.InitialRecord.Id,
+                            runId: runId);
 
-                    if (res.Cancelled)
-                    {
-                        await HandleCancellationOrPauseAsync(exec, staging, shutdownToken).ConfigureAwait(false);
-                        return;
-                    }
+                        double? expectedClipSec = plan.Clip is { Enabled: true, StartSeconds: not null, EndSeconds: not null }
+                            ? Math.Max(0.1, plan.Clip.EndSeconds.Value - plan.Clip.StartSeconds.Value)
+                            : null;
 
-                    candidates = staging.DiscoverPayloadArtifacts(reportedPrimaryPath).ToList();
-                    if (res.ExitCode != 0)
-                    {
-                        bool avLockedPass = StagingTransaction.PassesPartialCompletionHeuristic(
-                            candidates,
-                            exec.CurrentRecord.TotalBytes,
-                            exemptSizeRatio: plan.DeliveryMode == DeliveryMode.AudioOnly || plan.Clip.Enabled);
-                        if (!avLockedPass)
+                        string? reportedPrimaryPath = null;
+                        long lastEmitTicks = 0;
+
+                        void HandleOutputLine(string line)
                         {
-                            string rawLog = string.Join('\n', res.OutputLines);
-                            DiagnosticRuntimeContext diagCtx = new(
-                                IsEffectiveGuest: authState.IsEffectiveGuest,
-                                IsTemporaryGuestMode: authState.IsTemporaryGuestMode,
-                                HasSavedAccount: authState.SavedProfile is not null,
-                                HasEffectiveProxy: EffectiveProxyDetector.HasEffectiveProxy(settings));
-                            DiagnosisResult diag = _diagnostics.Diagnose(res.ExitCode, rawLog, phase: "download", runtimeContext: diagCtx);
-                            if (diag.Code == "rate_limited_429")
+                            if (ct.IsCancellationRequested)
                             {
-                                _gatekeeper.TripRateLimitPause();
+                                return;
                             }
 
-                            string logPath = _observability.PersistFailureTaskLog(work.InitialRecord.Id, runId, rawLog);
-                            TaskStatusKind failStatus = diag.Severity == DiagnosticSeverityKind.Recoverable
-                                ? TaskStatusKind.AttentionNeeded
-                                : TaskStatusKind.Failed;
-                            _observability.Log(
-                                failStatus == TaskStatusKind.AttentionNeeded ? TraceLogLevel.Warning : TraceLogLevel.Error,
-                                "download.failed",
-                                $"[exit={res.ExitCode}][{diag.Code}] {ObservabilityService.ExtractCompactErrorSummary(rawLog)}",
-                                taskId: work.InitialRecord.Id,
-                                runId: runId);
+                            DownloadProgressUpdate? prog = DownloadCommandBuilder.TryParseProgressLine(line, expectedClipSec);
+                            if (prog is not null)
+                            {
+                                TaskRecord? emitSnapshot = null;
+                                bool forceEmit = false;
+
+                                if (string.Equals(prog.Stage, "postprocess", StringComparison.Ordinal))
+                                {
+                                    bool isFinished = string.Equals(prog.PostProcessStatus, "finished", StringComparison.OrdinalIgnoreCase);
+                                    PostProcessProgressSnapshot ppSnap = tracker.ObservePostProcess(prog.PostProcessKind, isFinished);
+
+                                    lock (exec.StateLock)
+                                    {
+                                        if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
+                                        {
+                                            return;
+                                        }
+
+                                        if (ppSnap.IsPreDownloadAuxiliary)
+                                        {
+                                            forceEmit = exec.CurrentRecord.Status != TaskStatusKind.Downloading
+                                                || exec.CurrentRecord.ActiveStreamKind != ppSnap.StreamKind;
+                                            exec.CurrentRecord = exec.CurrentRecord with
+                                            {
+                                                Status = TaskStatusKind.Downloading,
+                                                ActiveStreamKind = ppSnap.StreamKind,
+                                                ActiveStreamIndex = null,
+                                                ActiveStreamTotal = null,
+                                                ActivePostProcessKind = null,
+                                                ProgressRatio = ppSnap.GlobalRatio,
+                                                SpeedBytesPerSec = null,
+                                                EtaSeconds = null,
+                                                UpdatedAtMs = NowMs(),
+                                            };
+                                        }
+                                        else
+                                        {
+                                            TaskPostProcessKind? ppKind = tracker.ToDisplayedPostProcessKind(prog.PostProcessKind, exec.CurrentRecord.ActivePostProcessKind)
+                                                ?? exec.CurrentRecord.ActivePostProcessKind
+                                                ?? ppSnap.PostProcessKind;
+                                            forceEmit = exec.CurrentRecord.Status != TaskStatusKind.PostProcessing
+                                                || exec.CurrentRecord.ActivePostProcessKind != ppKind;
+                                            exec.CurrentRecord = exec.CurrentRecord with
+                                            {
+                                                Status = TaskStatusKind.PostProcessing,
+                                                ActiveStreamKind = null,
+                                                ActiveStreamIndex = null,
+                                                ActiveStreamTotal = null,
+                                                ActivePostProcessKind = ppKind,
+                                                ProgressRatio = ppSnap.GlobalRatio,
+                                                SpeedBytesPerSec = null,
+                                                EtaSeconds = null,
+                                                UpdatedAtMs = NowMs(),
+                                            };
+                                        }
+
+                                        long nowTicks = Stopwatch.GetTimestamp();
+                                        if (forceEmit || (nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
+                                        {
+                                            lastEmitTicks = nowTicks;
+                                            emitSnapshot = exec.CurrentRecord;
+                                        }
+                                    }
+                                }
+                                else if (string.Equals(prog.Stage, "clipping", StringComparison.Ordinal))
+                                {
+                                    double nextRatio = tracker.UpdateClipping(prog.Ratio);
+                                    lock (exec.StateLock)
+                                    {
+                                        if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
+                                        {
+                                            return;
+                                        }
+
+                                        exec.CurrentRecord = exec.CurrentRecord with
+                                        {
+                                            Status = TaskStatusKind.Downloading,
+                                            ActivePostProcessKind = null,
+                                            SpeedBytesPerSec = null,
+                                            EtaSeconds = null,
+                                            ProgressRatio = nextRatio,
+                                            UpdatedAtMs = NowMs(),
+                                        };
+                                        long nowTicks = Stopwatch.GetTimestamp();
+                                        if ((nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
+                                        {
+                                            lastEmitTicks = nowTicks;
+                                            emitSnapshot = exec.CurrentRecord;
+                                        }
+                                    }
+                                }
+                                else
+                                {
+                                    StreamProgressSnapshot snap = tracker.ObserveDownload(prog);
+                                    bool isStreamFinished = string.Equals(prog.Stage, "postprocessing", StringComparison.Ordinal);
+                                    bool isAuxiliaryPreStream = snap.StreamKind is TaskStreamKind.Subtitle or TaskStreamKind.Cover && tracker.HasPrimaryMedia;
+
+                                    lock (exec.StateLock)
+                                    {
+                                        if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
+                                        {
+                                            return;
+                                        }
+
+                                        if (isAuxiliaryPreStream)
+                                        {
+                                            TaskStreamKind? displayKind = isStreamFinished ? tracker.InitialStreamKind : snap.StreamKind;
+                                            forceEmit = isStreamFinished
+                                                || exec.CurrentRecord.Status != TaskStatusKind.Downloading
+                                                || exec.CurrentRecord.ActiveStreamKind != displayKind;
+                                            exec.CurrentRecord = exec.CurrentRecord with
+                                            {
+                                                Status = TaskStatusKind.Downloading,
+                                                ActiveStreamKind = displayKind,
+                                                ActiveStreamIndex = null,
+                                                ActiveStreamTotal = null,
+                                                ActivePostProcessKind = null,
+                                                ProgressRatio = snap.GlobalRatio,
+                                                SpeedBytesPerSec = null,
+                                                EtaSeconds = null,
+                                                UpdatedAtMs = NowMs(),
+                                            };
+                                        }
+                                        else
+                                        {
+                                            bool allPrimaryFinished = isStreamFinished && tracker.IsPrimaryMediaCompleted;
+                                            double? effectiveSpeed = allPrimaryFinished ? null : snap.SpeedBytesPerSec;
+                                            int? effectiveEta = allPrimaryFinished ? null : snap.EtaSeconds;
+                                            bool gainedLiveTelemetry =
+                                                (exec.CurrentRecord.SpeedBytesPerSec is not > 0 && effectiveSpeed is > 0)
+                                                || (exec.CurrentRecord.EtaSeconds is null && effectiveEta is not null);
+                                            forceEmit = isStreamFinished
+                                                || gainedLiveTelemetry
+                                                || exec.CurrentRecord.Status != TaskStatusKind.Downloading
+                                                || exec.CurrentRecord.ActiveStreamKind != snap.StreamKind
+                                                || exec.CurrentRecord.ActiveStreamIndex != snap.StreamIndex
+                                                || exec.CurrentRecord.ActiveStreamTotal != snap.StreamTotal;
+                                            exec.CurrentRecord = exec.CurrentRecord with
+                                            {
+                                                Status = TaskStatusKind.Downloading,
+                                                ActiveStreamKind = snap.StreamKind,
+                                                ActiveStreamIndex = snap.StreamIndex,
+                                                ActiveStreamTotal = snap.StreamTotal,
+                                                ActivePostProcessKind = null,
+                                                ProgressRatio = snap.GlobalRatio,
+                                                SpeedBytesPerSec = effectiveSpeed,
+                                                EtaSeconds = effectiveEta,
+                                                DownloadedBytes = snap.DownloadedBytes,
+                                                TotalBytes = snap.TotalBytes,
+                                                TotalBytesIsEstimate = snap.TotalBytesIsEstimate,
+                                                Streams = snap.Streams,
+                                                UpdatedAtMs = NowMs(),
+                                            };
+                                        }
+
+                                        long nowTicks = Stopwatch.GetTimestamp();
+                                        if (forceEmit || (nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
+                                        {
+                                            lastEmitTicks = nowTicks;
+                                            emitSnapshot = exec.CurrentRecord;
+                                        }
+                                    }
+                                }
+
+                                if (emitSnapshot is not null)
+                                {
+                                    NotifyUpdated(emitSnapshot);
+                                }
+
+                                return;
+                            }
+
+                            string trimmed = line.Trim();
+                            if (!trimmed.StartsWith('[') && !trimmed.StartsWith("WARNING:", StringComparison.OrdinalIgnoreCase) &&
+                                !trimmed.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase) && File.Exists(trimmed))
+                            {
+                                reportedPrimaryPath = trimmed;
+                            }
+                        }
+
+                        void HandleControllerCreated(ManagedProcessController ctrl)
+                        {
                             lock (exec.StateLock)
                             {
-                                exec.CurrentRecord = exec.CurrentRecord with
-                                {
-                                    DiagnosisJson = JsonSerializer.Serialize(diag, AppJsonContext.Default.DiagnosisResult),
-                                    FailureLogPath = logPath,
-                                };
+                                exec.ProcessController = ctrl;
+                                exec.Process = ctrl.Process;
                             }
+                        }
 
-                            await PersistStateAsync(exec, failStatus, diag.Code).ConfigureAwait(false);
+                        ProcessRunResult res = DownloadRunnerOverride is not null
+                            ? await DownloadRunnerOverride(
+                                _toolchain.GetYtDlpPath(),
+                                args,
+                                staging.PayloadDir,
+                                HandleOutputLine,
+                                HandleControllerCreated,
+                                ct).ConfigureAwait(false)
+                            : await ManagedProcessRunner.RunStreamingAsync(
+                                _toolchain.GetYtDlpPath(),
+                                args,
+                                staging.PayloadDir,
+                                _paths,
+                                onLineReceived: HandleOutputLine,
+                                onProcessStarted: proc =>
+                                {
+                                    lock (exec.StateLock)
+                                    {
+                                        exec.Process = proc;
+                                    }
+                                },
+                                ct: ct,
+                                onControllerCreated: HandleControllerCreated).ConfigureAwait(false);
+
+                        lock (exec.StateLock)
+                        {
+                            exec.ProcessController = null;
+                            exec.Process = null;
+                        }
+
+                        if (res.Cancelled)
+                        {
+                            await HandleCancellationOrPauseAsync(exec, staging, shutdownToken).ConfigureAwait(false);
                             return;
                         }
+
+                        candidates = staging.DiscoverPayloadArtifacts(reportedPrimaryPath).ToList();
+                        if (res.ExitCode != 0)
+                        {
+                            bool avLockedPass = StagingTransaction.PassesPartialCompletionHeuristic(
+                                candidates,
+                                exec.CurrentRecord.TotalBytes,
+                                exemptSizeRatio: plan.DeliveryMode == DeliveryMode.AudioOnly || plan.Clip.Enabled);
+                            if (!avLockedPass)
+                            {
+                                bool sessionDead = AccountSessionManager.IsSessionDead(cookieLease, res.OutputLines);
+                                if (sessionDead && !sessionRenewed && Sessions is not null)
+                                {
+                                    // Gives the account back first: the renewal needs it.
+                                    cookieLease!.Dispose();
+                                    if (await Sessions.RecoverAsync(cookieLease, ct).ConfigureAwait(false))
+                                    {
+                                        sessionRenewed = true;
+                                        _observability.Log(
+                                            TraceLogLevel.Info,
+                                            "download.auth",
+                                            $"Task {work.InitialRecord.Id}: account session renewed; running once more.",
+                                            taskId: work.InitialRecord.Id,
+                                            runId: runId);
+                                        continue;
+                                    }
+                                }
+
+                                string rawLog = string.Join('\n', res.OutputLines);
+                                DiagnosticRuntimeContext diagCtx = new(
+                                    IsEffectiveGuest: authState.IsEffectiveGuest,
+                                    IsTemporaryGuestMode: authState.IsTemporaryGuestMode,
+                                    HasSavedAccount: authState.SavedProfile is not null,
+                                    HasEffectiveProxy: EffectiveProxyDetector.HasEffectiveProxy(settings));
+                                DiagnosisResult diag = _diagnostics.Diagnose(res.ExitCode, rawLog, phase: "download", runtimeContext: diagCtx);
+                                if (sessionDead)
+                                {
+                                    diag = _diagnostics.DiagnoseDeadSession(diag, diagCtx);
+                                }
+
+                                if (diag.Code == "rate_limited_429")
+                                {
+                                    _gatekeeper.TripRateLimitPause();
+                                }
+
+                                string logPath = _observability.PersistFailureTaskLog(work.InitialRecord.Id, runId, rawLog);
+                                TaskStatusKind failStatus = diag.Severity == DiagnosticSeverityKind.Recoverable
+                                    ? TaskStatusKind.AttentionNeeded
+                                    : TaskStatusKind.Failed;
+                                _observability.Log(
+                                    failStatus == TaskStatusKind.AttentionNeeded ? TraceLogLevel.Warning : TraceLogLevel.Error,
+                                    "download.failed",
+                                    $"[exit={res.ExitCode}][{diag.Code}] {ObservabilityService.ExtractCompactErrorSummary(rawLog)}",
+                                    taskId: work.InitialRecord.Id,
+                                    runId: runId);
+                                lock (exec.StateLock)
+                                {
+                                    exec.CurrentRecord = exec.CurrentRecord with
+                                    {
+                                        DiagnosisJson = JsonSerializer.Serialize(diag, AppJsonContext.Default.DiagnosisResult),
+                                        FailureLogPath = logPath,
+                                    };
+                                }
+
+                                await PersistStateAsync(exec, failStatus, diag.Code).ConfigureAwait(false);
+                                return;
+                            }
+                        }
+
+                        break;
                     }
                 }
 
@@ -1362,6 +1415,25 @@ public sealed class DownloadEngine : IAsyncDisposable
                     SourceUrl: media?.Summary.CanonicalUrl ?? work.Target.NormalizedUrl,
                     VideoId: media?.Summary.MediaId ?? work.Target.VideoId);
 
+                void ShowPostProcessStep(TaskPostProcessKind step)
+                {
+                    TaskRecord shown;
+                    lock (exec.StateLock)
+                    {
+                        if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence
+                            || exec.CurrentRecord.Status != TaskStatusKind.PostProcessing
+                            || exec.CurrentRecord.ActivePostProcessKind == step)
+                        {
+                            return;
+                        }
+
+                        exec.CurrentRecord = exec.CurrentRecord with { ActivePostProcessKind = step, UpdatedAtMs = NowMs() };
+                        shown = exec.CurrentRecord;
+                    }
+
+                    NotifyUpdated(shown);
+                }
+
                 PostProcessOutcome postOutcome = await _postProcessor.ExecuteAsync(
                     plan,
                     staging,
@@ -1370,7 +1442,8 @@ public sealed class DownloadEngine : IAsyncDisposable
                     ct,
                     fallbackThumbnails: media?.Thumbnails,
                     filenameTemplate: work.Intent.FilenameTemplate,
-                    allowCandidateFallback: work.Intent.Cover is CoverSelectionAuto).ConfigureAwait(false);
+                    allowCandidateFallback: work.Intent.Cover is CoverSelectionAuto,
+                    onStep: ShowPostProcessStep).ConfigureAwait(false);
 
                 if (plan.DeliveryMode == DeliveryMode.CoverOnly && postOutcome.FinalCandidates.Count == 0 && work.Media is not null)
                 {
@@ -1386,6 +1459,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                         bypassCache: true,
                         flowId: runId,
                         forceGuestMode: work.Intent.ForceGuestMode,
+                        accountProfileId: work.Intent.AccountProfileId,
                         ct: ct).ConfigureAwait(false);
                     bool potReadyRetry = work.Target.Platform != PlatformKind.Youtube
                         || (settings.PotEnabled && _pot.IsReadyAndUsable);
@@ -1433,6 +1507,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                     return;
                 }
 
+                ShowPostProcessStep(TaskPostProcessKind.MovingFiles);
                 IReadOnlyList<ArtifactManifestEntry> committed = staging.Commit(postOutcome.FinalCandidates);
                 if (postOutcome.Warnings.Count > 0)
                 {
@@ -1457,6 +1532,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                         ActivePostProcessKind = null,
                         CompletedAtMs = NowMs(),
                         Artifacts = committed,
+                        Streams = null,
                     };
                 }
 
@@ -1905,7 +1981,9 @@ public readonly record struct StreamProgressSnapshot(
     double? SpeedBytesPerSec = null,
     int? EtaSeconds = null,
     long? DownloadedBytes = null,
-    long? TotalBytes = null);
+    long? TotalBytes = null,
+    bool TotalBytesIsEstimate = false,
+    IReadOnlyList<TaskStreamProgress>? Streams = null);
 
 public readonly record struct PostProcessProgressSnapshot(
     bool IsPreDownloadAuxiliary,
@@ -1914,12 +1992,16 @@ public readonly record struct PostProcessProgressSnapshot(
     double GlobalRatio);
 
 /// <summary>
-/// Tracks per-stream download phases (video, audio 1..N, muxed, subtitle, cover) and maps per-stream
-/// ratios onto a single smooth monotonic task progress curve.
+/// Keeps separate books for every stream (video, audio 1..N, muxed, subtitle, cover) and reports their
+/// sums, so the task shows the same totals whether yt-dlp downloads the streams one after another or
+/// side by side with interleaved progress lines (SABR). The task ratio never moves backwards.
 /// </summary>
 public sealed class StreamDownloadTracker
 {
     public const double TelemetryHoldWindowSeconds = 8.0;
+
+    /// <summary>A stream that reported no speed for this long no longer adds to the combined speed.</summary>
+    private const double StreamSpeedFreshSeconds = 3.0;
 
     private static readonly HashSet<string> SubtitleExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -1943,7 +2025,6 @@ public sealed class StreamDownloadTracker
     private readonly bool _hasAudio;
     private readonly bool _hasSplitAudio;
     private readonly double _videoCeiling;
-    private readonly long _plannedAudioTotalBytes;
     private readonly List<string> _planAudioIds;
     private readonly HashSet<string> _planAudioIdSet;
     private readonly List<string> _seenAudioIds = [];
@@ -1951,20 +2032,16 @@ public sealed class StreamDownloadTracker
     private readonly DeliveryMode _deliveryMode;
     private readonly bool _extractAudio;
     private readonly bool _isPreciseClip;
+    private readonly bool _appWritesAfterDownload;
     private readonly Lock _telemetryLock = new();
     private double _maxRatio;
     private bool _videoFinished;
     private bool _primaryMediaCompleted;
-    private string? _activeStreamIdentity;
-    private long? _streamDownloadedBytes;
-    private long? _streamTotalBytes;
-    private bool _hasSampleAnchor;
-    private long _sampleAnchorBytes;
-    private long _sampleAnchorTicks;
-    private double? _emaSpeedBps;
+    private readonly List<StreamBook> _books = [];
+    private StreamBook? _lastLead;
+    private double? _heldSpeedBps;
     private bool _hasLastSpeedTick;
     private long _lastSpeedTicks;
-    private string? _lastEtaStreamIdentity;
     private int? _lastEtaSeconds;
     private bool _hasLastEtaTick;
     private long _lastEtaTicks;
@@ -1975,6 +2052,8 @@ public sealed class StreamDownloadTracker
         _deliveryMode = plan.DeliveryMode;
         _extractAudio = plan.CliSpec.ExtractAudio;
         _isPreciseClip = plan.Clip is { Enabled: true, Mode: ClipPrecisionMode.Precise };
+        _appWritesAfterDownload = plan.PostProcessSteps.Any(p => p.Owner
+            is ActionOwner.AppFfmpegLoudnorm or ActionOwner.AppAtomicParsley or ActionOwner.AppFfmpegMetadata or ActionOwner.AppAtlNet);
         _videoFormatId = plan.Video.SelectedFormatId;
         _planAudioIds = [.. plan.Audio.SelectedFormatIds];
         _planAudioIdSet = new HashSet<string>(_planAudioIds, StringComparer.OrdinalIgnoreCase);
@@ -1988,7 +2067,7 @@ public sealed class StreamDownloadTracker
         _hasAudio = plan.Audio.Enabled || _planAudioIds.Count > 0;
         _hasSplitAudio = _hasVideo && _hasAudio && !_videoHasBundledAudio;
         PostProcessCeiling = _hasSplitAudio ? 0.96 : 0.95;
-        (_videoCeiling, _plannedAudioTotalBytes) = ComputeSplitMetrics(selectedVideo, media, _planAudioIds, _hasSplitAudio, PostProcessCeiling);
+        _videoCeiling = ComputeVideoCeiling(selectedVideo, media, _planAudioIds, _hasSplitAudio, PostProcessCeiling);
         _maxRatio = Math.Clamp(initialProgressRatio, 0.0, PostProcessCeiling);
 
         int audioTotal = Math.Max(_planAudioIds.Count, _hasAudio ? 1 : 0);
@@ -2013,6 +2092,36 @@ public sealed class StreamDownloadTracker
         {
             InitialStreamKind = _videoHasBundledAudio ? TaskStreamKind.Muxed : TaskStreamKind.Video;
         }
+
+        if (_deliveryMode is not (DeliveryMode.SubtitleOnly or DeliveryMode.CoverOnly))
+        {
+            // A clip downloads only part of each stream, so the listed full sizes do not apply.
+            bool sizesApply = !plan.Clip.Enabled;
+            if (_hasVideo)
+            {
+                _books.Add(new StreamBook(
+                    _videoHasBundledAudio ? TaskStreamKind.Muxed : TaskStreamKind.Video,
+                    1,
+                    sizesApply ? selectedVideo?.SizeBytes : null,
+                    selectedVideo?.SizeKind == FileSizeKind.Exact));
+            }
+
+            if (_hasAudio && !_videoHasBundledAudio)
+            {
+                for (int i = 0; i < Math.Max(1, _planAudioIds.Count); i++)
+                {
+                    string? id = i < _planAudioIds.Count ? _planAudioIds[i] : null;
+                    AudioStreamFact? fact = id is null
+                        ? null
+                        : media?.AudioStreams.FirstOrDefault(x => string.Equals(x.FormatId, id, StringComparison.OrdinalIgnoreCase));
+                    _books.Add(new StreamBook(
+                        TaskStreamKind.Audio,
+                        i + 1,
+                        sizesApply ? fact?.SizeBytes : null,
+                        fact?.SizeKind == FileSizeKind.Exact));
+                }
+            }
+        }
     }
 
     public TaskStreamKind? InitialStreamKind { get; }
@@ -2026,10 +2135,12 @@ public sealed class StreamDownloadTracker
     {
         lock (_telemetryLock)
         {
-            _hasSampleAnchor = false;
-            _sampleAnchorBytes = 0;
-            _sampleAnchorTicks = 0;
-            _emaSpeedBps = null;
+            foreach (StreamBook book in _books)
+            {
+                book.ResetSpeed();
+            }
+
+            _heldSpeedBps = null;
             _hasLastSpeedTick = false;
             _lastSpeedTicks = 0;
             _lastEtaSeconds = null;
@@ -2040,25 +2151,48 @@ public sealed class StreamDownloadTracker
 
     public StreamProgressSnapshot ObserveDownload(DownloadProgressUpdate prog, long? timestampTicks = null)
     {
+        long nowTicks = timestampTicks ?? Stopwatch.GetTimestamp();
+        lock (_telemetryLock)
+        {
+            return ObserveDownloadCore(prog, nowTicks);
+        }
+    }
+
+    /// <summary>Current per-stream numbers, in plan order.</summary>
+    public IReadOnlyList<TaskStreamProgress> SnapshotStreams()
+    {
+        lock (_telemetryLock)
+        {
+            return BuildStreamList();
+        }
+    }
+
+    private StreamProgressSnapshot ObserveDownloadCore(DownloadProgressUpdate prog, long nowTicks)
+    {
         TaskStreamKind? kind = ClassifyStreamKind(prog);
         bool isStreamFinished = string.Equals(prog.Stage, "postprocessing", StringComparison.Ordinal);
-        double streamRatio = Math.Clamp(prog.Ratio, 0.0, 1.0);
-        if (isStreamFinished)
+        double streamRatio = isStreamFinished ? 1.0 : Math.Clamp(prog.Ratio, 0.0, 1.0);
+
+        if (HasPrimaryMedia && kind is TaskStreamKind.Subtitle or TaskStreamKind.Cover)
         {
-            streamRatio = 1.0;
+            if (_lastLead is not null)
+            {
+                // A subtitle that arrives while video/audio is under way must not replace their numbers.
+                return BuildSnapshot(_lastLead, prog, rawSpeedSeen: false, bytesAdvanced: false, nowTicks);
+            }
+
+            // Pre-download extras stay small while the video/audio work still remains.
+            _maxRatio = Math.Max(_maxRatio, streamRatio * 0.02);
+            return new StreamProgressSnapshot(kind, null, null, _maxRatio);
         }
 
-        int? audioIdx = null;
-        int? audioTotal = null;
+        int audioIdx = 1;
         if (kind == TaskStreamKind.Audio)
         {
-            (audioIdx, audioTotal) = TrackAudioStream(prog.FormatId);
+            (audioIdx, _) = TrackAudioStream(prog.FormatId);
             if (isStreamFinished)
             {
-                string key = !string.IsNullOrWhiteSpace(prog.FormatId)
-                    ? prog.FormatId.Trim()
-                    : $"#{audioIdx ?? 1}";
-                _finishedAudioKeys.Add(key);
+                _finishedAudioKeys.Add(!string.IsNullOrWhiteSpace(prog.FormatId) ? prog.FormatId.Trim() : $"#{audioIdx}");
             }
         }
 
@@ -2067,221 +2201,406 @@ public sealed class StreamDownloadTracker
             _videoFinished = true;
         }
 
-        CheckPrimaryMediaCompleted();
+        StreamBook book = FindOrAddBook(kind, audioIdx, prog);
+        (bool rawSpeedSeen, bool bytesAdvanced) = book.Observe(prog, streamRatio, isStreamFinished, nowTicks);
+        return BuildSnapshot(book, prog, rawSpeedSeen, bytesAdvanced, nowTicks);
+    }
 
-        double mapped = MapStreamRatio(kind, streamRatio, audioIdx ?? 1, audioTotal ?? 1);
-        _maxRatio = Math.Max(_maxRatio, mapped);
-
-        bool isAuxiliaryPreStream = kind is TaskStreamKind.Subtitle or TaskStreamKind.Cover && HasPrimaryMedia;
-        if (isAuxiliaryPreStream)
+    private StreamBook FindOrAddBook(TaskStreamKind? kind, int audioIndex, DownloadProgressUpdate prog)
+    {
+        StreamBook? book;
+        if (kind == TaskStreamKind.Audio)
         {
-            return new StreamProgressSnapshot(
-                kind,
-                audioTotal is > 1 ? audioIdx : null,
-                audioTotal is > 1 ? audioTotal : null,
-                _maxRatio);
+            book = _books.Find(b => b.Kind == TaskStreamKind.Audio && b.Index == audioIndex);
+        }
+        else if (kind is TaskStreamKind.Video or TaskStreamKind.Muxed)
+        {
+            book = _books.Find(b => b.Kind is TaskStreamKind.Video or TaskStreamKind.Muxed);
+        }
+        else
+        {
+            // Subtitle-only and cover-only tasks: one book per file.
+            string file = prog.FileName ?? prog.FormatId ?? string.Empty;
+            book = _books.Find(b => b.Kind == kind && string.Equals(b.FileKey, file, StringComparison.OrdinalIgnoreCase));
+            if (book is null)
+            {
+                book = new StreamBook(kind, _books.Count + 1, null, false) { FileKey = file };
+                _books.Add(book);
+            }
+
+            return book;
         }
 
-        long nowTicks = timestampTicks ?? Stopwatch.GetTimestamp();
-        string streamIdentity = $"{kind}:{prog.FormatId?.Trim() ?? ExtractCleanedExtension(prog.FileName) ?? string.Empty}";
-        double? resolvedSpeed;
-        int? resolvedEta;
-        long? resolvedDownloaded;
-        long? resolvedTotal;
-
-        lock (_telemetryLock)
+        if (book is null)
         {
-            long? prevDownloadedBytes = _streamDownloadedBytes;
-            bool bytesAdvanced;
-            if (!string.Equals(streamIdentity, _activeStreamIdentity, StringComparison.Ordinal))
-            {
-                _activeStreamIdentity = streamIdentity;
-                _streamDownloadedBytes = prog.DownloadedBytes;
-                _streamTotalBytes = prog.TotalBytes;
-                _hasSampleAnchor = prog.DownloadedBytes.HasValue;
-                _sampleAnchorBytes = prog.DownloadedBytes ?? 0;
-                _sampleAnchorTicks = prog.DownloadedBytes.HasValue ? nowTicks : 0;
-                bytesAdvanced = prog.DownloadedBytes is > 0;
-            }
-            else
-            {
-                if (prog.TotalBytes is > 0)
-                {
-                    _streamTotalBytes = prog.TotalBytes;
-                }
-
-                if (prog.DownloadedBytes is >= 0)
-                {
-                    _streamDownloadedBytes = _streamDownloadedBytes.HasValue
-                        ? Math.Max(_streamDownloadedBytes.Value, prog.DownloadedBytes.Value)
-                        : prog.DownloadedBytes.Value;
-                }
-
-                bytesAdvanced = _streamDownloadedBytes.HasValue
-                    && (!prevDownloadedBytes.HasValue || _streamDownloadedBytes.Value > prevDownloadedBytes.Value);
-            }
-
-            double? rawSpeed = null;
-            if (!isStreamFinished && prog.SpeedBytesPerSec is > 0 && double.IsFinite(prog.SpeedBytesPerSec.Value))
-            {
-                rawSpeed = prog.SpeedBytesPerSec.Value;
-                if (_streamDownloadedBytes.HasValue)
-                {
-                    if (!_hasSampleAnchor)
-                    {
-                        _hasSampleAnchor = true;
-                        _sampleAnchorTicks = nowTicks;
-                        _sampleAnchorBytes = _streamDownloadedBytes.Value;
-                    }
-                    else if (TicksToSeconds(nowTicks - _sampleAnchorTicks) >= 1.0)
-                    {
-                        _sampleAnchorTicks = nowTicks;
-                        _sampleAnchorBytes = _streamDownloadedBytes.Value;
-                    }
-                }
-            }
-            else if (!isStreamFinished && _streamDownloadedBytes.HasValue)
-            {
-                if (!_hasSampleAnchor)
-                {
-                    _hasSampleAnchor = true;
-                    _sampleAnchorTicks = nowTicks;
-                    _sampleAnchorBytes = _streamDownloadedBytes.Value;
-                }
-                else
-                {
-                    double deltaSec = TicksToSeconds(nowTicks - _sampleAnchorTicks);
-                    long deltaBytes = _streamDownloadedBytes.Value - _sampleAnchorBytes;
-                    if (deltaBytes > 0 && deltaSec >= 0.30)
-                    {
-                        rawSpeed = deltaBytes / deltaSec;
-                        if (deltaSec >= 1.0)
-                        {
-                            _sampleAnchorTicks = nowTicks;
-                            _sampleAnchorBytes = _streamDownloadedBytes.Value;
-                        }
-                    }
-                    else if (deltaSec >= TelemetryHoldWindowSeconds)
-                    {
-                        _sampleAnchorTicks = nowTicks;
-                        _sampleAnchorBytes = _streamDownloadedBytes.Value;
-                    }
-                }
-            }
-
-            if (rawSpeed is > 0)
-            {
-                _emaSpeedBps = _emaSpeedBps is > 0
-                    ? (_emaSpeedBps.Value * 0.65 + rawSpeed.Value * 0.35)
-                    : rawSpeed.Value;
-                _lastSpeedTicks = nowTicks;
-                _hasLastSpeedTick = true;
-            }
-
-            if (_primaryMediaCompleted && isStreamFinished)
-            {
-                resolvedSpeed = null;
-            }
-            else if (_emaSpeedBps is > 0 && _hasLastSpeedTick && TicksToSeconds(nowTicks - _lastSpeedTicks) <= TelemetryHoldWindowSeconds)
-            {
-                resolvedSpeed = _emaSpeedBps;
-            }
-            else
-            {
-                _emaSpeedBps = null;
-                _hasLastSpeedTick = false;
-                resolvedSpeed = null;
-            }
-
-            if (!string.Equals(streamIdentity, _lastEtaStreamIdentity, StringComparison.Ordinal))
-            {
-                _lastEtaStreamIdentity = streamIdentity;
-                _lastEtaSeconds = null;
-                _hasLastEtaTick = false;
-                _lastEtaTicks = 0;
-            }
-
-            int? rawEta = null;
-            bool useProgEta = !isStreamFinished
-                && prog.EtaSeconds.HasValue
-                && (prog.EtaSeconds.Value > 0 || (prog.EtaSeconds.Value == 0 && streamRatio >= 0.995));
-            bool hasFreshThroughputOrAdvance = rawSpeed.HasValue || bytesAdvanced || !_lastEtaSeconds.HasValue;
-            if (useProgEta)
-            {
-                rawEta = prog.EtaSeconds!.Value;
-            }
-            else if (hasFreshThroughputOrAdvance
-                && (!isStreamFinished || !_primaryMediaCompleted)
-                && resolvedSpeed is > 0
-                && _streamTotalBytes is > 0
-                && _streamDownloadedBytes is >= 0)
-            {
-                long remaining = Math.Max(0, _streamTotalBytes.Value - _streamDownloadedBytes.Value);
-                long extraAudio = (kind == TaskStreamKind.Video && _hasSplitAudio && _plannedAudioTotalBytes > 0)
-                    ? _plannedAudioTotalBytes
-                    : 0;
-                rawEta = (int)Math.Max(0, Math.Round((remaining + extraAudio) / resolvedSpeed.Value));
-            }
-
-            if (rawEta.HasValue)
-            {
-                if (_lastEtaSeconds.HasValue)
-                {
-                    double sinceLast = _hasLastEtaTick ? TicksToSeconds(nowTicks - _lastEtaTicks) : 0.0;
-                    double adjustedPrev = Math.Max(0.0, _lastEtaSeconds.Value - sinceLast);
-                    _lastEtaSeconds = Math.Abs(rawEta.Value - adjustedPrev) > 2.0
-                        ? (int)Math.Max(0, Math.Round(adjustedPrev * 0.6 + rawEta.Value * 0.4))
-                        : rawEta.Value;
-                }
-                else
-                {
-                    _lastEtaSeconds = rawEta.Value;
-                }
-
-                _lastEtaTicks = nowTicks;
-                _hasLastEtaTick = true;
-            }
-
-            if (_primaryMediaCompleted && isStreamFinished)
-            {
-                resolvedEta = null;
-            }
-            else if (rawEta.HasValue)
-            {
-                resolvedEta = _lastEtaSeconds;
-            }
-            else if (_lastEtaSeconds.HasValue && _hasLastEtaTick && !_primaryMediaCompleted)
-            {
-                double holdElapsed = TicksToSeconds(nowTicks - _lastEtaTicks);
-                if (holdElapsed <= TelemetryHoldWindowSeconds)
-                {
-                    resolvedEta = Math.Max(0, _lastEtaSeconds.Value - (int)Math.Floor(holdElapsed));
-                }
-                else
-                {
-                    _lastEtaSeconds = null;
-                    _hasLastEtaTick = false;
-                    resolvedEta = null;
-                }
-            }
-            else
-            {
-                resolvedEta = null;
-            }
-
-            resolvedDownloaded = _streamDownloadedBytes;
-            resolvedTotal = _streamTotalBytes;
+            book = new StreamBook(kind, audioIndex, null, false);
+            _books.Add(book);
         }
 
+        return book;
+    }
+
+    private StreamProgressSnapshot BuildSnapshot(
+        StreamBook observed,
+        DownloadProgressUpdate prog,
+        bool rawSpeedSeen,
+        bool bytesAdvanced,
+        long nowTicks)
+    {
+        bool completed = CheckPrimaryMediaCompleted();
+        _maxRatio = Math.Max(_maxRatio, CombineRatio(observed));
+
+        // The first unfinished stream names the task's activity. Side-by-side streams report in turns;
+        // following the latest line would make the label flicker.
+        StreamBook lead = _books.Find(b => b.IsStarted && !b.IsFinished) ?? observed;
+        _lastLead = lead;
+
+        long? downloaded = null;
+        long? total = null;
+        bool estimated = false;
+        bool anyTotalMissing = false;
+        bool videoTotalMissing = false;
+        foreach (StreamBook b in _books)
+        {
+            if (b.DownloadedBytes is { } d)
+            {
+                downloaded = (downloaded ?? 0) + d;
+            }
+
+            (long? bookTotal, bool bookEstimated) = b.ResolveTotal();
+            if (bookTotal is > 0)
+            {
+                total = (total ?? 0) + bookTotal.Value;
+                estimated |= bookEstimated;
+            }
+            else
+            {
+                anyTotalMissing = true;
+                videoTotalMissing |= b.Kind is TaskStreamKind.Video or TaskStreamKind.Muxed;
+            }
+        }
+
+        if (videoTotalMissing)
+        {
+            // The audio size alone would badly understate the task.
+            total = null;
+        }
+
+        estimated = total.HasValue && (estimated || anyTotalMissing);
+
+        double? speed = ResolveSpeed(completed, nowTicks);
+        int? eta = ResolveEta(completed, prog, speed, downloaded, total, rawSpeedSeen || bytesAdvanced, nowTicks);
+
+        int audioTotal = _books.Count(b => b.Kind == TaskStreamKind.Audio);
+        bool showIndex = lead.Kind == TaskStreamKind.Audio && audioTotal > 1;
         return new StreamProgressSnapshot(
-            kind,
-            audioTotal is > 1 ? audioIdx : null,
-            audioTotal is > 1 ? audioTotal : null,
+            lead.Kind,
+            showIndex ? lead.Index : null,
+            showIndex ? audioTotal : null,
             _maxRatio,
-            resolvedSpeed,
-            resolvedEta,
-            resolvedDownloaded,
-            resolvedTotal);
+            speed,
+            eta,
+            downloaded,
+            total,
+            estimated,
+            BuildStreamList());
+    }
+
+    private List<TaskStreamProgress> BuildStreamList()
+    {
+        int audioTotal = _books.Count(b => b.Kind == TaskStreamKind.Audio);
+        List<TaskStreamProgress> list = new(_books.Count);
+        foreach (StreamBook b in _books)
+        {
+            if (b.Kind is not (TaskStreamKind.Video or TaskStreamKind.Audio or TaskStreamKind.Muxed))
+            {
+                continue;
+            }
+
+            (long? total, bool estimated) = b.ResolveTotal();
+            list.Add(new TaskStreamProgress(
+                b.Kind.Value,
+                b.Kind == TaskStreamKind.Audio && audioTotal > 1 ? b.Index : null,
+                b.DownloadedBytes,
+                total,
+                estimated,
+                b.DisplayRatio(),
+                b.IsStarted,
+                b.IsFinished));
+        }
+
+        return list;
+    }
+
+    private double? ResolveSpeed(bool completed, long nowTicks)
+    {
+        if (completed)
+        {
+            return null;
+        }
+
+        double sum = 0;
+        foreach (StreamBook b in _books)
+        {
+            if (!b.IsFinished && b.SpeedBps is > 0)
+            {
+                if (TicksToSeconds(nowTicks - b.LastSpeedTicks) <= StreamSpeedFreshSeconds)
+                {
+                    sum += b.SpeedBps.Value;
+                }
+
+                if (!_hasLastSpeedTick || b.LastSpeedTicks > _lastSpeedTicks)
+                {
+                    _lastSpeedTicks = b.LastSpeedTicks;
+                    _hasLastSpeedTick = true;
+                }
+            }
+        }
+
+        if (sum > 0)
+        {
+            _heldSpeedBps = sum;
+        }
+        else if (!_hasLastSpeedTick || TicksToSeconds(nowTicks - _lastSpeedTicks) > TelemetryHoldWindowSeconds)
+        {
+            _heldSpeedBps = null;
+            _hasLastSpeedTick = false;
+            foreach (StreamBook b in _books)
+            {
+                b.ClearSpeed();
+            }
+        }
+
+        return _heldSpeedBps;
+    }
+
+    private int? ResolveEta(
+        bool completed,
+        DownloadProgressUpdate prog,
+        double? speed,
+        long? downloaded,
+        long? total,
+        bool hasFreshInput,
+        long nowTicks)
+    {
+        if (completed)
+        {
+            return null;
+        }
+
+        int? raw = null;
+        if ((hasFreshInput || !_lastEtaSeconds.HasValue) && speed is > 0 && total is > 0 && downloaded is >= 0)
+        {
+            raw = (int)Math.Round(Math.Max(0, total.Value - downloaded.Value) / speed.Value);
+        }
+        else if (total is null && prog.EtaSeconds is > 0)
+        {
+            raw = prog.EtaSeconds;
+        }
+
+        double sinceLast = _hasLastEtaTick ? TicksToSeconds(nowTicks - _lastEtaTicks) : 0.0;
+        if (raw.HasValue)
+        {
+            if (_lastEtaSeconds.HasValue)
+            {
+                double adjustedPrev = Math.Max(0.0, _lastEtaSeconds.Value - sinceLast);
+                raw = Math.Abs(raw.Value - adjustedPrev) > 2.0
+                    ? (int)Math.Max(0, Math.Round(adjustedPrev * 0.6 + raw.Value * 0.4))
+                    : raw;
+            }
+
+            _lastEtaSeconds = raw;
+            _lastEtaTicks = nowTicks;
+            _hasLastEtaTick = true;
+            return raw;
+        }
+
+        if (_lastEtaSeconds.HasValue && _hasLastEtaTick && sinceLast <= TelemetryHoldWindowSeconds)
+        {
+            return Math.Max(0, _lastEtaSeconds.Value - (int)Math.Floor(sinceLast));
+        }
+
+        _lastEtaSeconds = null;
+        _hasLastEtaTick = false;
+        return null;
+    }
+
+    /// <summary>Numbers of one stream.</summary>
+    private sealed class StreamBook(TaskStreamKind? kind, int index, long? plannedBytes, bool plannedIsExact)
+    {
+        private long? _reportedTotal;
+        private bool _reportedIsEstimate;
+        private double _ratio;
+        private bool _hasAnchor;
+        private long _anchorBytes;
+        private long _anchorTicks;
+
+        public TaskStreamKind? Kind { get; } = kind;
+        public int Index { get; } = index;
+        public string? FileKey { get; init; }
+        public long? DownloadedBytes { get; private set; }
+        public bool IsStarted { get; private set; }
+        public bool IsFinished { get; private set; }
+        public double? SpeedBps { get; private set; }
+        public long LastSpeedTicks { get; private set; }
+
+        public double Ratio => IsFinished ? 1.0 : _ratio;
+
+        /// <summary>
+        /// Exact sizes win over yt-dlp's running estimate, which wobbles with every fragment.
+        /// </summary>
+        public (long? Total, bool IsEstimate) ResolveTotal()
+        {
+            long? total;
+            bool estimate;
+            if (_reportedTotal is > 0 && !_reportedIsEstimate)
+            {
+                (total, estimate) = (_reportedTotal, false);
+            }
+            else if (plannedBytes is > 0 && plannedIsExact)
+            {
+                (total, estimate) = (plannedBytes, false);
+            }
+            else if (_reportedTotal is > 0)
+            {
+                (total, estimate) = (_reportedTotal, true);
+            }
+            else
+            {
+                (total, estimate) = (plannedBytes is > 0 ? plannedBytes : null, true);
+            }
+
+            if (total is null)
+            {
+                return (null, false);
+            }
+
+            return (Math.Max(total.Value, DownloadedBytes ?? 0), estimate);
+        }
+
+        public double DisplayRatio()
+        {
+            if (IsFinished)
+            {
+                return 1.0;
+            }
+
+            (long? total, _) = ResolveTotal();
+            return total is > 0 && DownloadedBytes is { } done
+                ? Math.Clamp((double)done / total.Value, 0.0, 1.0)
+                : _ratio;
+        }
+
+        public (bool RawSpeedSeen, bool BytesAdvanced) Observe(
+            DownloadProgressUpdate prog,
+            double ratio,
+            bool finished,
+            long nowTicks)
+        {
+            IsStarted = true;
+            _ratio = ratio;
+            long? before = DownloadedBytes;
+
+            if (prog.TotalBytes is > 0)
+            {
+                _reportedTotal = prog.TotalBytes;
+                _reportedIsEstimate = prog.TotalBytesIsEstimate;
+            }
+
+            if (prog.DownloadedBytes is >= 0)
+            {
+                DownloadedBytes = Math.Max(DownloadedBytes ?? 0, prog.DownloadedBytes.Value);
+            }
+
+            if (finished)
+            {
+                // A file left complete by an earlier run reports "finished" without a byte count.
+                DownloadedBytes ??= ResolveTotal().Total;
+                if (DownloadedBytes is > 0)
+                {
+                    _reportedTotal = DownloadedBytes;
+                    _reportedIsEstimate = false;
+                }
+
+                IsFinished = true;
+                ClearSpeed();
+                return (false, DownloadedBytes != before);
+            }
+
+            bool advanced = DownloadedBytes is > 0 && (before is null || DownloadedBytes > before);
+            double? raw = ReadSpeed(prog, nowTicks);
+            if (raw is > 0)
+            {
+                SpeedBps = SpeedBps is > 0 ? SpeedBps.Value * 0.65 + raw.Value * 0.35 : raw.Value;
+                LastSpeedTicks = nowTicks;
+            }
+
+            return (raw is > 0, advanced);
+        }
+
+        public void ClearSpeed()
+        {
+            SpeedBps = null;
+            LastSpeedTicks = 0;
+        }
+
+        public void ResetSpeed()
+        {
+            ClearSpeed();
+            _hasAnchor = false;
+        }
+
+        /// <summary>yt-dlp's own speed, or the byte growth since the last anchor when it gives none.</summary>
+        private double? ReadSpeed(DownloadProgressUpdate prog, long nowTicks)
+        {
+            bool reported = prog.SpeedBytesPerSec is > 0 && double.IsFinite(prog.SpeedBytesPerSec.Value);
+            if (DownloadedBytes is not { } bytes)
+            {
+                return reported ? prog.SpeedBytesPerSec : null;
+            }
+
+            if (!_hasAnchor)
+            {
+                SetAnchor(bytes, nowTicks);
+                return reported ? prog.SpeedBytesPerSec : null;
+            }
+
+            double seconds = TicksToSeconds(nowTicks - _anchorTicks);
+            if (reported)
+            {
+                if (seconds >= 1.0)
+                {
+                    SetAnchor(bytes, nowTicks);
+                }
+
+                return prog.SpeedBytesPerSec;
+            }
+
+            long delta = bytes - _anchorBytes;
+            if (delta > 0 && seconds >= 0.30)
+            {
+                if (seconds >= 1.0)
+                {
+                    SetAnchor(bytes, nowTicks);
+                }
+
+                return delta / seconds;
+            }
+
+            if (seconds >= TelemetryHoldWindowSeconds)
+            {
+                SetAnchor(bytes, nowTicks);
+            }
+
+            return null;
+        }
+
+        private void SetAnchor(long bytes, long ticks)
+        {
+            _hasAnchor = true;
+            _anchorBytes = bytes;
+            _anchorTicks = ticks;
+        }
     }
 
     private static double TicksToSeconds(long deltaTicks) =>
@@ -2357,6 +2676,15 @@ public sealed class StreamDownloadTracker
         : _hasSplitAudio ? TaskPostProcessKind.Merging
         : TaskPostProcessKind.MovingFiles;
 
+    /// <summary>
+    /// yt-dlp moves its files before the app writes cover and metadata. Showing that move as the last
+    /// step ("saving") would make the steps run backwards afterwards.
+    /// </summary>
+    public TaskPostProcessKind? ToDisplayedPostProcessKind(TaskPostProcessKind? reported, TaskPostProcessKind? current) =>
+        reported == TaskPostProcessKind.MovingFiles && _appWritesAfterDownload
+            ? current ?? TaskPostProcessKind.EmbeddingMetadata
+            : reported;
+
     public TaskPostProcessKind ResolveFinalPostProcessKind(TaskPostProcessKind? current) =>
         _isPreciseClip ? TaskPostProcessKind.ClippingPrecise
         : current ?? TaskPostProcessKind.MovingFiles;
@@ -2403,7 +2731,7 @@ public sealed class StreamDownloadTracker
             or TaskPostProcessKind.ClippingPrecise
             or TaskPostProcessKind.MovingFiles;
 
-    private static (double VideoCeiling, long PlannedAudioTotalBytes) ComputeSplitMetrics(
+    private static double ComputeVideoCeiling(
         VideoStreamFact? selectedVideo,
         CanonicalMedia? media,
         IReadOnlyList<string> planAudioIds,
@@ -2412,7 +2740,7 @@ public sealed class StreamDownloadTracker
     {
         if (!hasSplitAudio || media is null || planAudioIds.Count == 0)
         {
-            return (0.80, 0);
+            return 0.80;
         }
 
         long totalAudioBytes = 0;
@@ -2432,17 +2760,17 @@ public sealed class StreamDownloadTracker
 
         if (!allAudioKnown || selectedVideo?.SizeBytes is not > 0)
         {
-            return (0.80, allAudioKnown ? totalAudioBytes : 0);
+            return 0.80;
         }
 
         double totalMediaBytes = selectedVideo.SizeBytes.Value + totalAudioBytes;
         if (totalMediaBytes <= 0)
         {
-            return (0.80, totalAudioBytes);
+            return 0.80;
         }
 
         double weighted = (selectedVideo.SizeBytes.Value / totalMediaBytes) * postProcessCeiling;
-        return (Math.Clamp(weighted, 0.50, 0.945), totalAudioBytes);
+        return Math.Clamp(weighted, 0.50, 0.945);
     }
 
     private TaskStreamKind? ClassifyStreamKind(DownloadProgressUpdate prog)
@@ -2578,43 +2906,26 @@ public sealed class StreamDownloadTracker
         return (1, fallbackTotal);
     }
 
-    private double MapStreamRatio(TaskStreamKind? kind, double streamRatio, int audioIndex, int audioTotal)
+    /// <summary>
+    /// Adds up what every stream contributes. For streams downloaded in turn this equals "video first,
+    /// audio after"; for side-by-side streams a finished small audio track no longer looks like a finished video.
+    /// </summary>
+    private double CombineRatio(StreamBook observed)
     {
-        if (kind is TaskStreamKind.Subtitle or TaskStreamKind.Cover)
+        if (observed.Kind is TaskStreamKind.Subtitle or TaskStreamKind.Cover)
         {
-            // Keep pre-download auxiliary assets small when primary video/audio work still remains.
-            if (_hasVideo || _hasAudio)
-            {
-                return streamRatio * 0.02;
-            }
-
-            return streamRatio * 0.95;
+            return observed.Ratio * 0.95;
         }
 
+        List<StreamBook> audio = _books.FindAll(b => b.Kind == TaskStreamKind.Audio);
+        double audioRatio = audio.Count > 0 ? audio.Average(b => b.Ratio) : 0.0;
         if (_hasSplitAudio)
         {
-            if (kind == TaskStreamKind.Video)
-            {
-                return streamRatio * _videoCeiling;
-            }
-
-            if (kind == TaskStreamKind.Audio)
-            {
-                double audioBudget = Math.Max(0.01, PostProcessCeiling - _videoCeiling);
-                double slice = audioBudget / Math.Max(1, audioTotal);
-                double start = _videoCeiling + slice * Math.Clamp(audioIndex - 1, 0, Math.Max(0, audioTotal - 1));
-                return start + streamRatio * slice;
-            }
+            double videoRatio = _books.Find(b => b.Kind is TaskStreamKind.Video or TaskStreamKind.Muxed)?.Ratio ?? 0.0;
+            return videoRatio * _videoCeiling + audioRatio * Math.Max(0.01, PostProcessCeiling - _videoCeiling);
         }
 
-        if (!_hasVideo && _hasAudio && audioTotal > 1)
-        {
-            double slice = 0.95 / audioTotal;
-            double start = slice * Math.Clamp(audioIndex - 1, 0, audioTotal - 1);
-            return start + streamRatio * slice;
-        }
-
-        return streamRatio * PostProcessCeiling;
+        return (observed.Kind == TaskStreamKind.Audio ? audioRatio : observed.Ratio) * PostProcessCeiling;
     }
 
     private static string? ExtractCleanedExtension(string? fileName)

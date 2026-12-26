@@ -27,6 +27,7 @@ public sealed class AppPaths
         AuthDir = Path.Combine(DataRoot, "auth");
         WebView2UiDir = Path.Combine(DataRoot, "webview2", "ui");
         WebView2AuthRoot = Path.Combine(DataRoot, "webview2", "auth");
+        WebView2AccountsDir = Path.Combine(DataRoot, "webview2", "accounts");
         YtDlpCacheDir = Path.Combine(DataRoot, "cache", "yt-dlp");
         DenoCacheDir = Path.Combine(DataRoot, "cache", "deno");
         XdgCacheDir = Path.Combine(DataRoot, "cache", "xdg");
@@ -43,6 +44,9 @@ public sealed class AppPaths
     public string AuthDir { get; }
     public string WebView2UiDir { get; }
     public string WebView2AuthRoot { get; }
+
+    /// <summary>User data folder with one WebView2 profile per account. Holds live sign-ins: never export or back up.</summary>
+    public string WebView2AccountsDir { get; }
     public string YtDlpCacheDir { get; }
     public string DenoCacheDir { get; }
     public string XdgCacheDir { get; }

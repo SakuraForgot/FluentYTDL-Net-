@@ -66,7 +66,8 @@ public sealed class PostProcessor
         CancellationToken ct = default,
         IReadOnlyList<ThumbnailCandidate>? fallbackThumbnails = null,
         string? filenameTemplate = null,
-        bool allowCandidateFallback = true)
+        bool allowCandidateFallback = true,
+        Action<FluentYTDL.Contracts.Tasks.TaskPostProcessKind>? onStep = null)
     {
         List<StagedArtifactCandidate> working = initialCandidates.ToList();
         List<string> warnings = [];
@@ -110,6 +111,10 @@ public sealed class PostProcessor
             .OrderByDescending(c => c.SizeBytes)
             .FirstOrDefault();
 
+        FluentYTDL.Contracts.Tasks.TaskPostProcessKind embedKind = plan.Cover.Embed && stagedCover is not null
+            ? FluentYTDL.Contracts.Tasks.TaskPostProcessKind.EmbeddingThumbnail
+            : FluentYTDL.Contracts.Tasks.TaskPostProcessKind.EmbeddingMetadata;
+
         foreach (PostProcessStepPlan step in plan.PostProcessSteps)
         {
             ct.ThrowIfCancellationRequested();
@@ -121,6 +126,7 @@ public sealed class PostProcessor
             switch (step.Owner)
             {
                 case ActionOwner.AppFfmpegLoudnorm:
+                    onStep?.Invoke(FluentYTDL.Contracts.Tasks.TaskPostProcessKind.NormalizingAudio);
                     primary = await RunLoudnormAsync(primary, staging, warnings, ct).ConfigureAwait(false);
                     ReplacePrimary(working, primary);
                     break;
@@ -128,6 +134,7 @@ public sealed class PostProcessor
                 case ActionOwner.AppAtomicParsley:
                     if (plan.DeliveryMode != DeliveryMode.CoverOnly && plan.DeliveryMode != DeliveryMode.SubtitleOnly)
                     {
+                        onStep?.Invoke(embedKind);
                         primary = await WriteMp4WithAtomicParsleyAsync(
                             primary,
                             stagedCover?.StagedPath,
@@ -142,6 +149,7 @@ public sealed class PostProcessor
                     break;
 
                 case ActionOwner.AppFfmpegMetadata:
+                    onStep?.Invoke(embedKind);
                     primary = await WriteMatroskaWithFfmpegAsync(
                         primary,
                         stagedCover?.StagedPath,
@@ -156,6 +164,7 @@ public sealed class PostProcessor
                 case ActionOwner.AppAtlNet:
                     if (PureAudioExtensions.Contains(primary.TargetExtension))
                     {
+                        onStep?.Invoke(embedKind);
                         await WriteAudioTagsWithAtlAsync(
                             primary.StagedPath,
                             plan.Cover.Embed ? stagedCover?.StagedPath : null,
