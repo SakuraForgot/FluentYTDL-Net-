@@ -34,6 +34,14 @@ public static class BugBundleExporter
             Directory.CreateDirectory(parentDir);
         }
 
+        var filter = new BundlePrivacyFilter(
+        [
+            (paths.AppRoot, "<APP>"),
+            (settings.DefaultPreset.OutputDirectory, "<DOWNLOADS>"),
+            (ReadTaskOutputDirectory(focusTask), "<DOWNLOADS>"),
+            .. (focusTask?.Artifacts ?? []).Select(a => (Path.GetDirectoryName(a.FullPath), "<DOWNLOADS>")),
+        ]);
+
         string tempZip = outputZipPath + ".tmp";
         if (File.Exists(tempZip))
         {
@@ -43,49 +51,37 @@ public static class BugBundleExporter
         await using (var fs = new FileStream(tempZip, FileMode.Create, FileAccess.Write, FileShare.None))
         using (var archive = new ZipArchive(fs, ZipArchiveMode.Create, leaveOpen: false, Utf8NoBom))
         {
-            AppSettings safeSettings = settings with
-            {
-                ProxyAddress = SensitiveDataRedactor.Redact(settings.ProxyAddress),
-                CustomDiscoveryArgs = SensitiveDataRedactor.Redact(settings.CustomDiscoveryArgs),
-                CustomDownloadArgs = SensitiveDataRedactor.Redact(settings.CustomDownloadArgs),
-                DefaultPreset = settings.DefaultPreset with
-                {
-                    OutputDirectory = SensitiveDataRedactor.Redact(settings.DefaultPreset.OutputDirectory),
-                }
-            };
             await WriteEntryAsync(
                 archive,
                 "settings.redacted.json",
-                JsonSerializer.Serialize(safeSettings, AppJsonContext.Default.AppSettings),
+                filter.CleanJson(JsonSerializer.Serialize(settings, AppJsonContext.Default.AppSettings)),
                 ct).ConfigureAwait(false);
 
             string toolsJson = JsonSerializer.Serialize(
-                tools.Select(t => t with { ExecutablePath = SensitiveDataRedactor.Redact(t.ExecutablePath) }).ToArray(),
+                tools.ToArray(),
                 typeof(ToolStatusRecord[]),
                 AppJsonContext.Default);
-            await WriteEntryAsync(archive, "toolchain.json", toolsJson, ct).ConfigureAwait(false);
+            await WriteEntryAsync(archive, "toolchain.json", filter.CleanJson(toolsJson), ct).ConfigureAwait(false);
 
             if (focusTask is not null)
             {
+                // The volume serial identifies the user's disk and is useless for troubleshooting.
                 TaskRecord safeTask = focusTask with
                 {
-                    Url = SensitiveDataRedactor.Redact(focusTask.Url),
-                    NormalizedUrl = SensitiveDataRedactor.Redact(focusTask.NormalizedUrl),
-                    FailureLogPath = SensitiveDataRedactor.Redact(focusTask.FailureLogPath),
                     Artifacts = focusTask.Artifacts
-                        .Select(a => a with { FullPath = SensitiveDataRedactor.Redact(a.FullPath) })
+                        .Select(a => a with { VolumeSerial = null, FileIndexHigh = null, FileIndexLow = null })
                         .ToArray(),
                 };
                 await WriteEntryAsync(
                     archive,
                     "task.json",
-                    JsonSerializer.Serialize(safeTask, AppJsonContext.Default.TaskRecord),
+                    filter.CleanJson(JsonSerializer.Serialize(safeTask, AppJsonContext.Default.TaskRecord)),
                     ct).ConfigureAwait(false);
 
                 if (!string.IsNullOrWhiteSpace(focusTask.FailureLogPath) && File.Exists(focusTask.FailureLogPath))
                 {
                     string rawLog = await File.ReadAllTextAsync(focusTask.FailureLogPath, Encoding.UTF8, ct).ConfigureAwait(false);
-                    string redactedLog = SensitiveDataRedactor.Redact(TruncateTail(rawLog, 4 * 1024 * 1024));
+                    string redactedLog = filter.CleanText(TruncateTail(rawLog, 4 * 1024 * 1024));
                     await WriteEntryAsync(archive, "task.ytdlp.log", redactedLog, ct).ConfigureAwait(false);
                 }
             }
@@ -94,7 +90,7 @@ public static class BugBundleExporter
             var sb = new StringBuilder();
             foreach (var entry in recentEntries)
             {
-                sb.AppendLine(JsonSerializer.Serialize(entry, AppJsonContext.Default.TraceLogEntry));
+                sb.AppendLine(filter.CleanJson(JsonSerializer.Serialize(entry, AppJsonContext.Default.TraceLogEntry)));
             }
 
             await WriteEntryAsync(archive, "recent_session.jsonl", sb.ToString(), ct).ConfigureAwait(false);
@@ -114,7 +110,7 @@ public static class BugBundleExporter
                     }
 
                     string text = await File.ReadAllTextAsync(logFile.FullName, Encoding.UTF8, ct).ConfigureAwait(false);
-                    string truncated = SensitiveDataRedactor.Redact(TruncateTail(text, 4 * 1024 * 1024));
+                    string truncated = filter.CleanJsonLines(TruncateTail(text, 4 * 1024 * 1024));
                     await WriteEntryAsync(archive, $"logs/{logFile.Name}", truncated, ct).ConfigureAwait(false);
                 }
             }
@@ -128,6 +124,29 @@ public static class BugBundleExporter
 
         File.Move(tempZip, outputZipPath, overwrite: true);
         return outputZipPath;
+    }
+
+    /// <summary>A failed task has no artifacts, so its folder is only known from its settings.</summary>
+    private static string? ReadTaskOutputDirectory(TaskRecord? task)
+    {
+        if (task is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using JsonDocument intent = JsonDocument.Parse(task.EffectiveIntentJson);
+            return intent.RootElement.ValueKind == JsonValueKind.Object
+                && intent.RootElement.TryGetProperty("outputDirectory", out JsonElement folder)
+                && folder.ValueKind == JsonValueKind.String
+                    ? folder.GetString()
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static async Task WriteEntryAsync(ZipArchive archive, string entryName, string content, CancellationToken ct)

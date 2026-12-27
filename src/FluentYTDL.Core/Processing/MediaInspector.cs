@@ -203,7 +203,7 @@ public sealed class MediaInspector
 
         MediaInspectionReport redacted = report with
         {
-            FilePath = SensitiveDataRedactor.Redact(report.FilePath),
+            FilePath = Path.GetFileName(report.FilePath),
             Tags = report.Tags.ToDictionary(kv => kv.Key, kv => SensitiveDataRedactor.Redact(kv.Value), StringComparer.OrdinalIgnoreCase),
         };
 

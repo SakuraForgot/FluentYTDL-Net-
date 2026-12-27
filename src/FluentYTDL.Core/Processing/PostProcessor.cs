@@ -71,6 +71,7 @@ public sealed class PostProcessor
     {
         List<StagedArtifactCandidate> working = initialCandidates.ToList();
         List<string> warnings = [];
+        metadata = metadata with { SourceUrl = SourceUrlTag.Clean(metadata.SourceUrl) };
 
         // 1. Direct cover download fast path (CoverOnly / direct fetch without video download).
         if (plan.Cover.FetchSelectedCandidateDirectly && !string.IsNullOrWhiteSpace(plan.Cover.CandidateUrl))
@@ -671,6 +672,7 @@ public sealed class PostProcessor
             return primary;
         }
 
+        Mp4PaddingCleaner.Clear(candidateOut);
         MediaInspectionReport after = await _inspector.InspectAsync(candidateOut, ct).ConfigureAwait(false);
         if (!VerifyContainerPreserved(before, after, allowExtraPictureStream: embedCover))
         {

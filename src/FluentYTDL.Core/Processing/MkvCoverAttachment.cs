@@ -4,8 +4,8 @@ namespace FluentYTDL.Core.Processing;
 
 /// <summary>
 /// Builds the FFmpeg arguments that attach a cover to an MKV. The type comes from the image content,
-/// because the file extension can be wrong. The attachment name is fixed, because FFmpeg otherwise
-/// stores the full local path of the image in the video.
+/// because the file extension can be wrong. The attachment is always named "cover": some players
+/// only show a cover with that name, and FFmpeg would otherwise store the image's full local path.
 /// </summary>
 public static class MkvCoverAttachment
 {
