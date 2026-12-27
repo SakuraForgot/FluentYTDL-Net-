@@ -1,6 +1,6 @@
-# 账户系统设计（草案，待确认）
+# 账户系统设计
 
-状态：只有设计，代码未改。日期：2026-12-26。
+状态：三期代码已完成（提交 `ac6de77`），仍有未验证项，见第 10 节。第 1–9 节是动手前的设计，其中“现在的问题”指改动之前。日期：2026-12-26，状态更新于 2026-12-27。
 
 ## 1. 目标
 
@@ -140,7 +140,7 @@
 限制：
 
 - Google / X 的页面内容不改、不注入样式，只通过 Profile 的 `PreferredColorScheme` 告诉它深色或浅色。
-- 复用 `ModernChromeForm`，遵守 `host-window-chrome.md`：不用 `Opacity` 或 `Form.Region` 做开关动画，改完按该文档检查外框。
+- 复用 `ModernChromeForm`，遵守 [host-window-chrome.md](../正式/host-window-chrome.md)：不用 `Opacity` 或 `Form.Region` 做开关动画，改完按该文档检查外框。
 - 只有用户主动登录时才出现；后台续期不弹窗。
 - 文字全部走中英文文案，不再写死中文。
 

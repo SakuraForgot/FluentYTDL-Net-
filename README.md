@@ -2,7 +2,7 @@
 
 本仓库为 **FluentYTDL 正式工程目录**（`.NET 11` C# 业务核心 + WinForms DWM Mica 无边框宿主 + WebView2 + React 19 双皮肤前端），支持在 **`Fluent 默认`（WinUI 3 / Fluent Design 2）** 与 **`液态玻璃`（Apple Liquid Glass，MIT `bilalgursen/liquid-glass`）** 之间实时无缝切换并持久化配置。
 
-历史研究文档与试验原型留在旧项目 `YouTube(electron)` 的 `_research_archive/` 中，不在本仓库；构建、运行沙盒与发布产物严格物理隔离于 `out/`。AI 编码代理请先读 [AGENTS.md](AGENTS.md)；修改宿主窗口外框前请先读 [docs/host-window-chrome.md](docs/host-window-chrome.md)。
+历史研究文档与试验原型留在旧项目 `YouTube(electron)` 的 `_research_archive/` 中，不在本仓库；构建、运行沙盒与发布产物严格物理隔离于 `out/`。AI 编码代理请先读 [AGENTS.md](AGENTS.md)；修改宿主窗口外框前请先读 [docs/正式/host-window-chrome.md](docs/正式/host-window-chrome.md)。项目文档的分类与目录见 [docs/README.md](docs/README.md)。
 
 ## 目录与构建/测试物理隔离规范
 

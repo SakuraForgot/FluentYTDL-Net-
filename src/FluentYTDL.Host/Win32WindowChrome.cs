@@ -9,7 +9,7 @@ namespace FluentYTDL.Host;
 /// Provides Windows 11 DWM Mica/Tabbed/Acrylic backdrops, ghost-free custom non-client chrome,
 /// DPI-scaled Segoe Fluent Icons caption controls, and HTMAXBUTTON Snap Layouts integration.
 /// Before changing message handling, window styles or DWM attributes here, read
-/// docs/host-window-chrome.md (never swallow WM_NCPAINT; never add WS_SYSMENU).
+/// docs/正式/host-window-chrome.md (never swallow WM_NCPAINT; never add WS_SYSMENU).
 /// </summary>
 internal class ModernChromeForm : Form
 {
