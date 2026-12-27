@@ -9,16 +9,6 @@ using FluentYTDL.Core.Toolchain;
 
 namespace FluentYTDL.Core.Processing;
 
-public sealed record MediaMetadataPayload(
-    string? Title,
-    string? Artist,
-    string? Album,
-    string? AlbumArtist,
-    string? Description,
-    string? SourceUrl,
-    string? VideoId,
-    DateTimeOffset? UploadDateUtc = null);
-
 public sealed record PostProcessOutcome(
     IReadOnlyList<StagedArtifactCandidate> FinalCandidates,
     IReadOnlyList<string> Warnings);
@@ -43,6 +33,8 @@ public sealed class PostProcessor
     private readonly MediaInspector _inspector;
     private readonly HttpClient? _injectedHttpClient;
     private readonly SettingsService? _settings;
+    private readonly Mp4TagWriter _mp4Tags;
+    private readonly MatroskaTagWriter _matroskaTags;
 
     public PostProcessor(
         AppPaths paths,
@@ -56,6 +48,8 @@ public sealed class PostProcessor
         _inspector = inspector;
         _injectedHttpClient = httpClient;
         _settings = settings;
+        _mp4Tags = new Mp4TagWriter(paths, toolchain, inspector);
+        _matroskaTags = new MatroskaTagWriter(paths, toolchain, inspector);
     }
 
     public async Task<PostProcessOutcome> ExecuteAsync(
@@ -136,7 +130,7 @@ public sealed class PostProcessor
                     if (plan.DeliveryMode != DeliveryMode.CoverOnly && plan.DeliveryMode != DeliveryMode.SubtitleOnly)
                     {
                         onStep?.Invoke(embedKind);
-                        primary = await WriteMp4WithAtomicParsleyAsync(
+                        primary = await _mp4Tags.WriteAsync(
                             primary,
                             stagedCover?.StagedPath,
                             plan.Cover.Embed,
@@ -151,7 +145,7 @@ public sealed class PostProcessor
 
                 case ActionOwner.AppFfmpegMetadata:
                     onStep?.Invoke(embedKind);
-                    primary = await WriteMatroskaWithFfmpegAsync(
+                    primary = await _matroskaTags.WriteAsync(
                         primary,
                         stagedCover?.StagedPath,
                         plan.Cover.Embed,
@@ -166,7 +160,7 @@ public sealed class PostProcessor
                     if (PureAudioExtensions.Contains(primary.TargetExtension))
                     {
                         onStep?.Invoke(embedKind);
-                        await WriteAudioTagsWithAtlAsync(
+                        await AudioTagWriter.WriteAsync(
                             primary.StagedPath,
                             plan.Cover.Embed ? stagedCover?.StagedPath : null,
                             metadata,
@@ -178,7 +172,7 @@ public sealed class PostProcessor
                     {
                         // Original audio downloaded without parsing first: the plan could not know it would be M4A.
                         onStep?.Invoke(embedKind);
-                        primary = await WriteMp4WithAtomicParsleyAsync(
+                        primary = await _mp4Tags.WriteAsync(
                             primary,
                             stagedCover?.StagedPath,
                             plan.Cover.Embed,
@@ -616,216 +610,6 @@ public sealed class PostProcessor
         }
     }
 
-    private async Task<StagedArtifactCandidate> WriteMp4WithAtomicParsleyAsync(
-        StagedArtifactCandidate primary,
-        string? coverPath,
-        bool embedCover,
-        MediaMetadataPayload meta,
-        StagingTransaction staging,
-        List<string> warnings,
-        CancellationToken ct)
-    {
-        string ap = _toolchain.GetAtomicParsleyPath();
-        if (!File.Exists(ap))
-        {
-            warnings.Add("atomic_parsley_missing");
-            return primary;
-        }
-
-        MediaInspectionReport before = await _inspector.InspectAsync(primary.StagedPath, ct).ConfigureAwait(false);
-        string candidateOut = Path.Combine(staging.WorkDir, $"ap_out{primary.TargetExtension}");
-        List<string> args = [primary.StagedPath];
-
-        void AddBoundedField(string flag, string? val)
-        {
-            if (string.IsNullOrWhiteSpace(val))
-            {
-                return;
-            }
-
-            // AtomicParsley standard text atoms cap at 255 UTF-8 bytes; omit rather than silently truncating.
-            if (Encoding.UTF8.GetByteCount(val) <= 255)
-            {
-                args.Add(flag);
-                args.Add(val);
-            }
-        }
-
-        AddBoundedField("--title", meta.Title);
-        AddBoundedField("--artist", meta.Artist);
-        AddBoundedField("--albumArtist", meta.AlbumArtist ?? meta.Artist);
-        AddBoundedField("--album", meta.Album);
-        AddBoundedField("--comment", meta.CommentForTag());
-        if (!string.IsNullOrWhiteSpace(meta.Description))
-        {
-            args.Add("--longdesc");
-            args.Add(meta.Description);
-        }
-
-        if (!string.IsNullOrWhiteSpace(meta.SourceUrl))
-        {
-            args.Add("--rDNSatom");
-            args.Add(meta.SourceUrl);
-            args.Add("name=FLUENTYTDL_SOURCE_URL");
-            args.Add("domain=com.fluentytdl");
-        }
-
-        if (embedCover && !string.IsNullOrWhiteSpace(coverPath) && File.Exists(coverPath))
-        {
-            args.Add("--artwork");
-            args.Add(coverPath);
-        }
-
-        // Always use --output rather than --overWrite to preserve moov/HDR atom safety.
-        args.Add("--output");
-        args.Add(candidateOut);
-
-        ProcessRunResult res = await ManagedProcessRunner.RunStreamingAsync(ap, args, staging.WorkDir, _paths, ct: ct).ConfigureAwait(false);
-        if (res.ExitCode != 0 || !File.Exists(candidateOut) || new FileInfo(candidateOut).Length == 0)
-        {
-            warnings.Add("atomic_parsley_failed_kept_original");
-            return primary;
-        }
-
-        Mp4PaddingCleaner.Clear(candidateOut);
-        MediaInspectionReport after = await _inspector.InspectAsync(candidateOut, ct).ConfigureAwait(false);
-        if (!VerifyContainerPreserved(before, after, allowExtraPictureStream: embedCover))
-        {
-            warnings.Add("atomic_parsley_verification_failed_kept_original");
-            TryDelete(candidateOut);
-            return primary;
-        }
-
-        File.Move(candidateOut, primary.StagedPath, overwrite: true);
-        return primary with { SizeBytes = new FileInfo(primary.StagedPath).Length };
-    }
-
-    private async Task<StagedArtifactCandidate> WriteMatroskaWithFfmpegAsync(
-        StagedArtifactCandidate primary,
-        string? coverPath,
-        bool embedCover,
-        MediaMetadataPayload meta,
-        StagingTransaction staging,
-        List<string> warnings,
-        CancellationToken ct)
-    {
-        string ffmpeg = _toolchain.GetFfmpegPath();
-        if (!File.Exists(ffmpeg))
-        {
-            warnings.Add("ffmpeg_missing_for_metadata");
-            return primary;
-        }
-
-        Dictionary<string, string> tags = new(StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrWhiteSpace(meta.Title)) tags["TITLE"] = meta.Title;
-        if (!string.IsNullOrWhiteSpace(meta.Artist)) tags["ARTIST"] = meta.Artist;
-        if (!string.IsNullOrWhiteSpace(meta.AlbumArtist ?? meta.Artist)) tags["ALBUMARTIST"] = (meta.AlbumArtist ?? meta.Artist)!;
-        if (!string.IsNullOrWhiteSpace(meta.Album)) tags["ALBUM"] = meta.Album;
-        if (!string.IsNullOrWhiteSpace(meta.Description)) tags["DESCRIPTION"] = meta.Description;
-        if (!string.IsNullOrWhiteSpace(meta.SourceUrl)) tags["FLUENTYTDL_SOURCE_URL"] = meta.SourceUrl;
-        if (!string.IsNullOrWhiteSpace(meta.VideoId)) tags["FLUENTYTDL_VIDEO_ID"] = meta.VideoId;
-
-        List<string> directMetadata = [];
-        var ffmeta = new StringBuilder(";FFMETADATA1\n");
-        foreach (KeyValuePair<string, string> kv in tags)
-        {
-            if (kv.Value.EndsWith('\\') || kv.Value.Contains('\r'))
-            {
-                directMetadata.Add("-metadata");
-                directMetadata.Add($"{kv.Key}={kv.Value}");
-            }
-            else
-            {
-                ffmeta.Append(EscapeFfmetadata(kv.Key)).Append('=').Append(EscapeFfmetadata(kv.Value)).Append('\n');
-            }
-        }
-
-        string ffmetaPath = Path.Combine(staging.WorkDir, "meta.ffmetadata");
-        await File.WriteAllTextAsync(ffmetaPath, ffmeta.ToString(), new UTF8Encoding(false), ct).ConfigureAwait(false);
-
-        string candidateOut = Path.Combine(staging.WorkDir, $"mkv_out{primary.TargetExtension}");
-        List<string> args = ["-y", "-i", primary.StagedPath, "-i", ffmetaPath, "-map", "0", "-c", "copy", "-map_metadata", "1"];
-        args.AddRange(directMetadata);
-
-        bool attachCover = embedCover
-            && primary.TargetExtension.Equals(".mkv", StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(coverPath)
-            && File.Exists(coverPath);
-        if (attachCover && coverPath is not null)
-        {
-            args.AddRange(MkvCoverAttachment.BuildArguments(coverPath));
-        }
-
-        args.Add(candidateOut);
-        MediaInspectionReport before = await _inspector.InspectAsync(primary.StagedPath, ct).ConfigureAwait(false);
-        ProcessRunResult res = await ManagedProcessRunner.RunStreamingAsync(ffmpeg, args, staging.WorkDir, _paths, ct: ct).ConfigureAwait(false);
-        if (res.ExitCode != 0 || !File.Exists(candidateOut) || new FileInfo(candidateOut).Length == 0)
-        {
-            warnings.Add("ffmpeg_metadata_failed_kept_original");
-            return primary;
-        }
-
-        MediaInspectionReport after = await _inspector.InspectAsync(candidateOut, ct).ConfigureAwait(false);
-        if (!VerifyContainerPreserved(before, after, allowExtraPictureStream: attachCover))
-        {
-            warnings.Add("ffmpeg_metadata_verification_failed_kept_original");
-            TryDelete(candidateOut);
-            return primary;
-        }
-
-        File.Move(candidateOut, primary.StagedPath, overwrite: true);
-        return primary with { SizeBytes = new FileInfo(primary.StagedPath).Length };
-    }
-
-    private static async Task WriteAudioTagsWithAtlAsync(
-        string audioPath,
-        string? coverPath,
-        MediaMetadataPayload meta,
-        List<string> warnings,
-        CancellationToken ct)
-    {
-        try
-        {
-            byte[]? coverBytes = !string.IsNullOrWhiteSpace(coverPath) && File.Exists(coverPath)
-                ? await File.ReadAllBytesAsync(coverPath, ct).ConfigureAwait(false)
-                : null;
-
-            await Task.Run(() =>
-            {
-                var track = new ATL.Track(audioPath);
-                if (!string.IsNullOrWhiteSpace(meta.Title)) track.Title = meta.Title;
-                if (!string.IsNullOrWhiteSpace(meta.Artist)) track.Artist = meta.Artist;
-                if (!string.IsNullOrWhiteSpace(meta.AlbumArtist ?? meta.Artist)) track.AlbumArtist = (meta.AlbumArtist ?? meta.Artist)!;
-                if (!string.IsNullOrWhiteSpace(meta.Album)) track.Album = meta.Album;
-                if (!string.IsNullOrWhiteSpace(meta.Description)) track.Description = meta.Description;
-                if (!string.IsNullOrWhiteSpace(meta.SourceUrl))
-                {
-                    track.AdditionalFields["FLUENTYTDL_SOURCE_URL"] = meta.SourceUrl;
-                }
-
-                if (!string.IsNullOrWhiteSpace(meta.VideoId))
-                {
-                    track.AdditionalFields["FLUENTYTDL_VIDEO_ID"] = meta.VideoId;
-                }
-
-                if (coverBytes is { Length: >= MinValidCoverBytes })
-                {
-                    track.EmbeddedPictures.Clear();
-                    track.EmbeddedPictures.Add(ATL.PictureInfo.fromBinaryData(coverBytes, ATL.PictureInfo.PIC_TYPE.Front));
-                }
-
-                if (!track.Save())
-                {
-                    warnings.Add("atl_save_returned_false");
-                }
-            }, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            warnings.Add($"atl_tag_failed:{ex.Message}");
-        }
-    }
-
     private async Task<bool> ConfirmEmbeddedSubtitleStreamAsync(string mediaPath, CancellationToken ct)
     {
         try
@@ -838,44 +622,6 @@ public sealed class PostProcessor
             return false;
         }
     }
-
-    private static bool VerifyContainerPreserved(MediaInspectionReport before, MediaInspectionReport after, bool allowExtraPictureStream)
-    {
-        if (Math.Abs(before.DurationSeconds - after.DurationSeconds) > 0.05 && before.DurationSeconds > 0)
-        {
-            return false;
-        }
-
-        IReadOnlyList<MediaStreamInspectionRecord> bNonPic = before.Streams.Where(s => !s.AttachedPic).ToArray();
-        IReadOnlyList<MediaStreamInspectionRecord> aNonPic = after.Streams.Where(s => !s.AttachedPic).ToArray();
-        if (bNonPic.Count != aNonPic.Count)
-        {
-            if (!allowExtraPictureStream)
-            {
-                return false;
-            }
-        }
-
-        for (int i = 0; i < Math.Min(bNonPic.Count, aNonPic.Count); i++)
-        {
-            if (!string.Equals(bNonPic[i].CodecName, aNonPic[i].CodecName, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(bNonPic[i].ColorPrimaries, aNonPic[i].ColorPrimaries, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(bNonPic[i].ColorTransfer, aNonPic[i].ColorTransfer, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static string EscapeFfmetadata(string input) =>
-        input
-            .Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("=", "\\=", StringComparison.Ordinal)
-            .Replace(";", "\\;", StringComparison.Ordinal)
-            .Replace("#", "\\#", StringComparison.Ordinal)
-            .Replace("\n", "\\\n", StringComparison.Ordinal);
 
     private static void ReplacePrimary(List<StagedArtifactCandidate> list, StagedArtifactCandidate updated)
     {
@@ -893,10 +639,4 @@ public sealed class PostProcessor
     {
         try { if (File.Exists(path)) File.Delete(path); } catch { /* best effort */ }
     }
-}
-
-internal static class MediaMetadataPayloadExtensions
-{
-    public static string? CommentForTag(this MediaMetadataPayload meta) =>
-        string.IsNullOrWhiteSpace(meta.SourceUrl) ? null : $"Downloaded via FluentYTDL ({meta.SourceUrl})";
 }

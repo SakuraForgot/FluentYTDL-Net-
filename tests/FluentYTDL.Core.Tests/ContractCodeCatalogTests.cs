@@ -159,7 +159,7 @@ public sealed partial class ContractCodeCatalogTests
         details.UnionWith(Captures(ReadSource("FluentYTDL.Core", "Storage", "LegacyMigrationService.cs"), @"StatusDetailCode:\s*""([^""]+)"""));
         Assert.Equal(ContractCodeCatalog.TaskStatusDetailCodes.ToHashSet(), details);
 
-        string post = ReadSource("FluentYTDL.Core", "Processing", "PostProcessor.cs");
+        string post = string.Join('\n', Directory.EnumerateFiles(Path.Combine(RepoRoot, "src", "FluentYTDL.Core", "Processing"), "*.cs").Select(File.ReadAllText));
         Assert.Equal(ContractCodeCatalog.PostProcessWarningCodes.ToHashSet(), Captures(post, @"warnings\.Add\(\$?""([a-z0-9_]+)"));
     }
 
