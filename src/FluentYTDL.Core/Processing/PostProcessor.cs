@@ -127,7 +127,7 @@ public sealed class PostProcessor
             {
                 case ActionOwner.AppFfmpegLoudnorm:
                     onStep?.Invoke(FluentYTDL.Contracts.Tasks.TaskPostProcessKind.NormalizingAudio);
-                    primary = await RunLoudnormAsync(primary, staging, warnings, ct).ConfigureAwait(false);
+                    primary = await RunLoudnormAsync(primary, plan.CliSpec, staging, warnings, ct).ConfigureAwait(false);
                     ReplacePrimary(working, primary);
                     break;
 
@@ -551,6 +551,7 @@ public sealed class PostProcessor
 
     private async Task<StagedArtifactCandidate> RunLoudnormAsync(
         StagedArtifactCandidate primary,
+        YtDlpCliSpec spec,
         StagingTransaction staging,
         List<string> warnings,
         CancellationToken ct)
@@ -563,9 +564,15 @@ public sealed class PostProcessor
         }
 
         string normalizedOut = Path.Combine(staging.WorkDir, $"loudnorm{primary.TargetExtension}");
+        MediaInspectionReport? source = await TryInspectAsync(primary.StagedPath, ct).ConfigureAwait(false);
         ProcessRunResult res = await ManagedProcessRunner.RunStreamingAsync(
             ffmpeg,
-            ["-y", "-i", primary.StagedPath, "-af", "loudnorm=I=-14.0:TP=-1.0:LRA=11.0", normalizedOut],
+            LoudnormArguments.Build(
+                primary.StagedPath,
+                normalizedOut,
+                spec,
+                source?.Streams.FirstOrDefault(s => s.CodecType == "audio")?.SampleRate,
+                source?.BitRate),
             staging.WorkDir,
             _paths,
             ct: ct).ConfigureAwait(false);
@@ -578,6 +585,19 @@ public sealed class PostProcessor
 
         File.Move(normalizedOut, primary.StagedPath, overwrite: true);
         return primary with { SizeBytes = new FileInfo(primary.StagedPath).Length };
+    }
+
+    /// <summary>Normalization can fall back to safe defaults, so failing to inspect must not fail the task.</summary>
+    private async Task<MediaInspectionReport?> TryInspectAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            return await _inspector.InspectAsync(path, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
     }
 
     private async Task<StagedArtifactCandidate> WriteMp4WithAtomicParsleyAsync(
@@ -716,10 +736,7 @@ public sealed class PostProcessor
             && File.Exists(coverPath);
         if (attachCover && coverPath is not null)
         {
-            args.Add("-attach");
-            args.Add(coverPath);
-            args.Add("-metadata:s:t");
-            args.Add("mimetype=image/jpeg");
+            args.AddRange(MkvCoverAttachment.BuildArguments(coverPath));
         }
 
         args.Add(candidateOut);

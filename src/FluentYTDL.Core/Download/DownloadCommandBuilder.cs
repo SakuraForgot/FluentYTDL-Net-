@@ -62,6 +62,7 @@ public static partial class DownloadCommandBuilder
             : !string.IsNullOrWhiteSpace(settings.DefaultPreset.FilenameTemplate)
                 ? settings.DefaultPreset.FilenameTemplate
                 : "%(title)s [%(id)s].%(ext)s";
+        effectiveTemplate = ClipFilename.Apply(effectiveTemplate, plan.Clip);
 
         List<string> args =
         [
