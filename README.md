@@ -36,3 +36,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-tests.ps1
 # 3. 构建完整自包含绿色便携发布包（out/release/FluentYTDL/）
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
+
+## 许可证
+
+源代码使用 [GPL-3.0](LICENSE)。[商标政策](TRADEMARK.md)保护项目身份但不减少 GPL 授予的权利；[学术诚信说明](ACADEMIC_HONESTY.md)解释署名要求，不附加许可证限制。第三方许可证见 [licenses/](licenses/README.md)。
+
+另见[贡献指南](CONTRIBUTING.md)、[行为准则](CODE_OF_CONDUCT.md)和[安全政策](SECURITY.md)。
