@@ -280,6 +280,8 @@ public sealed class CoverAndMixPlaylistTests
             isPlaylistFlat: true,
             skipPlaylistAuthCheck: false);
         Assert.DoesNotContain("--playlist-end", stdArgs);
+        // Without it yt-dlp reads the whole list before it reports the first video.
+        Assert.Contains("--lazy-playlist", stdArgs);
 
         // Explicit cap is still honored when requested.
         IReadOnlyList<string> explicitCapArgs = ExtractionCoordinator.BuildDiscoveryArguments(

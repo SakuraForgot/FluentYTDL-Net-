@@ -69,7 +69,6 @@ export function PlaylistResultView() {
     (isGuestNow !== listResolvedAsGuest || (!isGuestNow && listResolvedProfileId !== currentProfId))
 
   const setPlaylistSearch = useWorkbenchStore((s) => s.setPlaylistSearch)
-  const setVisibleRange = useWorkbenchStore((s) => s.setVisibleRange)
   const errorText = useWorkbenchStore((s) => s.errorText)
   const togglePlaylistSelectAll = useWorkbenchStore((s) => s.togglePlaylistSelectAll)
   const updateBatchConfig = useWorkbenchStore((s) => s.updateBatchConfig)
@@ -315,7 +314,6 @@ export function PlaylistResultView() {
             items={filteredItems}
             getKey={playlistKey}
             estimateSize={98}
-            onRangeChange={setVisibleRange}
             renderRow={(item) => (
               <PlaylistRow
                 item={item}

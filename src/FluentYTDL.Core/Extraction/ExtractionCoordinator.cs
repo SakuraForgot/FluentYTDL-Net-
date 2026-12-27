@@ -113,6 +113,7 @@ public sealed partial class ExtractionCoordinator
             args.Remove("--no-playlist");
             args.Add("--flat-playlist");
             args.Add("--yes-playlist");
+            args.Add("--lazy-playlist");
             if (playlistMaxItems is > 0)
             {
                 args.Add("--playlist-end");

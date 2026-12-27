@@ -59,7 +59,6 @@ interface ChannelTabSnapshot {
 }
 
 const MODE_STORAGE_KEY = 'fytdl.configMode'
-const MAX_ITEM_MEDIA_CACHE = 120
 
 function loadSavedMode(): ConfigMode {
   if (typeof localStorage === 'undefined') return 'standard'
@@ -105,10 +104,6 @@ const channelTabCache = new Map<string, ChannelTabSnapshot>()
 let currentChannelGroupKey: string | null = null
 const probingMediaIds = new Set<string>()
 let pushBound = false
-let prefetchRunning = false
-let prefetchTimer: number | null = null
-let activePrefetchRequestId: string | null = null
-let prefetchGeneration = 0
 export function filterPlaylistItems<T extends { title: string; mediaId: string; channelName?: string | null }>(
   items: readonly T[],
   search: string,
@@ -123,22 +118,10 @@ export function filterPlaylistItems<T extends { title: string; mediaId: string; 
   )
 }
 
-let visibleRange: [number, number] = [0, 7]
 let pendingStreamItems: MediaSummary[] = []
 let streamRafId: number | null = null
-const cacheInsertOrder: string[] = []
-
-function cancelPrefetch(): void {
-  prefetchGeneration += 1
-  if (prefetchTimer !== null) {
-    window.clearTimeout(prefetchTimer)
-    prefetchTimer = null
-  }
-  if (activePrefetchRequestId) {
-    cancelRequest(activePrefetchRequestId)
-    activePrefetchRequestId = null
-  }
-}
+// A long list keeps arriving while the user works in it: "select none" must also hold for videos still to come.
+let selectArrivingItems = true
 
 export interface WorkbenchState {
   rawInput: string
@@ -200,7 +183,6 @@ export interface WorkbenchState {
   switchCompoundScope: (scope: 'one' | 'list') => Promise<void>
   switchChannelTab: (tab: ChannelTabKind) => Promise<void>
   cancelPlaylistStream: () => void
-  setVisibleRange: (start: number, end: number) => void
   probeMediaThumbnails: (media: CanonicalMedia | null) => Promise<void>
   inspectPlaylistItem: (item: MediaSummary, resetToList?: boolean, bypassCache?: boolean) => Promise<void>
   closeInspectorDrawer: () => void
@@ -267,29 +249,6 @@ function saveCurrentChannelTabSelection(): void {
   if (cached) cached.selectedIds = new Set(st.playlistSelectedIds)
 }
 
-function recordCachedItemMedia(mediaId: string, media: CanonicalMedia, plan: ExecutionPlan): void {
-  const st = useWorkbenchStore.getState()
-  const nextMedia = { ...st.itemMediaMap }
-  const nextPlan = { ...st.itemPlanMap }
-
-  if (!(mediaId in nextMedia)) {
-    cacheInsertOrder.push(mediaId)
-    while (cacheInsertOrder.length > MAX_ITEM_MEDIA_CACHE) {
-      const idx = cacheInsertOrder.findIndex(
-        (id) => id !== mediaId && id !== st.inspectedItem?.mediaId && !(id in st.itemOverrides),
-      )
-      if (idx < 0) break
-      const [evictId] = cacheInsertOrder.splice(idx, 1)
-      delete nextMedia[evictId]
-      delete nextPlan[evictId]
-    }
-  }
-
-  nextMedia[mediaId] = media
-  nextPlan[mediaId] = plan
-  useWorkbenchStore.setState({ itemMediaMap: nextMedia, itemPlanMap: nextPlan })
-}
-
 function flushPendingStreamItems(): void {
   if (streamRafId !== null) {
     cancelAnimationFrame(streamRafId)
@@ -300,66 +259,11 @@ function flushPendingStreamItems(): void {
   pendingStreamItems = []
   const st = useWorkbenchStore.getState()
   const nextSel = new Set(st.playlistSelectedIds)
-  for (const item of chunk) nextSel.add(item.mediaId)
+  if (selectArrivingItems) for (const item of chunk) nextSel.add(item.mediaId)
   useWorkbenchStore.setState({
     playlistItems: st.playlistItems.concat(chunk),
     playlistSelectedIds: nextSel,
   })
-}
-
-async function pumpPrefetch(): Promise<void> {
-  const st0 = useWorkbenchStore.getState()
-  const { guest, profileId } = getEffectiveYtContext()
-  const listAuthStale =
-    st0.mode === 'list' &&
-    st0.listResolvedAsGuest !== null &&
-    (st0.activeTarget?.platform === 'youtube' || st0.playlistItems.some((i) => i.platform === 'youtube')) &&
-    (st0.listResolvedAsGuest !== guest || (!guest && st0.listResolvedProfileId !== profileId))
-
-  if (prefetchRunning || st0.mode !== 'list' || st0.playlistStreaming) return
-  prefetchRunning = true
-  const gen = prefetchGeneration
-  try {
-    while (gen === prefetchGeneration) {
-      const st = useWorkbenchStore.getState()
-      if (st.mode !== 'list' || st.playlistStreaming || st.inspectingLoading || listAuthStale) break
-      const items = filterPlaylistItems(st.playlistItems, st.playlistSearch)
-      const [start, end] = visibleRange
-      const candidates = items.slice(Math.max(0, start), Math.min(items.length, end + 2))
-      const targetItem = candidates.find((it) => !st.itemMediaMap[it.mediaId])
-      if (!targetItem) break
-      const cfg = st.itemOverrides[targetItem.mediaId] ?? st.batchConfig
-      const handle = invokeCommandWithHandle<ExtractSingleRequest, ExtractSingleResponse>(
-        'extract.single',
-        { url: targetItem.canonicalUrl, bypassCache: false, presetOverride: configToLayer(cfg), itemOverride: null },
-        { timeoutMs: 30_000 },
-      )
-      activePrefetchRequestId = handle.requestId
-      try {
-        const res = await handle.promise
-        if (gen !== prefetchGeneration || useWorkbenchStore.getState().mode !== 'list') break
-        recordCachedItemMedia(targetItem.mediaId, res.media, res.plan)
-      } catch {
-        break
-      } finally {
-        if (activePrefetchRequestId === handle.requestId) activePrefetchRequestId = null
-      }
-    }
-  } finally {
-    prefetchRunning = false
-    const stEnd = useWorkbenchStore.getState()
-    if (gen !== prefetchGeneration && stEnd.mode === 'list' && !stEnd.playlistStreaming && !stEnd.inspectingLoading) {
-      schedulePrefetch(50)
-    }
-  }
-}
-
-function schedulePrefetch(delayMs = 150): void {
-  if (prefetchTimer !== null) window.clearTimeout(prefetchTimer)
-  prefetchTimer = window.setTimeout(() => {
-    prefetchTimer = null
-    void pumpPrefetch()
-  }, delayMs)
 }
 
 function ensureStreamListener(): void {
@@ -403,7 +307,6 @@ function ensureStreamListener(): void {
             playlistUploader: now.playlistUploader,
           })
         }
-        schedulePrefetch(80)
       }
     }
   })
@@ -458,6 +361,7 @@ async function startPlaylistStream(
   const streamId = `pl_${Date.now().toString(36)}_${++streamSeq}`
   const { guest, profileId } = getEffectiveYtContext()
 
+  selectArrivingItems = true
   const updates: Partial<WorkbenchState> = {
     playlistStreamId: streamId,
     listKind: kind,
@@ -482,7 +386,6 @@ async function startPlaylistStream(
     updates.itemOverrides = {}
     updates.itemMediaMap = {}
     updates.itemPlanMap = {}
-    cacheInsertOrder.length = 0
     updates.channelFallbackTitle = null
     updates.channelFallbackThumb = null
     channelTabCache.clear()
@@ -491,7 +394,6 @@ async function startPlaylistStream(
     currentChannelGroupKey = computeChannelGroupKey(st.activeTarget)
   }
 
-  visibleRange = [0, 7]
   useWorkbenchStore.setState(updates)
 
   const handle = invokeCommandWithHandle<StartPlaylistStreamRequest, PlaylistStreamSummary>(
@@ -523,10 +425,8 @@ export function startBatchList(items: readonly EnqueueBatchItem[]): void {
   const st = useWorkbenchStore.getState()
   st.cancelPlaylistStream()
   const { guest, profileId } = getEffectiveYtContext()
-  cacheInsertOrder.length = 0
   channelTabCache.clear()
   currentChannelGroupKey = null
-  visibleRange = [0, 7]
 
   const summaries: MediaSummary[] = items.map(({ target, summary }, i) =>
     summary
@@ -566,7 +466,6 @@ export function startBatchList(items: readonly EnqueueBatchItem[]): void {
     playlistSelectedIds: new Set(summaries.map((s) => s.mediaId)),
     mode: 'list',
   })
-  void pumpPrefetch()
 }
 
 export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
@@ -681,6 +580,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
       if (allSel) next.delete(i.mediaId)
       else next.add(i.mediaId)
     }
+    if (shown.length === playlistItems.length) selectArrivingItems = !allSel
     set({ playlistSelectedIds: next })
     saveCurrentChannelTabSelection()
   },
@@ -835,7 +735,6 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
       playlistSearch: '',
       errorText: null,
     })
-    visibleRange = [0, 7]
 
     const nextGroupKey = computeChannelGroupKey(st.activeTarget)
     if (nextGroupKey !== currentChannelGroupKey) {
@@ -859,7 +758,6 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
           playlistStreaming: false,
           mode: 'list',
         })
-        schedulePrefetch(80)
         return
       }
     }
@@ -873,7 +771,6 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   },
 
   cancelPlaylistStream: () => {
-    cancelPrefetch()
     pendingStreamItems = []
     if (streamRafId !== null) {
       cancelAnimationFrame(streamRafId)
@@ -884,11 +781,6 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
       activeStreamRequestId = null
     }
     set({ playlistStreamId: null, playlistStreaming: false })
-  },
-
-  setVisibleRange: (start, end) => {
-    visibleRange = [start, end]
-    if (!get().playlistStreaming) schedulePrefetch(180)
   },
 
   probeMediaThumbnails: async (media) => {
@@ -979,7 +871,6 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
       set({ errorText: presentRpcError(err) })
     } finally {
       if (get().inspectedItem?.mediaId === item.mediaId) set({ inspectingLoading: false })
-      void pumpPrefetch()
     }
   },
 
@@ -1134,8 +1025,6 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     cachedCompoundListComplete = false
     channelTabCache.clear()
     currentChannelGroupKey = null
-    visibleRange = [0, 7]
-    cacheInsertOrder.length = 0
     set({
       mode: 'empty',
       errorText: null,

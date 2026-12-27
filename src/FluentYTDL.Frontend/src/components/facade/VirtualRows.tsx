@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useSkinStore } from '@/stores/useSkinStore'
 
@@ -11,14 +11,12 @@ export function VirtualRows<T>({
   getKey,
   estimateSize,
   renderRow,
-  onRangeChange,
   className = '',
 }: {
   items: readonly T[]
   getKey: (item: T) => string
   estimateSize: number
   renderRow: (item: T, index: number) => ReactNode
-  onRangeChange?: (start: number, end: number) => void
   className?: string
 }) {
   const isGlass = useSkinStore((s) => s.material === 'liquid_glass')
@@ -59,13 +57,6 @@ export function VirtualRows<T>({
     gap: isGlass ? 0 : 8,
     scrollMargin,
   })
-
-  const range = virtualizer.range
-  const start = range?.startIndex ?? -1
-  const end = range?.endIndex ?? -1
-  useEffect(() => {
-    if (start >= 0) onRangeChange?.(start, end)
-  }, [start, end, onRangeChange])
 
   return (
     <div ref={listRef} role="list" className={`relative ${className}`} style={{ height: virtualizer.getTotalSize() }}>
