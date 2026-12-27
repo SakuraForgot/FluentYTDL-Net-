@@ -32,8 +32,8 @@ public sealed class SabrModuleIsolationTests
     [Fact]
     public async Task ToolchainManager_SabrChannel_FallsBackToOfficialStableWhenPolicyDisabled()
     {
-        Assert.Equal(("SakuraForgot", "yt-dlp-sabr-fix"), ToolchainManager.ResolveYtDlpRepository(YtDlpChannelKind.Sabr));
-        Assert.Equal(("yt-dlp", "yt-dlp"), ToolchainManager.ResolveYtDlpRepository(YtDlpChannelKind.Sabr, YouTubeSabrPolicy.Disabled));
+        Assert.Equal(("SakuraForgot", "yt-dlp-sabr-fix"), YouTubeSabrModule.ResolveYtDlpRepository(YtDlpChannelKind.Sabr));
+        Assert.Equal(("yt-dlp", "yt-dlp"), YouTubeSabrModule.ResolveYtDlpRepository(YtDlpChannelKind.Sabr, YouTubeSabrPolicy.Disabled));
 
         using var sb = new TestSandbox();
         Uri? requestedUri = null;

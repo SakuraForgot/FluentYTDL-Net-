@@ -148,8 +148,8 @@ public sealed partial class ContractCodeCatalogTests
     [Fact]
     public void TaskStatusDetailsAndPostProcessWarnings_MatchCatalog()
     {
-        string engine = ReadSource("FluentYTDL.Core", "Download", "DownloadEngine.cs");
-        HashSet<string> details = Literals(MatchSegments(engine, @"PersistStateAsync\(", ";"));
+        string engine = string.Join('\n', Directory.EnumerateFiles(Path.Combine(RepoRoot, "src", "FluentYTDL.Core", "Download"), "*.cs").Select(File.ReadAllText));
+        HashSet<string> details = Literals(MatchSegments(engine, @"PersistAsync\(", ";"));
         details.UnionWith(Captures(engine, @"BlockedReasonCode\s*\?\?\s*""([^""]+)"""));
         Assert.Contains("$\"degraded:{", engine);
         details.Add(ContractCodeCatalog.DegradedStatusDetailPrefix);

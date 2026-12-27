@@ -12,9 +12,9 @@ Because upstream `yt-dlp` SABR support is still under review, all experimental S
 | PO Token readiness (`PotReady`), `HasMissingPotStreams`, `enable_pot` | **Permanent** | `PotSupervisor`, `CanonicalMediaMapper`, `PlanResolver` |
 | Stream DRM (`has_drm === true` drop, `"maybe"` retain) & `DAMAGED`/`BROKEN` token checks | **Permanent** | `CanonicalMediaMapper` |
 | Effective proxy detection & guest bot-wall notes (`guest_proxy_bot_wall`, `exit_guest_mode`) | **Permanent** | `EffectiveProxyDetector`, `DiagnosticsEngine`, `ContractCodeCatalog` |
-| Fork repository `SakuraForgot/yt-dlp-sabr-fix` (`YtDlpChannelKind.Sabr`) | **Experimental SABR** | `Core/Sabr/YouTubeSabrPolicy.cs` → `ToolchainManager` |
+| Fork repository `SakuraForgot/yt-dlp-sabr-fix` (`YtDlpChannelKind.Sabr`) | **Experimental SABR** | `Core/Sabr/YouTubeSabrPolicy.cs`, `Core/Sabr/SabrReleaseFinder.cs` → `ToolReleaseChecker` |
 | `1: ` multi-stream stdout prefix stripping (`StripOutputLinePrefix`) | **Experimental SABR** | `Core/Sabr/YouTubeSabrPolicy.cs` → `ExtractionCoordinator`, `DownloadCommandBuilder` |
-| `youtube:player_client=default,web_safari` fallback & `SabrOnly` persistence | **Experimental SABR** | `Core/Sabr/YouTubeSabrPolicy.cs`, `Core/Sabr/SabrSessionTracker.cs` → `AuthService`, `ExtractionCoordinator`, `DownloadCommandBuilder`, `DownloadEngine` |
+| `youtube:player_client=default,web_safari` fallback & `SabrOnly` persistence | **Experimental SABR** | `Core/Sabr/YouTubeSabrPolicy.cs`, `Core/Sabr/SabrSessionTracker.cs` → `AuthService`, `ExtractionCoordinator`, `DownloadCommandBuilder`, `TaskPlanPreparer`, `YtDlpDownloadRun` |
 | `<= 360p` `"forcing SABR streaming"` retry + quality-gain gate | **Experimental SABR** | `YouTubeSabrModule.ShouldAttemptFallbackRetry` / `DidRetryImproveQuality` → `ExtractionCoordinator` |
 | Clip non-`sabr` protocol sort bonus (`PreferNonSabrProtocolOnClips`) | **Experimental SABR** | `YouTubeSabrModule.GetClipProtocolSortBonus` → `PlanResolver` |
 | SABR quality-restriction signal & `sabr_formats_skipped` symptom promotion | **Experimental SABR** | `YouTubeSabrModule.HasSabrRestrictionSignal` / `TryPromoteSabrSymptom` → `PlanResolver`, `DiagnosticsEngine` |
@@ -26,7 +26,7 @@ Because upstream `yt-dlp` SABR support is still under review, all experimental S
 
 - Pass `YouTubeSabrPolicy.Disabled` to `AuthService`, `ToolchainManager`, `DiagnosticsEngine`, `ExtractionCoordinator`, `DownloadCommandBuilder.BuildDownloadArguments`, and `PlanResolver.ResolvePlan` (or flip the default flags inside `src/FluentYTDL.Core/Sabr/YouTubeSabrPolicy.cs`).
 - When disabled:
-  - `ToolchainManager.ResolveYtDlpRepository(YtDlpChannelKind.Sabr)` falls back to official `yt-dlp/yt-dlp`.
+  - `YouTubeSabrModule.ResolveYtDlpRepository(YtDlpChannelKind.Sabr)` falls back to official `yt-dlp/yt-dlp`.
   - `AuthService.Sabr` / `SabrSessionTracker` always resolves `EffectiveSabrOnly = false`, even if an existing profile row has `sabr_only = 1` or `SetGuestSessionSabrOnly(true)` is called.
   - `ExtractionCoordinator` stops stripping `1: ` prefixes, stops retrying on `"forcing SABR streaming"`, and omits `--extractor-args youtube:player_client=default,web_safari`.
   - `DownloadCommandBuilder` omits `web_safari` client args and stops stripping `1: ` progress prefixes.
@@ -42,7 +42,7 @@ Because upstream `yt-dlp` SABR support is still under review, all experimental S
 
 When replacing or deleting the experimental SABR chain permanently:
 
-1. **Backend Core**: Delete `src/FluentYTDL.Core/Sabr/` and remove its call sites in `ToolchainManager`, `AuthService`, `ExtractionCoordinator`, `DownloadCommandBuilder`, `DownloadEngine`, `PlanResolver`, and `DiagnosticsEngine` (plus `SabrModuleIsolationTests.cs` / `ContractCodeCatalogTests.cs` Sabr source path).
+1. **Backend Core**: Delete `src/FluentYTDL.Core/Sabr/` and remove its call sites in `ToolchainManager`, `ToolReleaseChecker`, `AuthService`, `ExtractionCoordinator`, `DownloadCommandBuilder`, `TaskPlanPreparer`, `YtDlpDownloadRun`, `PlanResolver`, and `DiagnosticsEngine` (plus `SabrModuleIsolationTests.cs` / `ContractCodeCatalogTests.cs` Sabr source path).
 2. **Error Rules**: Update or remove the `sabr_formats_skipped` pattern in `error_rules.json` (and keep or deprecate catalog codes per IPC compatibility).
 3. **Frontend Adapter**: Delete `src/FluentYTDL.Frontend/src/domain/sabrAdapter.ts`, replace `resolveEffectiveYtDlpChannel` with `s.ytDlpChannel` (migrating `'sabr'` on load if needed), and remove the DevTools SABR switch if the backend RPC `auth.set_sabr` is retired.
 4. **Compatibility Preservation**: Keep `YtDlpChannelKind.Sabr` in `AppSettingsContracts.cs`, the SQLite `sabr_only` column in `SqliteDatabase.cs`, and enum translations (`enum.YtDlpChannelKind.sabr` / `settings.components.channelDesc.sabr`) in `zh-CN.ts` / `en-US.ts` until a dedicated settings + DB migration removes old user configs, because `lint-frontend.mjs` checks coverage for every generated enum member.

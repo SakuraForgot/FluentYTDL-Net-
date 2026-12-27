@@ -13,7 +13,6 @@ using FluentYTDL.Core.Auth;
 using FluentYTDL.Core.Diagnostics;
 using FluentYTDL.Core.Extraction;
 using FluentYTDL.Core.Observability;
-using FluentYTDL.Core.Planning;
 using FluentYTDL.Core.Processing;
 using FluentYTDL.Core.Routing;
 using FluentYTDL.Core.Runtime;
@@ -34,14 +33,14 @@ public sealed class DownloadEngine : IAsyncDisposable
     private readonly SettingsService _settings;
     private readonly SqliteDatabase _db;
     private readonly AuthService _auth;
-    private readonly ToolchainManager _toolchain;
-    private readonly PotSupervisor _pot;
     private readonly ExtractionCoordinator _extractor;
     private readonly PostProcessor _postProcessor;
-    private readonly DiagnosticsEngine _diagnostics;
     private readonly ObservabilityService _observability;
     private readonly NetworkGatekeeper _gatekeeper;
     private readonly ComponentActivityCoordinator? _activity;
+    private readonly TaskStateWriter _state;
+    private readonly TaskPlanPreparer _planPreparer;
+    private readonly YtDlpDownloadRun _ytDlpRun;
 
     private readonly DynamicConcurrencyLimiter _concurrencyLimiter;
     private readonly SemaphoreSlim _preciseClipMutex = new(1, 1);
@@ -70,14 +69,14 @@ public sealed class DownloadEngine : IAsyncDisposable
         _settings = settings;
         _db = db;
         _auth = auth;
-        _toolchain = toolchain;
-        _pot = pot;
         _extractor = extractor;
         _postProcessor = postProcessor;
-        _diagnostics = diagnostics;
         _observability = observability;
         _gatekeeper = gatekeeper;
         _activity = activity;
+        _state = new TaskStateWriter(db, record => TaskUpdated?.Invoke(record));
+        _planPreparer = new TaskPlanPreparer(auth, extractor, pot, observability, _state);
+        _ytDlpRun = new YtDlpDownloadRun(paths, auth, toolchain, pot, diagnostics, observability, gatekeeper, _state);
 
         int maxConcurrent = Math.Clamp(_settings.GetSnapshot().MaxConcurrentDownloads, 1, 6);
         _concurrencyLimiter = new DynamicConcurrencyLimiter(maxConcurrent);
@@ -89,7 +88,7 @@ public sealed class DownloadEngine : IAsyncDisposable
 
     public event Action<TaskRecord>? TaskUpdated;
 
-    internal Func<string, IReadOnlyList<string>, string, Action<string>?, Action<ManagedProcessController>?, CancellationToken, Task<ProcessRunResult>>? DownloadRunnerOverride { get; set; }
+    internal YtDlpRunner? DownloadRunnerOverride { get; set; }
 
     public int ActiveCount => _activeTasks.Count;
 
@@ -144,7 +143,7 @@ public sealed class DownloadEngine : IAsyncDisposable
         string title = preResolvedMedia?.Summary.Title ?? target.VideoId ?? target.NormalizedUrl;
         string? channel = preResolvedMedia?.Summary.ChannelName;
         double? duration = preResolvedMedia?.Summary.DurationSeconds;
-        string? thumbnailUrl = ResolveThumbnailUrl(preResolvedMedia, target);
+        string? thumbnailUrl = TaskThumbnail.Resolve(preResolvedMedia, target);
 
         var initial = new TaskRecord(
             Id: taskId,
@@ -175,7 +174,7 @@ public sealed class DownloadEngine : IAsyncDisposable
             ThumbnailUrl: thumbnailUrl);
 
         await _db.UpsertTaskAsync(initial, ct).ConfigureAwait(false);
-        NotifyUpdated(initial);
+        _state.Notify(initial);
 
         var work = new QueuedDownloadWork(target, intent, initial, preResolvedMedia, preResolvedPlan, IsResume: false);
         EnqueuePendingWork(work);
@@ -218,7 +217,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 : (spec.Target.VideoId ?? spec.Target.NormalizedUrl);
             string? channel = summary?.ChannelName;
             double? duration = summary?.DurationSeconds;
-            string? thumbnailUrl = ResolveThumbnailUrl(spec.PreResolvedMedia, spec.Target) ?? summary?.PreviewThumbnailUrl;
+            string? thumbnailUrl = TaskThumbnail.Resolve(spec.PreResolvedMedia, spec.Target) ?? summary?.PreviewThumbnailUrl;
 
             var record = new TaskRecord(
                 Id: taskId,
@@ -294,7 +293,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                     _concurrencyLimiter.AcquireUnchecked();
                 }
 
-                _ = PersistStateAsync(resumed!);
+                _ = _state.PersistAsync(resumed!);
                 return true;
             }
 
@@ -327,7 +326,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                     ActiveStreamIndex = null,
                     ActiveStreamTotal = null,
                     ActivePostProcessKind = null,
-                    UpdatedAtMs = NowMs(),
+                    UpdatedAtMs = TaskStateWriter.NowMs(),
                 };
             }
             else if (_activeTasks.TryGetValue(taskId, out activeExec))
@@ -360,7 +359,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                             StatusDetailCode = "paused_by_user",
                             SpeedBytesPerSec = null,
                             EtaSeconds = null,
-                            UpdatedAtMs = NowMs(),
+                            UpdatedAtMs = TaskStateWriter.NowMs(),
                         };
                         activeExec.CurrentRecord = immediatePausedRecord;
                         suspendedInPlace = true;
@@ -380,7 +379,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                             ActiveStreamIndex = null,
                             ActiveStreamTotal = null,
                             ActivePostProcessKind = null,
-                            UpdatedAtMs = NowMs(),
+                            UpdatedAtMs = TaskStateWriter.NowMs(),
                         };
                         activeExec.CurrentRecord = immediatePausedRecord;
                         waitExitTask = activeExec.FinishedTask;
@@ -396,7 +395,7 @@ public sealed class DownloadEngine : IAsyncDisposable
 
         if (removedPending is not null && immediatePausedRecord is not null)
         {
-            await PersistStateAsync(immediatePausedRecord, ct).ConfigureAwait(false);
+            await _state.PersistAsync(immediatePausedRecord, ct).ConfigureAwait(false);
             return (true, immediatePausedRecord);
         }
 
@@ -404,7 +403,7 @@ public sealed class DownloadEngine : IAsyncDisposable
         {
             if (suspendedInPlace && immediatePausedRecord is not null)
             {
-                await PersistStateAsync(immediatePausedRecord, ct).ConfigureAwait(false);
+                await _state.PersistAsync(immediatePausedRecord, ct).ConfigureAwait(false);
                 return (true, immediatePausedRecord);
             }
 
@@ -431,9 +430,9 @@ public sealed class DownloadEngine : IAsyncDisposable
                 ActiveStreamIndex = null,
                 ActiveStreamTotal = null,
                 ActivePostProcessKind = null,
-                UpdatedAtMs = NowMs(),
+                UpdatedAtMs = TaskStateWriter.NowMs(),
             };
-            await PersistStateAsync(paused, ct).ConfigureAwait(false);
+            await _state.PersistAsync(paused, ct).ConfigureAwait(false);
             return (true, paused);
         }
 
@@ -483,7 +482,7 @@ public sealed class DownloadEngine : IAsyncDisposable
 
         if (resumedInPlace is not null)
         {
-            await PersistStateAsync(resumedInPlace, ct).ConfigureAwait(false);
+            await _state.PersistAsync(resumedInPlace, ct).ConfigureAwait(false);
             return (true, resumedInPlace, null);
         }
 
@@ -577,9 +576,9 @@ public sealed class DownloadEngine : IAsyncDisposable
                 ActiveStreamIndex = null,
                 ActiveStreamTotal = null,
                 ActivePostProcessKind = null,
-                UpdatedAtMs = NowMs(),
+                UpdatedAtMs = TaskStateWriter.NowMs(),
             };
-            await PersistStateAsync(cancelled, ct).ConfigureAwait(false);
+            await _state.PersistAsync(cancelled, ct).ConfigureAwait(false);
             return (true, cancelled);
         }
 
@@ -608,7 +607,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 ActiveStreamIndex = null,
                 ActiveStreamTotal = null,
                 ActivePostProcessKind = null,
-                UpdatedAtMs = NowMs(),
+                UpdatedAtMs = TaskStateWriter.NowMs(),
             };
             return (true, fallbackCancelled);
         }
@@ -627,9 +626,9 @@ public sealed class DownloadEngine : IAsyncDisposable
                 ActiveStreamIndex = null,
                 ActiveStreamTotal = null,
                 ActivePostProcessKind = null,
-                UpdatedAtMs = NowMs(),
+                UpdatedAtMs = TaskStateWriter.NowMs(),
             };
-            await PersistStateAsync(cancelled, ct).ConfigureAwait(false);
+            await _state.PersistAsync(cancelled, ct).ConfigureAwait(false);
             return (true, cancelled);
         }
 
@@ -754,11 +753,11 @@ public sealed class DownloadEngine : IAsyncDisposable
             ActiveStreamIndex = null,
             ActiveStreamTotal = null,
             ActivePostProcessKind = null,
-            UpdatedAtMs = NowMs(),
+            UpdatedAtMs = TaskStateWriter.NowMs(),
         };
 
         await _db.UpsertTaskAsync(queued, ct).ConfigureAwait(false);
-        NotifyUpdated(queued);
+        _state.Notify(queued);
 
         var work = new QueuedDownloadWork(target, intent, queued, Media: null, Plan: null, IsResume: isResume);
         EnqueuePendingWork(work);
@@ -807,7 +806,7 @@ public sealed class DownloadEngine : IAsyncDisposable
             {
                 Status = restoreStatus,
                 StatusDetailCode = null,
-                UpdatedAtMs = NowMs(),
+                UpdatedAtMs = TaskStateWriter.NowMs(),
             };
             exec.CurrentRecord = resumedRecord;
             return true;
@@ -911,92 +910,19 @@ public sealed class DownloadEngine : IAsyncDisposable
             ct.ThrowIfCancellationRequested();
 
             AppSettings settings = _settings.GetSnapshot();
-            AccountPlatformKind cookiePlatform = work.Target.Platform == PlatformKind.Twitter
-                ? AccountPlatformKind.X
-                : AccountPlatformKind.YouTube;
-            ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, work.Intent.ForceGuestMode, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
-
-            if (authState.BoundAccountMissing)
+            PreparedTaskPlan? prepared = await _planPreparer.PrepareAsync(work, exec, settings, runId, ct).ConfigureAwait(false);
+            if (prepared is null)
             {
-                await PersistStateAsync(exec, TaskStatusKind.AttentionNeeded, "account_removed").ConfigureAwait(false);
                 return;
             }
 
-            CanonicalMedia? media = work.Media;
-            ExecutionPlan? plan = work.Plan;
-
-            if (cookiePlatform == AccountPlatformKind.YouTube
-                && authState.IsEffectiveGuest
-                && (media is { ResolvedAsGuest: false } || (plan is not null && media is null)))
-            {
-                _observability.Log(
-                    TraceLogLevel.Info,
-                    "download.auth",
-                    $"Task {work.InitialRecord.Id}: temporary guest mode active; discarding pre-resolved account plan and re-extracting as guest.",
-                    taskId: work.InitialRecord.Id,
-                    runId: runId);
-                media = null;
-                plan = null;
-            }
-
-            // Blind-preset tasks (or invalidated account plans) MUST extract facts and run ResolvePlan before downloading.
-            if (plan is null || plan.RequiresFactsBeforeExecution || media is null)
-            {
-                await PersistStateAsync(exec, TaskStatusKind.Extracting, "resolving_facts").ConfigureAwait(false);
-                media = await _extractor.ExtractSingleAsync(
-                    work.Target,
-                    bypassCache: false,
-                    flowId: runId,
-                    forceGuestMode: work.Intent.ForceGuestMode,
-                    accountProfileId: work.Intent.AccountProfileId,
-                    ct: ct).ConfigureAwait(false);
-                authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, work.Intent.ForceGuestMode, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
-                bool potReadyForPlan = work.Target.Platform != PlatformKind.Youtube
-                    || (settings.PotEnabled && _pot.IsReadyAndUsable);
-                RuntimeCapabilities caps = new(
-                    PotEnabled: settings.PotEnabled,
-                    IsAnonymousMode: cookiePlatform == AccountPlatformKind.YouTube && authState.IsEffectiveGuest,
-                    AccountSabrRestricted: authState.EffectiveSabrOnly,
-                    HasAccountCredential: authState.SavedProfile is not null,
-                    ConcurrentFragments: settings.ConcurrentFragments,
-                    Retries: settings.RetryBudget,
-                    PotReady: potReadyForPlan);
-                plan = PlanResolver.ResolvePlan(media, work.Intent, caps, _auth.Sabr.Policy);
-
-                lock (exec.StateLock)
-                {
-                    exec.CurrentRecord = exec.CurrentRecord with
-                    {
-                        Title = media.Summary.Title,
-                        ChannelName = media.Summary.ChannelName,
-                        DurationSeconds = media.Summary.DurationSeconds,
-                        ThumbnailUrl = ResolveThumbnailUrl(media, work.Target) ?? exec.CurrentRecord.ThumbnailUrl,
-                        ExecutionPlanJson = JsonSerializer.Serialize(plan, AppJsonContext.Default.ExecutionPlan),
-                    };
-                }
-            }
-
-            if (!plan.IsExecutable)
-            {
-                string detail = plan.BlockedReasonCode ?? "plan_blocked";
-                TaskStatusKind blockedStatus = detail == "quality_below_floor"
-                    ? TaskStatusKind.AttentionNeeded
-                    : TaskStatusKind.Failed;
-                _observability.Log(
-                    blockedStatus == TaskStatusKind.AttentionNeeded ? TraceLogLevel.Warning : TraceLogLevel.Error,
-                    "download.blocked",
-                    detail,
-                    taskId: work.InitialRecord.Id,
-                    runId: runId);
-                await PersistStateAsync(exec, blockedStatus, detail).ConfigureAwait(false);
-                return;
-            }
+            (ExecutionPlan plan, CanonicalMedia? media, ResolvedExecutionAuth authState) = prepared;
 
             // Acquire global single-slot lock if frame-accurate precise clip re-encoding is needed.
             bool holdingPreciseSlot = false;
             if (plan.Clip.RequiresGlobalPreciseSlot)
             {
-                await PersistStateAsync(exec, TaskStatusKind.Queued, "waiting_precise_clip_slot").ConfigureAwait(false);
+                await _state.PersistAsync(exec, TaskStatusKind.Queued, "waiting_precise_clip_slot").ConfigureAwait(false);
                 await _preciseClipMutex.WaitAsync(ct).ConfigureAwait(false);
                 holdingPreciseSlot = true;
             }
@@ -1025,9 +951,9 @@ public sealed class DownloadEngine : IAsyncDisposable
                     }
                 }
 
-                await PersistStateAsync(exec, TaskStatusKind.Downloading, null).ConfigureAwait(false);
+                await _state.PersistAsync(exec, TaskStatusKind.Downloading, null).ConfigureAwait(false);
 
-                List<StagedArtifactCandidate> candidates = [];
+                IReadOnlyList<StagedArtifactCandidate> candidates = [];
                 if (plan.DeliveryMode == DeliveryMode.CoverOnly && plan.Cover.FetchSelectedCandidateDirectly)
                 {
                     lock (exec.StateLock)
@@ -1039,355 +965,34 @@ public sealed class DownloadEngine : IAsyncDisposable
                         };
                     }
 
-                    await PersistStateAsync(exec, TaskStatusKind.PostProcessing, "direct_cover_fetch").ConfigureAwait(false);
+                    await _state.PersistAsync(exec, TaskStatusKind.PostProcessing, "direct_cover_fetch").ConfigureAwait(false);
                 }
                 else
                 {
-                    // Runs twice at most: again after yt-dlp found the account session dead and it was renewed.
-                    bool sessionRenewed = false;
-                    while (true)
+                    YtDlpDownloadResult run = await _ytDlpRun.RunAsync(
+                        work,
+                        exec,
+                        plan,
+                        settings,
+                        staging,
+                        tracker,
+                        Sessions,
+                        DownloadRunnerOverride,
+                        runId,
+                        ct).ConfigureAwait(false);
+                    if (run.Outcome == YtDlpDownloadOutcome.Cancelled)
                     {
-                        bool potReady = work.Target.Platform == PlatformKind.Youtube && settings.PotEnabled
-                            && await _pot.EnsureStartedAsync(ct: ct).ConfigureAwait(false);
-                        authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, work.Intent.ForceGuestMode, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
-                        (CookieRunfileLease? cookieLease, _) = await _auth.LeaseWritableCookieRunfileAsync(
-                            cookiePlatform,
-                            ct,
-                            forceGuest: authState.IsEffectiveGuest,
-                            boundProfileId: work.Intent.AccountProfileId).ConfigureAwait(false);
-                        using CookieRunfileLease? leaseGuard = cookieLease;
-
-                        IReadOnlyList<string> args = DownloadCommandBuilder.BuildDownloadArguments(
-                            work.Target,
-                            plan,
-                            settings,
-                            _paths,
-                            _toolchain,
-                            staging,
-                            _pot.BaseUrl,
-                            potReady,
-                            authState.EffectiveSabrOnly,
-                            cookieLease?.FilePath,
-                            _pot.RunningVersion,
-                            _auth.Sabr.Policy,
-                            filenameTemplateOverride: work.Intent.FilenameTemplate);
-
-                        _observability.Log(
-                            TraceLogLevel.Info,
-                            "download.start",
-                            CustomArgsSanitizer.FormatRedactedCommandPreview("yt-dlp.exe", args),
-                            taskId: work.InitialRecord.Id,
-                            runId: runId);
-
-                        double? expectedClipSec = plan.Clip is { Enabled: true, StartSeconds: not null, EndSeconds: not null }
-                            ? Math.Max(0.1, plan.Clip.EndSeconds.Value - plan.Clip.StartSeconds.Value)
-                            : null;
-
-                        string? reportedPrimaryPath = null;
-                        long lastEmitTicks = 0;
-
-                        void HandleOutputLine(string line)
-                        {
-                            if (ct.IsCancellationRequested)
-                            {
-                                return;
-                            }
-
-                            DownloadProgressUpdate? prog = DownloadCommandBuilder.TryParseProgressLine(line, expectedClipSec);
-                            if (prog is not null)
-                            {
-                                TaskRecord? emitSnapshot = null;
-                                bool forceEmit = false;
-
-                                if (string.Equals(prog.Stage, "postprocess", StringComparison.Ordinal))
-                                {
-                                    bool isFinished = string.Equals(prog.PostProcessStatus, "finished", StringComparison.OrdinalIgnoreCase);
-                                    PostProcessProgressSnapshot ppSnap = tracker.ObservePostProcess(prog.PostProcessKind, isFinished);
-
-                                    lock (exec.StateLock)
-                                    {
-                                        if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
-                                        {
-                                            return;
-                                        }
-
-                                        if (ppSnap.IsPreDownloadAuxiliary)
-                                        {
-                                            forceEmit = exec.CurrentRecord.Status != TaskStatusKind.Downloading
-                                                || exec.CurrentRecord.ActiveStreamKind != ppSnap.StreamKind;
-                                            exec.CurrentRecord = exec.CurrentRecord with
-                                            {
-                                                Status = TaskStatusKind.Downloading,
-                                                ActiveStreamKind = ppSnap.StreamKind,
-                                                ActiveStreamIndex = null,
-                                                ActiveStreamTotal = null,
-                                                ActivePostProcessKind = null,
-                                                ProgressRatio = ppSnap.GlobalRatio,
-                                                SpeedBytesPerSec = null,
-                                                EtaSeconds = null,
-                                                UpdatedAtMs = NowMs(),
-                                            };
-                                        }
-                                        else
-                                        {
-                                            TaskPostProcessKind? ppKind = tracker.ToDisplayedPostProcessKind(prog.PostProcessKind, exec.CurrentRecord.ActivePostProcessKind)
-                                                ?? exec.CurrentRecord.ActivePostProcessKind
-                                                ?? ppSnap.PostProcessKind;
-                                            forceEmit = exec.CurrentRecord.Status != TaskStatusKind.PostProcessing
-                                                || exec.CurrentRecord.ActivePostProcessKind != ppKind;
-                                            exec.CurrentRecord = exec.CurrentRecord with
-                                            {
-                                                Status = TaskStatusKind.PostProcessing,
-                                                ActiveStreamKind = null,
-                                                ActiveStreamIndex = null,
-                                                ActiveStreamTotal = null,
-                                                ActivePostProcessKind = ppKind,
-                                                ProgressRatio = ppSnap.GlobalRatio,
-                                                SpeedBytesPerSec = null,
-                                                EtaSeconds = null,
-                                                UpdatedAtMs = NowMs(),
-                                            };
-                                        }
-
-                                        long nowTicks = Stopwatch.GetTimestamp();
-                                        if (forceEmit || (nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
-                                        {
-                                            lastEmitTicks = nowTicks;
-                                            emitSnapshot = exec.CurrentRecord;
-                                        }
-                                    }
-                                }
-                                else if (string.Equals(prog.Stage, "clipping", StringComparison.Ordinal))
-                                {
-                                    double nextRatio = tracker.UpdateClipping(prog.Ratio);
-                                    lock (exec.StateLock)
-                                    {
-                                        if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
-                                        {
-                                            return;
-                                        }
-
-                                        exec.CurrentRecord = exec.CurrentRecord with
-                                        {
-                                            Status = TaskStatusKind.Downloading,
-                                            ActivePostProcessKind = null,
-                                            SpeedBytesPerSec = null,
-                                            EtaSeconds = null,
-                                            ProgressRatio = nextRatio,
-                                            UpdatedAtMs = NowMs(),
-                                        };
-                                        long nowTicks = Stopwatch.GetTimestamp();
-                                        if ((nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
-                                        {
-                                            lastEmitTicks = nowTicks;
-                                            emitSnapshot = exec.CurrentRecord;
-                                        }
-                                    }
-                                }
-                                else
-                                {
-                                    StreamProgressSnapshot snap = tracker.ObserveDownload(prog);
-                                    bool isStreamFinished = string.Equals(prog.Stage, "postprocessing", StringComparison.Ordinal);
-                                    bool isAuxiliaryPreStream = snap.StreamKind is TaskStreamKind.Subtitle or TaskStreamKind.Cover && tracker.HasPrimaryMedia;
-
-                                    lock (exec.StateLock)
-                                    {
-                                        if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
-                                        {
-                                            return;
-                                        }
-
-                                        if (isAuxiliaryPreStream)
-                                        {
-                                            TaskStreamKind? displayKind = isStreamFinished ? tracker.InitialStreamKind : snap.StreamKind;
-                                            forceEmit = isStreamFinished
-                                                || exec.CurrentRecord.Status != TaskStatusKind.Downloading
-                                                || exec.CurrentRecord.ActiveStreamKind != displayKind;
-                                            exec.CurrentRecord = exec.CurrentRecord with
-                                            {
-                                                Status = TaskStatusKind.Downloading,
-                                                ActiveStreamKind = displayKind,
-                                                ActiveStreamIndex = null,
-                                                ActiveStreamTotal = null,
-                                                ActivePostProcessKind = null,
-                                                ProgressRatio = snap.GlobalRatio,
-                                                SpeedBytesPerSec = null,
-                                                EtaSeconds = null,
-                                                UpdatedAtMs = NowMs(),
-                                            };
-                                        }
-                                        else
-                                        {
-                                            bool allPrimaryFinished = isStreamFinished && tracker.IsPrimaryMediaCompleted;
-                                            double? effectiveSpeed = allPrimaryFinished ? null : snap.SpeedBytesPerSec;
-                                            int? effectiveEta = allPrimaryFinished ? null : snap.EtaSeconds;
-                                            bool gainedLiveTelemetry =
-                                                (exec.CurrentRecord.SpeedBytesPerSec is not > 0 && effectiveSpeed is > 0)
-                                                || (exec.CurrentRecord.EtaSeconds is null && effectiveEta is not null);
-                                            forceEmit = isStreamFinished
-                                                || gainedLiveTelemetry
-                                                || exec.CurrentRecord.Status != TaskStatusKind.Downloading
-                                                || exec.CurrentRecord.ActiveStreamKind != snap.StreamKind
-                                                || exec.CurrentRecord.ActiveStreamIndex != snap.StreamIndex
-                                                || exec.CurrentRecord.ActiveStreamTotal != snap.StreamTotal;
-                                            exec.CurrentRecord = exec.CurrentRecord with
-                                            {
-                                                Status = TaskStatusKind.Downloading,
-                                                ActiveStreamKind = snap.StreamKind,
-                                                ActiveStreamIndex = snap.StreamIndex,
-                                                ActiveStreamTotal = snap.StreamTotal,
-                                                ActivePostProcessKind = null,
-                                                ProgressRatio = snap.GlobalRatio,
-                                                SpeedBytesPerSec = effectiveSpeed,
-                                                EtaSeconds = effectiveEta,
-                                                DownloadedBytes = snap.DownloadedBytes,
-                                                TotalBytes = snap.TotalBytes,
-                                                TotalBytesIsEstimate = snap.TotalBytesIsEstimate,
-                                                Streams = snap.Streams,
-                                                UpdatedAtMs = NowMs(),
-                                            };
-                                        }
-
-                                        long nowTicks = Stopwatch.GetTimestamp();
-                                        if (forceEmit || (nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
-                                        {
-                                            lastEmitTicks = nowTicks;
-                                            emitSnapshot = exec.CurrentRecord;
-                                        }
-                                    }
-                                }
-
-                                if (emitSnapshot is not null)
-                                {
-                                    NotifyUpdated(emitSnapshot);
-                                }
-
-                                return;
-                            }
-
-                            string trimmed = line.Trim();
-                            if (!trimmed.StartsWith('[') && !trimmed.StartsWith("WARNING:", StringComparison.OrdinalIgnoreCase) &&
-                                !trimmed.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase) && File.Exists(trimmed))
-                            {
-                                reportedPrimaryPath = trimmed;
-                            }
-                        }
-
-                        void HandleControllerCreated(ManagedProcessController ctrl)
-                        {
-                            lock (exec.StateLock)
-                            {
-                                exec.ProcessController = ctrl;
-                                exec.Process = ctrl.Process;
-                            }
-                        }
-
-                        ProcessRunResult res = DownloadRunnerOverride is not null
-                            ? await DownloadRunnerOverride(
-                                _toolchain.GetYtDlpPath(),
-                                args,
-                                staging.PayloadDir,
-                                HandleOutputLine,
-                                HandleControllerCreated,
-                                ct).ConfigureAwait(false)
-                            : await ManagedProcessRunner.RunStreamingAsync(
-                                _toolchain.GetYtDlpPath(),
-                                args,
-                                staging.PayloadDir,
-                                _paths,
-                                onLineReceived: HandleOutputLine,
-                                onProcessStarted: proc =>
-                                {
-                                    lock (exec.StateLock)
-                                    {
-                                        exec.Process = proc;
-                                    }
-                                },
-                                ct: ct,
-                                onControllerCreated: HandleControllerCreated).ConfigureAwait(false);
-
-                        lock (exec.StateLock)
-                        {
-                            exec.ProcessController = null;
-                            exec.Process = null;
-                        }
-
-                        if (res.Cancelled)
-                        {
-                            await HandleCancellationOrPauseAsync(exec, staging, shutdownToken).ConfigureAwait(false);
-                            return;
-                        }
-
-                        candidates = staging.DiscoverPayloadArtifacts(reportedPrimaryPath).ToList();
-                        if (res.ExitCode != 0)
-                        {
-                            bool avLockedPass = StagingTransaction.PassesPartialCompletionHeuristic(
-                                candidates,
-                                exec.CurrentRecord.TotalBytes,
-                                exemptSizeRatio: plan.DeliveryMode == DeliveryMode.AudioOnly || plan.Clip.Enabled);
-                            if (!avLockedPass)
-                            {
-                                bool sessionDead = AccountSessionManager.IsSessionDead(cookieLease, res.OutputLines);
-                                if (sessionDead && !sessionRenewed && Sessions is not null)
-                                {
-                                    // Gives the account back first: the renewal needs it.
-                                    cookieLease!.Dispose();
-                                    if (await Sessions.RecoverAsync(cookieLease, ct).ConfigureAwait(false))
-                                    {
-                                        sessionRenewed = true;
-                                        _observability.Log(
-                                            TraceLogLevel.Info,
-                                            "download.auth",
-                                            $"Task {work.InitialRecord.Id}: account session renewed; running once more.",
-                                            taskId: work.InitialRecord.Id,
-                                            runId: runId);
-                                        continue;
-                                    }
-                                }
-
-                                string rawLog = string.Join('\n', res.OutputLines);
-                                DiagnosticRuntimeContext diagCtx = new(
-                                    IsEffectiveGuest: authState.IsEffectiveGuest,
-                                    IsTemporaryGuestMode: authState.IsTemporaryGuestMode,
-                                    HasSavedAccount: authState.SavedProfile is not null,
-                                    HasEffectiveProxy: EffectiveProxyDetector.HasEffectiveProxy(settings));
-                                DiagnosisResult diag = _diagnostics.Diagnose(res.ExitCode, rawLog, phase: "download", runtimeContext: diagCtx);
-                                if (sessionDead)
-                                {
-                                    diag = _diagnostics.DiagnoseDeadSession(diag, diagCtx);
-                                }
-
-                                if (diag.Code == "rate_limited_429")
-                                {
-                                    _gatekeeper.TripRateLimitPause();
-                                }
-
-                                string logPath = _observability.PersistFailureTaskLog(work.InitialRecord.Id, runId, rawLog);
-                                TaskStatusKind failStatus = diag.Severity == DiagnosticSeverityKind.Recoverable
-                                    ? TaskStatusKind.AttentionNeeded
-                                    : TaskStatusKind.Failed;
-                                _observability.Log(
-                                    failStatus == TaskStatusKind.AttentionNeeded ? TraceLogLevel.Warning : TraceLogLevel.Error,
-                                    "download.failed",
-                                    $"[exit={res.ExitCode}][{diag.Code}] {ObservabilityService.ExtractCompactErrorSummary(rawLog)}",
-                                    taskId: work.InitialRecord.Id,
-                                    runId: runId);
-                                lock (exec.StateLock)
-                                {
-                                    exec.CurrentRecord = exec.CurrentRecord with
-                                    {
-                                        DiagnosisJson = JsonSerializer.Serialize(diag, AppJsonContext.Default.DiagnosisResult),
-                                        FailureLogPath = logPath,
-                                    };
-                                }
-
-                                await PersistStateAsync(exec, failStatus, diag.Code).ConfigureAwait(false);
-                                return;
-                            }
-                        }
-
-                        break;
+                        await HandleCancellationOrPauseAsync(exec, staging, shutdownToken).ConfigureAwait(false);
+                        return;
                     }
+
+                    if (run.Outcome == YtDlpDownloadOutcome.Failed)
+                    {
+                        return;
+                    }
+
+                    candidates = run.Candidates;
+                    authState = run.Auth;
                 }
 
                 lock (exec.StateLock)
@@ -1405,7 +1010,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                     }
                 }
 
-                await PersistStateAsync(exec, TaskStatusKind.PostProcessing, null).ConfigureAwait(false);
+                await _state.PersistAsync(exec, TaskStatusKind.PostProcessing, null).ConfigureAwait(false);
                 var metaPayload = new MediaMetadataPayload(
                     Title: media?.Summary.Title,
                     Artist: media?.Summary.ChannelName,
@@ -1427,11 +1032,11 @@ public sealed class DownloadEngine : IAsyncDisposable
                             return;
                         }
 
-                        exec.CurrentRecord = exec.CurrentRecord with { ActivePostProcessKind = step, UpdatedAtMs = NowMs() };
+                        exec.CurrentRecord = exec.CurrentRecord with { ActivePostProcessKind = step, UpdatedAtMs = TaskStateWriter.NowMs() };
                         shown = exec.CurrentRecord;
                     }
 
-                    NotifyUpdated(shown);
+                    _state.Notify(shown);
                 }
 
                 PostProcessOutcome postOutcome = await _postProcessor.ExecuteAsync(
@@ -1461,17 +1066,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                         forceGuestMode: work.Intent.ForceGuestMode,
                         accountProfileId: work.Intent.AccountProfileId,
                         ct: ct).ConfigureAwait(false);
-                    bool potReadyRetry = work.Target.Platform != PlatformKind.Youtube
-                        || (settings.PotEnabled && _pot.IsReadyAndUsable);
-                    RuntimeCapabilities retryCaps = new(
-                        PotEnabled: settings.PotEnabled,
-                        IsAnonymousMode: cookiePlatform == AccountPlatformKind.YouTube && authState.IsEffectiveGuest,
-                        AccountSabrRestricted: authState.EffectiveSabrOnly,
-                        HasAccountCredential: authState.SavedProfile is not null,
-                        ConcurrentFragments: settings.ConcurrentFragments,
-                        Retries: settings.RetryBudget,
-                        PotReady: potReadyRetry);
-                    ExecutionPlan freshPlan = PlanResolver.ResolvePlan(freshMedia, work.Intent, retryCaps, _auth.Sabr.Policy);
+                    ExecutionPlan freshPlan = _planPreparer.ResolvePlan(work, freshMedia, settings, authState);
                     if (freshPlan.IsExecutable && freshPlan.Cover.FetchSelectedCandidateDirectly)
                     {
                         var freshMeta = metaPayload with
@@ -1503,7 +1098,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                         reason,
                         taskId: work.InitialRecord.Id,
                         runId: runId);
-                    await PersistStateAsync(exec, TaskStatusKind.Failed, "cover_download_failed").ConfigureAwait(false);
+                    await _state.PersistAsync(exec, TaskStatusKind.Failed, "cover_download_failed").ConfigureAwait(false);
                     return;
                 }
 
@@ -1530,13 +1125,13 @@ public sealed class DownloadEngine : IAsyncDisposable
                         ActiveStreamIndex = null,
                         ActiveStreamTotal = null,
                         ActivePostProcessKind = null,
-                        CompletedAtMs = NowMs(),
+                        CompletedAtMs = TaskStateWriter.NowMs(),
                         Artifacts = committed,
                         Streams = null,
                     };
                 }
 
-                await PersistStateAsync(exec, TaskStatusKind.Completed, detailCode, forcePersist: true).ConfigureAwait(false);
+                await _state.PersistAsync(exec, TaskStatusKind.Completed, detailCode, forcePersist: true).ConfigureAwait(false);
             }
             finally
             {
@@ -1565,7 +1160,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 };
             }
 
-            await PersistStateAsync(exec, status, ex.Diagnosis.Code).ConfigureAwait(false);
+            await _state.PersistAsync(exec, status, ex.Diagnosis.Code).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -1575,7 +1170,7 @@ public sealed class DownloadEngine : IAsyncDisposable
         {
             _observability.Log(TraceLogLevel.Error, "download.unhandled", ex.ToString(), taskId: work.InitialRecord.Id, runId: runId);
             // StatusDetailCode must stay a machine code; the exception text is in the log entry above.
-            await PersistStateAsync(exec, TaskStatusKind.Failed, "unhandled_exception").ConfigureAwait(false);
+            await _state.PersistAsync(exec, TaskStatusKind.Failed, "unhandled_exception").ConfigureAwait(false);
         }
         finally
         {
@@ -1642,71 +1237,20 @@ public sealed class DownloadEngine : IAsyncDisposable
                 TaskStatusKind.PostProcessing => "interrupted_during_postprocess",
                 _ => "interrupted_during_download",
             };
-            await PersistStateAsync(exec, TaskStatusKind.Interrupted, code, forcePersist: true).ConfigureAwait(false);
+            await _state.PersistAsync(exec, TaskStatusKind.Interrupted, code, forcePersist: true).ConfigureAwait(false);
             return;
         }
 
         if (userPause)
         {
             staging?.PreserveForResume();
-            await PersistStateAsync(exec, TaskStatusKind.Paused, "paused_by_user", forcePersist: true).ConfigureAwait(false);
+            await _state.PersistAsync(exec, TaskStatusKind.Paused, "paused_by_user", forcePersist: true).ConfigureAwait(false);
             return;
         }
 
         staging?.ClearPreserveForResume();
-        await PersistStateAsync(exec, TaskStatusKind.Cancelled, "cancelled_by_user", forcePersist: true).ConfigureAwait(false);
+        await _state.PersistAsync(exec, TaskStatusKind.Cancelled, "cancelled_by_user", forcePersist: true).ConfigureAwait(false);
     }
-
-    private Task PersistStateAsync(
-        ActiveTaskExecution exec,
-        TaskStatusKind status,
-        string? detailCode,
-        bool forcePersist = false)
-    {
-        TaskRecord snapshot;
-        lock (exec.StateLock)
-        {
-            if (exec.SuppressPersistence)
-            {
-                return Task.CompletedTask;
-            }
-
-            if (!forcePersist
-                && (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser)
-                && status is TaskStatusKind.Queued or TaskStatusKind.Extracting or TaskStatusKind.Downloading or TaskStatusKind.PostProcessing)
-            {
-                return Task.CompletedTask;
-            }
-
-            bool isDownloading = status == TaskStatusKind.Downloading;
-            bool isPostProcessing = status == TaskStatusKind.PostProcessing;
-            snapshot = exec.CurrentRecord with
-            {
-                Status = status,
-                StatusDetailCode = detailCode,
-                SpeedBytesPerSec = isDownloading ? exec.CurrentRecord.SpeedBytesPerSec : null,
-                EtaSeconds = isDownloading ? exec.CurrentRecord.EtaSeconds : null,
-                ActiveStreamKind = isDownloading ? exec.CurrentRecord.ActiveStreamKind : null,
-                ActiveStreamIndex = isDownloading ? exec.CurrentRecord.ActiveStreamIndex : null,
-                ActiveStreamTotal = isDownloading ? exec.CurrentRecord.ActiveStreamTotal : null,
-                ActivePostProcessKind = isPostProcessing ? exec.CurrentRecord.ActivePostProcessKind : null,
-                UpdatedAtMs = NowMs(),
-            };
-            exec.CurrentRecord = snapshot;
-        }
-
-        return PersistStateAsync(snapshot);
-    }
-
-    private async Task PersistStateAsync(TaskRecord record, CancellationToken ct = default)
-    {
-        await _db.UpsertTaskAsync(record, ct).ConfigureAwait(false);
-        NotifyUpdated(record);
-    }
-
-    private void NotifyUpdated(TaskRecord record) => TaskUpdated?.Invoke(record);
-
-    private static long NowMs() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     private static async Task WaitShortForExitAsync(Task task, TimeSpan timeout, CancellationToken ct)
     {
@@ -1785,68 +1329,6 @@ public sealed class DownloadEngine : IAsyncDisposable
         _shutdownCts.Dispose();
         _concurrencyLimiter.Dispose();
         _preciseClipMutex.Dispose();
-    }
-
-    private static string? ResolveThumbnailUrl(CanonicalMedia? media, ParsedUrlTarget target)
-    {
-        if (!string.IsNullOrWhiteSpace(media?.Summary.PreviewThumbnailUrl))
-        {
-            return media.Summary.PreviewThumbnailUrl;
-        }
-
-        string? bestCandidate = media?.Thumbnails
-            .Where(static t => !string.IsNullOrWhiteSpace(t.Url))
-            .OrderByDescending(static t => (long)(t.Width ?? 0) * (t.Height ?? 0))
-            .ThenByDescending(static t => t.Preference ?? int.MinValue)
-            .Select(static t => t.Url)
-            .FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(bestCandidate))
-        {
-            return bestCandidate;
-        }
-
-        if (target.Platform == PlatformKind.Youtube && !string.IsNullOrWhiteSpace(target.VideoId))
-        {
-            return $"https://i.ytimg.com/vi/{target.VideoId}/mqdefault.jpg";
-        }
-
-        return null;
-    }
-
-    private sealed record QueuedDownloadWork(
-        ParsedUrlTarget Target,
-        EffectiveIntent Intent,
-        TaskRecord InitialRecord,
-        CanonicalMedia? Media,
-        ExecutionPlan? Plan,
-        bool IsResume);
-
-    private sealed class ActiveTaskExecution(
-        TaskRecord initial,
-        CancellationTokenSource cts,
-        bool holdsConcurrencySlot,
-        bool isResume)
-    {
-        private readonly TaskCompletionSource _finishedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Lock StateLock { get; } = new();
-        public TaskRecord CurrentRecord { get; set; } = initial;
-        public CancellationTokenSource Cts { get; } = cts;
-        public Process? Process { get; set; }
-        public ManagedProcessController? ProcessController { get; set; }
-        public StagingTransaction? Staging { get; set; }
-        public StreamDownloadTracker? Tracker { get; set; }
-        public string? OutputDirectory { get; set; }
-        public bool UserRequestedPause { get; set; }
-        public bool IsCancelledByUser { get; set; }
-        public bool SuppressPersistence { get; set; }
-        public bool IsSuspended { get; set; }
-        public TaskStatusKind? SuspendedFromStatus { get; set; }
-        public bool HoldsConcurrencySlot { get; set; } = holdsConcurrencySlot;
-        public bool IsResume { get; } = isResume;
-        public Task FinishedTask => _finishedTcs.Task;
-
-        public void MarkFinished() => _finishedTcs.TrySetResult();
     }
 
     private sealed class DynamicConcurrencyLimiter(int maxConcurrent) : IDisposable

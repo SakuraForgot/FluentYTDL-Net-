@@ -25,7 +25,7 @@ public sealed class ToolchainManagerTests
         string firstLine,
         string expectedVersion)
     {
-        string? parsed = ToolchainManager.ParseVersionLine(kind, firstLine);
+        string? parsed = ToolVersions.ParseVersionLine(kind, firstLine);
         Assert.Equal(expectedVersion, parsed);
     }
 
@@ -45,7 +45,7 @@ public sealed class ToolchainManagerTests
         string? latest,
         bool expectedAvailable)
     {
-        bool actual = ToolchainManager.IsToolUpdateAvailable(kind, current, latest);
+        bool actual = ToolVersions.IsToolUpdateAvailable(kind, current, latest);
         Assert.Equal(expectedAvailable, actual);
     }
 
@@ -540,7 +540,7 @@ public sealed class ToolchainManagerTests
         })
         {
             currentFfLine = thirdPartyLine;
-            Assert.False(ToolchainManager.IsToolUpdateAvailable(ExternalToolKind.Ffmpeg, ToolchainManager.ParseVersionLine(ExternalToolKind.Ffmpeg, thirdPartyLine), "20261116"));
+            Assert.False(ToolVersions.IsToolUpdateAvailable(ExternalToolKind.Ffmpeg, ToolVersions.ParseVersionLine(ExternalToolKind.Ffmpeg, thirdPartyLine), "20261116"));
             IReadOnlyList<ToolStatusRecord> tools = await manager.InspectAllToolsAsync();
             Assert.Equal("ffmpeg_third_party_build", tools.Single(t => t.Kind == ExternalToolKind.Ffmpeg).StatusCode);
             ToolReleaseCheckResult thirdCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);
