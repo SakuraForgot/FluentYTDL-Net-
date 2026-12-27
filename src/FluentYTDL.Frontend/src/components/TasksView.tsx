@@ -42,6 +42,7 @@ import {
   taskThumbnailUrl,
 } from '@/presentation/tasks'
 import { invokeCommand } from '@/services/hostBridge'
+import { copyLinks } from '@/services/ownClipboard'
 import { useAppStore } from '@/stores/useAppStore'
 import { useSkinStore } from '@/stores/useSkinStore'
 import {
@@ -182,7 +183,7 @@ export function TasksView() {
     try {
       if (kind === 'copy') {
         const urls = tasks.filter((x) => selectedIds.has(x.id)).map((x) => x.url)
-        await navigator.clipboard.writeText(urls.join('\n'))
+        await copyLinks(urls.join('\n'))
         showToast(t('tasks.batchCopyToast', { count: urls.length }), 'success')
         return
       }

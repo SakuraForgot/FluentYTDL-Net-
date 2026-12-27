@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import { useAppStore } from '@/stores/useAppStore'
+import { useQuickDownloadStore } from '@/stores/useQuickDownloadStore'
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
-import { useTasksStore } from '@/stores/useTasksStore'
 import { useI18n } from '@/i18n'
 import { enumLabel } from '@/presentation/enums'
 import { formatRemaining } from '@/presentation/format'
-import { AppButton, AppInfoBar, showToast } from '@/components/facade'
+import { AppButton, AppInfoBar } from '@/components/facade'
+import { ListSizePrompt } from '@/components/workbench/ListSizePrompt'
+import { useClipboardAction } from './useClipboardAction'
 
 export function GlobalBanners() {
   const { t } = useI18n()
@@ -19,9 +21,14 @@ export function GlobalBanners() {
   const clipboardPrompt = useAppStore((s) => s.clipboardPrompt)
   const dismissClipboardPrompt = useAppStore((s) => s.dismissClipboardPrompt)
   const setPendingExternalUrl = useAppStore((s) => s.setPendingExternalUrl)
-  const setRawInput = useWorkbenchStore((s) => s.setRawInput)
-  const quickDownload = useWorkbenchStore((s) => s.quickDownload)
-  const revealNewTasks = useTasksStore((s) => s.revealNewTasks)
+  const quickDownload = useQuickDownloadStore((s) => s.run)
+  const hasListPrompt = useQuickDownloadStore((s) => s.prompts.length > 0)
+  // The download page shows the prompt under its input box; everywhere else it appears here.
+  const inputBoxVisible = useWorkbenchStore((s) => s.mode === 'empty')
+  const onDownloadPage = useAppStore((s) => s.activeTab === 'workbench')
+  const showListPrompt = hasListPrompt && !(onDownloadPage && inputBoxVisible)
+
+  useClipboardAction()
 
   const showRateLimit = useMemo(() => {
     if (!gatekeeper.pausedByRateLimit) return false
@@ -41,20 +48,10 @@ export function GlobalBanners() {
     return t('rateLimit.bodyPaused')
   }, [rateLimitRemainingSec, t])
 
-  async function handleClipboardQuick() {
+  function handleClipboardQuick() {
     if (!clipboardPrompt) return
-    setRawInput(clipboardPrompt.urls.join('\n'))
     dismissClipboardPrompt()
-    const res = await quickDownload()
-    if (!res || res.kind === 'opened_list') return
-    revealNewTasks()
-    navigateTo('tasks')
-    showToast(
-      res.kind === 'single'
-        ? t('workbench.enqueuedPresetSingleToast')
-        : t('workbench.enqueuedPresetBatchToast', { count: res.count }),
-      'success',
-    )
+    void quickDownload(clipboardPrompt.urls.join('\n'), 'button')
   }
 
   function handleClipboardInspect() {
@@ -64,7 +61,7 @@ export function GlobalBanners() {
     navigateTo('workbench')
   }
 
-  if (!showRateLimit && missingTools.length === 0 && !clipboardPrompt) return null
+  if (!showRateLimit && missingTools.length === 0 && !clipboardPrompt && !showListPrompt) return null
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-2.5">
@@ -98,6 +95,8 @@ export function GlobalBanners() {
         />
       )}
 
+      {showListPrompt && <ListSizePrompt />}
+
       {clipboardPrompt && (
         <AppInfoBar
           tone="info"
@@ -107,7 +106,7 @@ export function GlobalBanners() {
           onDismiss={dismissClipboardPrompt}
           actions={
             <>
-              <AppButton size="sm" variant="accent" onClick={() => void handleClipboardQuick()}>
+              <AppButton size="sm" variant="accent" onClick={handleClipboardQuick}>
                 {t('clipboard.quickDownload')}
               </AppButton>
               <AppButton size="sm" onClick={handleClipboardInspect}>

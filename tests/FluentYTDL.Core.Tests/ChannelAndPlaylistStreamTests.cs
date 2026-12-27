@@ -274,6 +274,32 @@ public sealed class ChannelAndPlaylistStreamTests
         Assert.Equal("https://www.youtube.com/LinusTechTips/videos", invoked);
     }
 
+    [Fact]
+    public async Task StreamPlaylistAsync_WithMaxEntries_LimitsYtDlp_AndNeverServesThePartialListAsTheWholeOne()
+    {
+        using var sb = new TestSandbox();
+        List<IReadOnlyList<string>> calls = [];
+        var (extractor, _, _, _) = await CreateExtractorAsync(
+            sb,
+            (_, args, _, _, onLine, _) =>
+            {
+                calls.Add([.. args]);
+                const string item = """{"id":"vid33333333","title":"Video","playlist_index":1}""";
+                onLine?.Invoke(item);
+                return Task.FromResult(new ProcessRunResult(ExitCode: 0, Cancelled: false, OutputLines: [item]));
+            });
+        ParsedUrlTarget target = UrlTargetParser.ParseSingle("https://www.youtube.com/@ooo0eve0ooo/videos");
+
+        await extractor.StreamPlaylistAsync(target, _ => Task.CompletedTask, maxEntries: 501);
+        await extractor.StreamPlaylistAsync(target, _ => Task.CompletedTask);
+
+        Assert.Equal(2, calls.Count);
+        int at = calls[0].ToList().IndexOf("--playlist-end");
+        Assert.True(at >= 0);
+        Assert.Equal("501", calls[0][at + 1]);
+        Assert.DoesNotContain("--playlist-end", calls[1]);
+    }
+
     private static async Task<(ExtractionCoordinator Extractor, ObservabilityService Obs, SettingsService Settings, AuthService Auth)> CreateExtractorAsync(
         TestSandbox sb,
         Func<string, IReadOnlyList<string>, string, Runtime.AppPaths, Action<string>?, CancellationToken, Task<ProcessRunResult>> runner)

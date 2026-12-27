@@ -9,12 +9,13 @@ import { showToast } from '@/components/facade'
 import { t } from '@/i18n'
 import { presentRpcError } from '@/presentation/diagnostics'
 import { invokeCommand } from '@/services/hostBridge'
+import { copyLinks } from '@/services/ownClipboard'
 import { useAppStore } from '@/stores/useAppStore'
 import { useTasksStore } from '@/stores/useTasksStore'
 
 export async function copyTaskLink(url: string) {
   try {
-    await navigator.clipboard.writeText(url)
+    await copyLinks(url)
     showToast(t('common.copied'), 'success')
   } catch {
     showToast(t('common.copyFailed'), 'info')

@@ -387,6 +387,7 @@ internal sealed class AppHostController : IAsyncDisposable
                 "url.parse" => HandleParseInput(req),
                 "extract.single" => await HandleExtractSingleAsync(req, ct).ConfigureAwait(false),
                 "extract.playlist_stream" => await HandlePlaylistStreamAsync(req, ct).ConfigureAwait(false),
+                "extract.expand_for_download" => await HandleExpandForDownloadAsync(req, ct).ConfigureAwait(false),
                 "cover.probe" => await HandleProbeThumbnailsAsync(req, ct).ConfigureAwait(false),
                 "plan.resolve" => await HandleResolvePlanAsync(req, ct).ConfigureAwait(false),
                 "tasks.enqueue_single" => await HandleEnqueueSingleAsync(req, ct).ConfigureAwait(false),
@@ -666,6 +667,19 @@ internal sealed class AppHostController : IAsyncDisposable
                 AppJsonContext.Default.PlaylistStreamBatchPayload);
             throw;
         }
+    }
+
+    private async Task<IpcResponseEnvelope> HandleExpandForDownloadAsync(IpcRequestEnvelope req, CancellationToken ct)
+    {
+        ExpandForDownloadRequest body = DeserializePayload(req, AppJsonContext.Default.ExpandForDownloadRequest);
+        string flowId = req.RequestId[..Math.Min(8, req.RequestId.Length)];
+        ExpandForDownloadResponse result = await DownloadListExpander.ExpandAsync(
+            body,
+            Settings.GetSnapshot().DefaultPreset.BlindPlaylistExpand,
+            (target, maxEntries, onEntry, token) =>
+                Extractor.StreamPlaylistAsync(target, onEntry, flowId, token, maxEntries: maxEntries),
+            ct).ConfigureAwait(false);
+        return Ok(req.RequestId, result, AppJsonContext.Default.ExpandForDownloadResponse);
     }
 
     private async Task<IpcResponseEnvelope> HandleProbeThumbnailsAsync(IpcRequestEnvelope req, CancellationToken ct)

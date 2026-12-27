@@ -15,6 +15,7 @@ import type {
   ToolStatusRecord,
 } from '../contracts/generated'
 import { invokeCommand, onHostPush } from '../services/hostBridge'
+import { copyLinks } from '../services/ownClipboard'
 import { configFromIntent, configToLayer } from '../domain/mediaConfig'
 import { resolveEffectiveYtDlpChannel } from '../domain/sabrAdapter'
 import { taskGroupOf, taskPrimaryArtifact, type TaskGroup } from '../presentation/tasks'
@@ -407,7 +408,7 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     if (chosen.length === 0) return { done: 0, skipped: 0 }
 
     if (kind === 'copy') {
-      await navigator.clipboard.writeText(chosen.map((t) => t.url).join('\n'))
+      await copyLinks(chosen.map((t) => t.url).join('\n'))
       return { done: chosen.length, skipped: 0 }
     }
 

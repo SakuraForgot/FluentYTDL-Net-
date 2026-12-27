@@ -79,6 +79,8 @@ public static class TypeScriptContractEmitter
         typeof(EnqueueBatchItem),
         typeof(EnqueueBatchRequest),
         typeof(EnqueueBatchResponse),
+        typeof(ExpandForDownloadRequest),
+        typeof(ExpandForDownloadResponse),
         typeof(QueryTasksRequest),
         typeof(TaskControlRequest),
         typeof(TaskControlResponse),

@@ -320,15 +320,17 @@ public sealed partial class ExtractionCoordinator
         string? flowId = null,
         CancellationToken ct = default,
         Action<string?, string?>? onPlaylistMeta = null,
-        bool bypassCache = false)
+        bool bypassCache = false,
+        int? maxEntries = null)
     {
         ParsedUrlTarget effectiveTarget = NormalizeEffectivePlaylistTarget(target);
+        string cacheScope = maxEntries is null ? string.Empty : $"|first={maxEntries}";
         AppSettings settings = _settings.GetSnapshot();
         AccountPlatformKind cookiePlatform = effectiveTarget.Platform == PlatformKind.Twitter
             ? AccountPlatformKind.X
             : AccountPlatformKind.YouTube;
         ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode: null, ct).ConfigureAwait(false);
-        string playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, settings);
+        string playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, settings) + cacheScope;
 
         if (!bypassCache && _playlistSessionCache.TryGetValue(playlistCacheKey, out CachedPlaylistSnapshot? cachedList))
         {
@@ -342,7 +344,7 @@ public sealed partial class ExtractionCoordinator
 
         settings = _settings.GetSnapshot();
         authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode: null, ct).ConfigureAwait(false);
-        playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, settings);
+        playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, settings) + cacheScope;
         if (!bypassCache && _playlistSessionCache.TryGetValue(playlistCacheKey, out cachedList))
         {
             return await ReplayCachedPlaylistAsync(cachedList, onEntryDiscovered, onPlaylistMeta, ct).ConfigureAwait(false);
@@ -389,6 +391,7 @@ public sealed partial class ExtractionCoordinator
             skipAuthCheck: false,
             CaptureAndForwardAsync,
             CaptureMeta,
+            maxEntries,
             ct).ConfigureAwait(false);
 
         using CookieRunfileLease? renewedLease = res.ExitCode != 0 && count == 0
@@ -406,6 +409,7 @@ public sealed partial class ExtractionCoordinator
                 skipAuthCheck: false,
                 CaptureAndForwardAsync,
                 CaptureMeta,
+                maxEntries,
                 ct).ConfigureAwait(false);
         }
 
@@ -476,6 +480,7 @@ public sealed partial class ExtractionCoordinator
                 skipAuthCheck: false,
                 CaptureAndForwardAsync,
                 CaptureMeta,
+                maxEntries,
                 ct).ConfigureAwait(false);
 
             if (mixRes.ExitCode == 0 || mixCount > 0)
@@ -519,6 +524,7 @@ public sealed partial class ExtractionCoordinator
                 skipAuthCheck: true,
                 CaptureAndForwardAsync,
                 CaptureMeta,
+                maxEntries,
                 ct).ConfigureAwait(false);
             if (retryRes.ExitCode == 0 || retryCount > 0)
             {
@@ -817,6 +823,7 @@ public sealed partial class ExtractionCoordinator
         bool skipAuthCheck,
         Func<MediaSummary, Task> onEntry,
         Action<string?, string?>? onPlaylistMeta,
+        int? maxEntries,
         CancellationToken ct)
     {
         IReadOnlyList<string> args = BuildDiscoveryArguments(
@@ -830,6 +837,7 @@ public sealed partial class ExtractionCoordinator
             cookieRunfilePath,
             isPlaylistFlat: true,
             skipPlaylistAuthCheck: skipAuthCheck,
+            playlistMaxItems: maxEntries,
             potServerVersion: _pot.RunningVersion,
             sabrPolicy: EffectiveSabrPolicy);
 

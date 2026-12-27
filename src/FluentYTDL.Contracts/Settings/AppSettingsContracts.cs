@@ -211,7 +211,8 @@ public sealed record AppSettings(
     NavLayoutKind NavLayout = NavLayoutKind.BottomDock,
     GlassTempoKind GlassTempo = GlassTempoKind.Default,
     AmbientModeKind AmbientMode = AmbientModeKind.Aurora,
-    bool AutoRenewAccounts = true)
+    bool AutoRenewAccounts = true,
+    bool AutoDownloadOnPaste = false)
 {
     public static AppSettings CreateDefault(string defaultOutputDirectory) => new(
         SchemaVersion: 1,

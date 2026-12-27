@@ -4,6 +4,7 @@ import type {
   CanonicalMedia,
   ChannelTabKind,
   EffectiveIntent,
+  EnqueueBatchItem,
   EnqueueBatchRequest,
   EnqueueBatchResponse,
   EnqueueSingleRequest,
@@ -24,6 +25,7 @@ import type {
   TaskRecord,
 } from '../contracts/generated'
 import { cancelRequest, HostRpcError, invokeCommand, invokeCommandWithHandle, onHostPush } from '../services/hostBridge'
+import { expandForDownload } from '../services/listExpand'
 import {
   applyConfigToDefaults,
   cloneConfig,
@@ -37,7 +39,9 @@ import {
   type ConfigMode,
   type MediaConfig,
 } from '../domain/mediaConfig'
+import { buildChannelTabUrl, isChannelTarget, normalizeChannelTab } from '../domain/channelTabs'
 import { maxNominalTier } from '../domain/mediaFacts'
+import { showToast } from '../components/facade'
 import { t } from '../i18n'
 import { presentDiagnosisOrRejectionCode, presentRpcError } from '../presentation/diagnostics'
 import { registerPresetDefaultsSync, useAppStore } from './useAppStore'
@@ -64,28 +68,6 @@ function loadSavedMode(): ConfigMode {
 
 export function savePreferredMode(mode: ConfigMode): void {
   if (typeof localStorage !== 'undefined') localStorage.setItem(MODE_STORAGE_KEY, mode)
-}
-
-function isChannelTarget(target: ParsedUrlTarget | null | undefined): boolean {
-  return Boolean(target && (target.targetKind === 'yt_channel' || target.targetKind === 'yt_custom_path'))
-}
-
-function normalizeChannelTab(tab: ChannelTabKind | null | undefined): ChannelTabKind {
-  return tab === 'shorts' || tab === 'streams' ? tab : 'videos'
-}
-
-function buildChannelTabUrl(baseUrl: string, tab: ChannelTabKind): string {
-  try {
-    const u = new URL(baseUrl)
-    const cleaned = u.pathname
-      .replace(/\/+$/, '')
-      .replace(/\/(videos|shorts|streams|releases|playlists|podcasts|featured)$/i, '')
-    u.pathname = `${cleaned}/${tab}`
-    u.search = ''
-    return u.toString()
-  } catch {
-    return baseUrl
-  }
 }
 
 function getEffectiveYtContext() {
@@ -224,7 +206,6 @@ export interface WorkbenchState {
   closeInspectorDrawer: () => void
   applyItemOverride: () => void
   clearItemOverride: (mediaId: string) => Promise<void>
-  quickDownload: () => Promise<{ kind: 'single' | 'batch' | 'opened_list'; count: number } | null>
   enqueueSingle: () => Promise<boolean>
   enqueueSelectedListItems: () => Promise<number>
   startReparseFromTask: (task: TaskRecord) => Promise<void>
@@ -538,7 +519,7 @@ async function startPlaylistStream(
   }
 }
 
-function startBatchList(targets: readonly ParsedUrlTarget[]): void {
+export function startBatchList(items: readonly EnqueueBatchItem[]): void {
   const st = useWorkbenchStore.getState()
   st.cancelPlaylistStream()
   const { guest, profileId } = getEffectiveYtContext()
@@ -547,19 +528,23 @@ function startBatchList(targets: readonly ParsedUrlTarget[]): void {
   currentChannelGroupKey = null
   visibleRange = [0, 7]
 
-  const summaries: MediaSummary[] = targets.map((t, i) => ({
-    mediaId: t.videoId ?? `batch_${i + 1}`,
-    platform: t.platform,
-    canonicalUrl: t.normalizedUrl,
-    title: t.originalInput,
-    channelName: null,
-    channelId: null,
-    durationSeconds: null,
-    liveState: 'not_live',
-    previewThumbnailUrl: null,
-    playlistIndex: i + 1,
-    availabilityCode: null,
-  }))
+  const summaries: MediaSummary[] = items.map(({ target, summary }, i) =>
+    summary
+      ? { ...summary, playlistIndex: i + 1 }
+      : {
+          mediaId: target.videoId ?? `batch_${i + 1}`,
+          platform: target.platform,
+          canonicalUrl: target.normalizedUrl,
+          title: target.originalInput,
+          channelName: null,
+          channelId: null,
+          durationSeconds: null,
+          liveState: 'not_live',
+          previewThumbnailUrl: null,
+          playlistIndex: i + 1,
+          availabilityCode: null,
+        },
+  )
 
   useWorkbenchStore.setState({
     listKind: 'batch',
@@ -770,7 +755,15 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     if (accepted.length === 0) return
 
     if (accepted.length > 1) {
-      startBatchList(accepted)
+      // A list among the links is replaced by its videos: every row has to become its own task.
+      set({ mode: 'loading' })
+      try {
+        const res = await expandForDownload(accepted, true)
+        startBatchList(res.items)
+        if (res.truncated) showToast(t('workbench.listTruncated', { max: res.maxItems }), 'caution')
+      } catch (err) {
+        set({ mode: 'empty', errorText: presentRpcError(err) })
+      }
       return
     }
 
@@ -1018,53 +1011,6 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     if (get().inspectedItem?.mediaId === mediaId && get().inspectedItem) {
       await get().inspectPlaylistItem(get().inspectedItem!, true)
     }
-  },
-
-  quickDownload: async () => {
-    set({ errorText: null })
-    const targets = await ensureParsed()
-    const accepted = targets.filter((t) => t.accepted)
-    if (accepted.length === 0) return null
-
-    const tasksStore = useTasksStore.getState()
-    const layer = configToLayer(get().presetConfig)
-
-    if (accepted.length === 1) {
-      const target = accepted[0]
-      const isList =
-        target.targetKind === 'yt_playlist' ||
-        target.targetKind === 'yt_channel' ||
-        target.targetKind === 'yt_custom_path' ||
-        target.targetKind === 'yt_search'
-      const policy = useAppStore.getState().settings?.defaultPreset.blindPlaylistExpand.policy ?? 'auto_within_threshold'
-      if (isList && policy === 'always_inspect_list') {
-        const isChannel = isChannelTarget(target)
-        const kind: ListKind = isChannel ? 'channel' : 'playlist'
-        const tab = normalizeChannelTab(target.channelTab)
-        set({ activeTarget: target, channelTab: tab })
-        const streamUrl = isChannel ? buildChannelTabUrl(target.normalizedUrl, tab) : target.normalizedUrl
-        await startPlaylistStream(streamUrl, kind)
-        return { kind: 'opened_list', count: 0 }
-      }
-      const created = await invokeCommand<EnqueueSingleRequest, TaskRecord>('tasks.enqueue_single', {
-        target,
-        media: null,
-        presetOverride: layer,
-        batchOverride: null,
-        itemOverride: null,
-      })
-      tasksStore.upsertSingleTask(created)
-      set({ rawInput: '', parsedTargets: [] })
-      return { kind: 'single', count: 1 }
-    }
-
-    const res = await invokeCommand<EnqueueBatchRequest, EnqueueBatchResponse>('tasks.enqueue_batch', {
-      items: accepted.map((target) => ({ target, media: null, itemOverride: null, summary: null })),
-      batchOverride: layer,
-    })
-    for (const task of res.tasks) tasksStore.upsertSingleTask(task)
-    set({ rawInput: '', parsedTargets: [] })
-    return { kind: 'batch', count: res.tasks.length }
   },
 
   enqueueSingle: async () => {

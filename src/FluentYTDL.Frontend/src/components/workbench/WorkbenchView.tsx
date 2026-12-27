@@ -19,6 +19,7 @@ import { isTaskFileMissing, taskExtensionLabel, taskThumbnailUrl } from '@/prese
 import { invokeCommand, isMockHost } from '@/services/hostBridge'
 import { SAMPLE_URLS } from '@/services/mock/mockData'
 import { useAppStore } from '@/stores/useAppStore'
+import { useQuickDownloadStore } from '@/stores/useQuickDownloadStore'
 import { useSkinStore } from '@/stores/useSkinStore'
 import { useTasksStore } from '@/stores/useTasksStore'
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
@@ -33,11 +34,13 @@ import {
   AppDropdownMenuTrigger,
   AppInfoBar,
   AppQualityBadge,
+  AppSwitch,
   AppTabs,
   AppThumbnail,
   showToast,
 } from '@/components/facade'
 import { DownloadOptionsBar } from './DownloadOptionsBar'
+import { ListSizePrompt } from './ListSizePrompt'
 import { PlaylistResultView } from './PlaylistResultView'
 import { SingleResultView } from './SingleResultView'
 
@@ -54,7 +57,6 @@ export function WorkbenchView() {
   const navigateTo = useAppStore((s) => s.navigateTo)
 
   const tasks = useTasksStore((s) => s.tasks)
-  const revealNewTasks = useTasksStore((s) => s.revealNewTasks)
   const controlTask = useTasksStore((s) => s.controlTask)
 
   const rawInput = useWorkbenchStore((s) => s.rawInput)
@@ -71,10 +73,12 @@ export function WorkbenchView() {
   const savePresetAsDefault = useWorkbenchStore((s) => s.savePresetAsDefault)
   const resetPresetToDefault = useWorkbenchStore((s) => s.resetPresetToDefault)
   const parseAndRoute = useWorkbenchStore((s) => s.parseAndRoute)
-  const quickDownload = useWorkbenchStore((s) => s.quickDownload)
+  const quickDownload = useQuickDownloadStore((s) => s.run)
+  const quickBusy = useQuickDownloadStore((s) => s.busy)
+  const saveSettings = useAppStore((s) => s.saveSettings)
+  const autoDownload = Boolean(settings?.autoDownloadOnPaste)
 
   const [presetDrawerOpen, setPresetDrawerOpen] = useState(false)
-  const [quickBusy, setQuickBusy] = useState(false)
 
   useEffect(() => {
     if (!pendingExternalUrl) return
@@ -104,6 +108,7 @@ export function WorkbenchView() {
         return
       }
       setRawInput(txt)
+      if (autoDownload) void quickDownload(txt, 'paste')
     } catch {
       showToast(t('workbench.clipboardEmpty'), 'info')
     }
@@ -114,26 +119,12 @@ export function WorkbenchView() {
     await parseAndRoute()
   }
 
-  async function handleQuickDownload(): Promise<void> {
-    if (quickBusy || !rawInput.trim()) return
-    setQuickBusy(true)
+  async function toggleAutoDownload(next: boolean) {
+    if (!settings) return
     try {
-      const outcome = await quickDownload()
-      // 'opened_list': the user's policy is to review playlists first, so nothing was queued.
-      if (outcome && outcome.kind !== 'opened_list') {
-        revealNewTasks()
-        navigateTo('tasks')
-        showToast(
-          outcome.kind === 'batch'
-            ? t('workbench.enqueuedPresetBatchToast', { count: outcome.count })
-            : t('workbench.enqueuedPresetSingleToast'),
-          'success',
-        )
-      }
+      await saveSettings({ ...settings, autoDownloadOnPaste: next })
     } catch (err) {
       showToast(presentRpcError(err), 'critical')
-    } finally {
-      setQuickBusy(false)
     }
   }
 
@@ -211,7 +202,15 @@ export function WorkbenchView() {
         <AppCard className="flex flex-col gap-5 p-6">
           <div className="flex items-center justify-between gap-3">
             <span className="text-[15px] font-medium text-[var(--text-1)]">{t('workbench.inputLabel')}</span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <span className="mr-1 inline-flex" title={t('workbench.autoDownloadHint')}>
+                <AppSwitch
+                  size="sm"
+                  label={t('workbench.autoDownload')}
+                  checked={autoDownload}
+                  onChange={(next) => void toggleAutoDownload(next)}
+                />
+              </span>
               <AppButton
                 size="sm"
                 variant="clear"
@@ -263,6 +262,10 @@ export function WorkbenchView() {
                 aria-label={t('workbench.inputLabel')}
                 placeholder={t('workbench.inputPlaceholder')}
                 onChange={(e) => setRawInput(e.target.value)}
+                onPaste={(e) => {
+                  // The text still lands in the box: it stays there if nothing could be downloaded.
+                  if (autoDownload) void quickDownload(e.clipboardData.getData('text/plain'), 'paste')
+                }}
                 onKeyDown={(e) => {
                   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                     e.preventDefault()
@@ -283,6 +286,7 @@ export function WorkbenchView() {
               {detection.hint && <span className="truncate">{detection.hint}</span>}
               <span className="ml-auto hidden shrink-0 sm:inline">{t('workbench.shortcutHint')}</span>
             </div>
+            <ListSizePrompt />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -302,7 +306,7 @@ export function WorkbenchView() {
                 variant="clear"
                 disabled={!detection.ok || quickBusy}
                 icon={<Download className="size-4" />}
-                onClick={() => void handleQuickDownload()}
+                onClick={() => void quickDownload(rawInput, 'button')}
               >
                 {t('workbench.quickDownload')}
               </AppButton>

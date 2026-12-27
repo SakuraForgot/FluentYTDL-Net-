@@ -15,6 +15,8 @@ export type TraceLogLevel = 'trace' | 'debug' | 'info' | 'warning' | 'error';
 
 export type AccountSignInNextStep = 'import_cookies' | 'proxy_settings';
 
+export type ListExpandDecision = 'enqueue' | 'confirm' | 'pick';
+
 export type TaskBlockingReason = 'none' | 'user_paused' | 'global_rate_limit' | 'auth_required' | 'disk_error' | 'quality_below_floor';
 
 export type TaskLifecycleState = 'queued' | 'running' | 'pausing' | 'paused' | 'cancelling' | 'completed' | 'failed' | 'cancelled' | 'needs_attention';
@@ -463,6 +465,18 @@ export interface EnqueueSingleRequest {
   readonly presetOverride: IntentLayer | null;
   readonly batchOverride: IntentLayer | null;
   readonly itemOverride: IntentLayer | null;
+}
+
+export interface ExpandForDownloadRequest {
+  readonly targets: readonly (ParsedUrlTarget)[];
+  readonly forPicking: boolean;
+}
+
+export interface ExpandForDownloadResponse {
+  readonly decision: ListExpandDecision;
+  readonly items: readonly (EnqueueBatchItem)[];
+  readonly truncated: boolean;
+  readonly maxItems: number;
 }
 
 export interface ExportBugBundleRequest {
@@ -1194,6 +1208,7 @@ export interface AppSettings {
   readonly glassTempo: GlassTempoKind;
   readonly ambientMode: AmbientModeKind;
   readonly autoRenewAccounts: boolean;
+  readonly autoDownloadOnPaste: boolean;
 }
 
 export interface CustomArgsValidationResult {

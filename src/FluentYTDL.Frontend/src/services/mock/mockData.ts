@@ -156,6 +156,7 @@ export function defaultSettings(): AppSettings {
     potEnabled: true,
     temporaryAnonymousMode: false,
     autoRenewAccounts: true,
+    autoDownloadOnPaste: false,
     customDiscoveryArgs: '',
     customDownloadArgs: '',
     allowUnsafeCustomArgs: false,

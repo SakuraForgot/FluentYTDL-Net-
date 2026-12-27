@@ -8,10 +8,13 @@ import {
   type BatchParseResult,
   type CheckToolUpdateRequest,
   type CustomArgsValidationResult,
+  type EnqueueBatchItem,
   type EnqueueBatchRequest,
   type EnqueueBatchResponse,
   type EnqueueSingleRequest,
   type ExecutionPlan,
+  type ExpandForDownloadRequest,
+  type ExpandForDownloadResponse,
   type ExportBugBundleRequest,
   type ExportMediaReportRequest,
   type ExportPathResponse,
@@ -530,6 +533,30 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         } satisfies PlaylistStreamBatchPayload)
       }
       return { streamId: req.streamId, totalItems: sent, cancelled: false } satisfies PlaylistStreamSummary as TRes
+    }
+
+    case 'extract.expand_for_download': {
+      const req = payload as ExpandForDownloadRequest
+      const { policy, autoThreshold, hardMaxItems } = stateSettings.defaultPreset.blindPlaylistExpand
+      const isList = (x: ParsedUrlTarget) => ['yt_playlist', 'yt_channel', 'yt_custom_path', 'yt_search'].includes(x.targetKind)
+      const wantsToPick = req.forPicking || policy === 'always_inspect_list'
+      if (wantsToPick && !req.forPicking && req.targets.length === 1 && isList(req.targets[0])) {
+        return { decision: 'pick', items: [], truncated: false, maxItems: hardMaxItems } satisfies ExpandForDownloadResponse as TRes
+      }
+      await wait(900)
+      let listCount = 0
+      const items = req.targets.flatMap((target): EnqueueBatchItem[] => {
+        if (!isList(target)) return [{ target, media: null, itemOverride: null, summary: null }]
+        return Array.from({ length: target.targetKind === 'yt_playlist' ? 24 : 230 }, (_, i) => {
+          listCount += 1
+          const item = summary(`exp_${listCount}`, EP_TITLES[i % EP_TITLES.length], 240 + ((i * 137) % 900), i + 1)
+          return { target: parseSingleUrl(item.canonicalUrl), media: null, itemOverride: null, summary: item }
+        })
+      })
+      const decision = wantsToPick && listCount > 0
+        ? 'pick'
+        : policy === 'auto_within_threshold' && listCount > autoThreshold ? 'confirm' : 'enqueue'
+      return { decision, items, truncated: false, maxItems: hardMaxItems } satisfies ExpandForDownloadResponse as TRes
     }
 
     case 'cover.probe': {
