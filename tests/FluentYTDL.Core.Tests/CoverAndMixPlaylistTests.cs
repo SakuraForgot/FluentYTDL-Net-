@@ -254,7 +254,7 @@ public sealed class CoverAndMixPlaylistTests
         var toolchain = new ToolchainManager(sb.Paths, settings: settingsSvc);
 
         // Uncapped by default for both Mix/Radio and Standard playlists.
-        IReadOnlyList<string> mixArgs = ExtractionCoordinator.BuildDiscoveryArguments(
+        IReadOnlyList<string> mixArgs = DiscoveryCommandBuilder.BuildArguments(
             compound,
             settings,
             sb.Paths,
@@ -268,7 +268,7 @@ public sealed class CoverAndMixPlaylistTests
         Assert.DoesNotContain("--playlist-end", mixArgs);
 
         ParsedUrlTarget stdList = UrlTargetParser.ParseSingle("https://www.youtube.com/playlist?list=PL1234567890");
-        IReadOnlyList<string> stdArgs = ExtractionCoordinator.BuildDiscoveryArguments(
+        IReadOnlyList<string> stdArgs = DiscoveryCommandBuilder.BuildArguments(
             stdList,
             settings,
             sb.Paths,
@@ -284,7 +284,7 @@ public sealed class CoverAndMixPlaylistTests
         Assert.Contains("--lazy-playlist", stdArgs);
 
         // Explicit cap is still honored when requested.
-        IReadOnlyList<string> explicitCapArgs = ExtractionCoordinator.BuildDiscoveryArguments(
+        IReadOnlyList<string> explicitCapArgs = DiscoveryCommandBuilder.BuildArguments(
             compound,
             settings,
             sb.Paths,

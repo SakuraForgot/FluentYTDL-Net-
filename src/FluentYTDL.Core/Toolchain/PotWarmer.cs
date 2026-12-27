@@ -64,7 +64,7 @@ public sealed partial class PotWarmer(
     private static string? ReadYtDlpProxy(AppSettings current)
     {
         List<string> args = [];
-        ExtractionCoordinator.ApplyProxyArgs(args, current);
+        DiscoveryCommandBuilder.ApplyProxyArgs(args, current);
         return args.Count == 2 && args[1].Length > 0 ? args[1] : null;
     }
 

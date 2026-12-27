@@ -73,7 +73,7 @@ public sealed class DownloadCliAndProgressTests
         // X (Twitter) must strip deno/pot/web_safari and rewrite socks5 to socks5h.
         ParsedUrlTarget xTarget = UrlTargetParser.ParseSingle("https://x.com/user/status/1234567890");
         AppSettings xSettings = settings with { ProxyMode = ProxyModeKind.Socks5, ProxyAddress = "127.0.0.1:10808" };
-        IReadOnlyList<string> xArgs = ExtractionCoordinator.BuildDiscoveryArguments(
+        IReadOnlyList<string> xArgs = DiscoveryCommandBuilder.BuildArguments(
             xTarget,
             xSettings,
             sb.Paths,

@@ -104,7 +104,7 @@ public sealed class SabrModuleIsolationTests
         AppSettings appSettings = AppSettings.CreateDefault(Path.Combine(sb.RootDir, "out"));
         ParsedUrlTarget target = UrlTargetParser.ParseSingle(YoutubeWatchUrl);
 
-        IReadOnlyList<string> discoveryArgs = ExtractionCoordinator.BuildDiscoveryArguments(
+        IReadOnlyList<string> discoveryArgs = DiscoveryCommandBuilder.BuildArguments(
             target,
             appSettings,
             sb.Paths,

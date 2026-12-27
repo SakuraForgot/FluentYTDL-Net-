@@ -102,7 +102,7 @@ public static partial class DownloadCommandBuilder
             args.Add(AppPaths.StripExtendedLengthPrefix(ffmpegDir));
         }
 
-        ExtractionCoordinator.ApplyProxyArgs(args, settings);
+        DiscoveryCommandBuilder.ApplyProxyArgs(args, settings);
 
         if (!string.IsNullOrWhiteSpace(cookieRunfilePath))
         {

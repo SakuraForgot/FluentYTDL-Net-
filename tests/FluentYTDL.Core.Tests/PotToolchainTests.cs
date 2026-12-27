@@ -406,7 +406,7 @@ public sealed class PotToolchainTests
             accountSabrOnly: true,
             cookieRunfilePath: null);
 
-        IReadOnlyList<string> exArgs = ExtractionCoordinator.BuildDiscoveryArguments(
+        IReadOnlyList<string> exArgs = DiscoveryCommandBuilder.BuildArguments(
             ytTarget,
             settings,
             paths,
