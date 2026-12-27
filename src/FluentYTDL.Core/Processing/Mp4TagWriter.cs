@@ -1,5 +1,4 @@
 using System.Text;
-using FluentYTDL.Contracts.Media;
 using FluentYTDL.Core.Download;
 using FluentYTDL.Core.Runtime;
 using FluentYTDL.Core.Toolchain;
@@ -7,7 +6,7 @@ using FluentYTDL.Core.Toolchain;
 namespace FluentYTDL.Core.Processing;
 
 /// <summary>Writes tags and the cover into MP4 / M4A files with AtomicParsley.</summary>
-internal sealed class Mp4TagWriter(AppPaths paths, ToolchainManager toolchain, MediaInspector inspector)
+internal sealed class Mp4TagWriter(AppPaths paths, ToolchainManager toolchain, TaggedFileVerifier verifier)
 {
     public async Task<StagedArtifactCandidate> WriteAsync(
         StagedArtifactCandidate primary,
@@ -25,48 +24,26 @@ internal sealed class Mp4TagWriter(AppPaths paths, ToolchainManager toolchain, M
             return primary;
         }
 
-        MediaInspectionReport before = await inspector.InspectAsync(primary.StagedPath, ct).ConfigureAwait(false);
+        Dictionary<MediaTag, string> tags = meta.Tags.Where(t => Fits(t.Key, t.Value)).ToDictionary();
+        bool writeCover = embedCover && File.Exists(coverPath);
+        if (tags.Count == 0 && !writeCover)
+        {
+            return primary;
+        }
+
+        ContainerSnapshot original = await verifier.ReadOriginalAsync(primary.StagedPath, ct).ConfigureAwait(false);
         string candidateOut = Path.Combine(staging.WorkDir, $"ap_out{primary.TargetExtension}");
         List<string> args = [primary.StagedPath];
-
-        void AddBoundedField(string flag, string? val)
+        foreach ((MediaTag tag, string value) in tags)
         {
-            if (string.IsNullOrWhiteSpace(val))
-            {
-                return;
-            }
-
-            // AtomicParsley standard text atoms cap at 255 UTF-8 bytes; omit rather than silently truncating.
-            if (Encoding.UTF8.GetByteCount(val) <= 255)
-            {
-                args.Add(flag);
-                args.Add(val);
-            }
+            args.AddRange(MediaTagNames.AtomicParsleyOption(tag) is { } option
+                ? [option, value]
+                : ["--rDNSatom", value, $"name={MediaTagNames.Own(tag)}", "domain=com.fluentytdl"]);
         }
 
-        AddBoundedField("--title", meta.Title);
-        AddBoundedField("--artist", meta.Artist);
-        AddBoundedField("--albumArtist", meta.AlbumArtist ?? meta.Artist);
-        AddBoundedField("--album", meta.Album);
-        AddBoundedField("--comment", meta.CommentForTag());
-        if (!string.IsNullOrWhiteSpace(meta.Description))
+        if (writeCover)
         {
-            args.Add("--longdesc");
-            args.Add(meta.Description);
-        }
-
-        if (!string.IsNullOrWhiteSpace(meta.SourceUrl))
-        {
-            args.Add("--rDNSatom");
-            args.Add(meta.SourceUrl);
-            args.Add("name=FLUENTYTDL_SOURCE_URL");
-            args.Add("domain=com.fluentytdl");
-        }
-
-        if (embedCover && !string.IsNullOrWhiteSpace(coverPath) && File.Exists(coverPath))
-        {
-            args.Add("--artwork");
-            args.Add(coverPath);
+            args.AddRange(["--artwork", coverPath!]);
         }
 
         // Always use --output rather than --overWrite to preserve moov/HDR atom safety.
@@ -81,10 +58,10 @@ internal sealed class Mp4TagWriter(AppPaths paths, ToolchainManager toolchain, M
         }
 
         Mp4PaddingCleaner.Clear(candidateOut);
-        MediaInspectionReport after = await inspector.InspectAsync(candidateOut, ct).ConfigureAwait(false);
-        if (!ContainerCheck.IsPreserved(before, after, allowExtraPictureStream: embedCover))
+        string? damage = await verifier.FindDamageAsync(primary.StagedPath, original, candidateOut, tags, writeCover, warnings, ct).ConfigureAwait(false);
+        if (damage is not null)
         {
-            warnings.Add("atomic_parsley_verification_failed_kept_original");
+            warnings.Add($"atomic_parsley_verification_failed_kept_original:{damage}");
             TryDelete(candidateOut);
             return primary;
         }
@@ -92,6 +69,10 @@ internal sealed class Mp4TagWriter(AppPaths paths, ToolchainManager toolchain, M
         File.Move(candidateOut, primary.StagedPath, overwrite: true);
         return primary with { SizeBytes = new FileInfo(primary.StagedPath).Length };
     }
+
+    /// <summary>AtomicParsley cuts ordinary text at 255 bytes; leaving a tag out is better than half a title.</summary>
+    private static bool Fits(MediaTag tag, string value) =>
+        tag == MediaTag.Description || Encoding.UTF8.GetByteCount(value) <= (MediaTagNames.AtomicParsleyOption(tag) is null ? 4096 : 255);
 
     private static void TryDelete(string path)
     {

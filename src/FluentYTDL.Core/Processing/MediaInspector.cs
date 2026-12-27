@@ -152,12 +152,12 @@ public sealed class MediaInspector
 
             if (!string.IsNullOrWhiteSpace(track.Artist))
             {
-                tags.TryAdd("artist", track.Artist);
+                tags.TryAdd("artist", track.Artist.Replace(AudioTagWriter.ValueSeparator.ToString(), "; ", StringComparison.Ordinal));
             }
 
             foreach (KeyValuePair<string, string> kv in track.AdditionalFields)
             {
-                tags.TryAdd(kv.Key, kv.Value);
+                tags.TryAdd(kv.Key, kv.Value.Replace(AudioTagWriter.ValueSeparator.ToString(), "; ", StringComparison.Ordinal));
             }
         }
         catch (InvalidDataException ex) when (ex.Message.StartsWith("read_budget_exceeded", StringComparison.Ordinal))

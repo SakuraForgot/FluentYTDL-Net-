@@ -1144,14 +1144,13 @@ public sealed class DownloadEngine : IAsyncDisposable
             }
 
             await _state.PersistAsync(exec, TaskStatusKind.PostProcessing, null).ConfigureAwait(false);
-            var metaPayload = new MediaMetadataPayload(
-                Title: media?.Summary.Title,
-                Artist: media?.Summary.ChannelName,
-                Album: null,
-                AlbumArtist: media?.Summary.ChannelName,
-                Description: null,
-                SourceUrl: media?.Summary.CanonicalUrl ?? work.Target.NormalizedUrl,
-                VideoId: media?.Summary.MediaId ?? work.Target.VideoId);
+            MediaMetadataPayload metaPayload = DescribeMedia(media);
+            MediaMetadataPayload DescribeMedia(CanonicalMedia? known) => MediaMetadataPayload.From(
+                known,
+                work.Target.NormalizedUrl,
+                work.Target.VideoId,
+                audioOnly: plan.DeliveryMode == DeliveryMode.AudioOnly,
+                writeTags: work.Intent.EmbedMetadata);
 
             void ShowPostProcessStep(TaskPostProcessKind step)
             {
@@ -1203,19 +1202,11 @@ public sealed class DownloadEngine : IAsyncDisposable
                 ExecutionPlan freshPlan = _planPreparer.ResolvePlan(work, freshMedia, settings, authState);
                 if (freshPlan.IsExecutable && freshPlan.Cover.FetchSelectedCandidateDirectly)
                 {
-                    var freshMeta = metaPayload with
-                    {
-                        Title = freshMedia.Summary.Title,
-                        Artist = freshMedia.Summary.ChannelName,
-                        AlbumArtist = freshMedia.Summary.ChannelName,
-                        SourceUrl = freshMedia.Summary.CanonicalUrl,
-                        VideoId = freshMedia.Summary.MediaId,
-                    };
                     postOutcome = await _postProcessor.ExecuteAsync(
                         freshPlan,
                         staging,
                         [],
-                        freshMeta,
+                        DescribeMedia(freshMedia),
                         ct,
                         fallbackThumbnails: freshMedia.Thumbnails,
                         filenameTemplate: work.Intent.FilenameTemplate,

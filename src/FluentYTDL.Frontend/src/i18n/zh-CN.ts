@@ -1615,9 +1615,12 @@ const zhCN = {
   postWarn: {
     atl_save_returned_false: '音频标签写入未生效',
     atl_tag_failed: '写入音频标签时出错',
+    atl_verification_failed_kept_original: '写入音频标签后检查不通过，已保留原文件',
+    cover_not_confirmed: '封面可能没有写入成功',
+    tags_not_confirmed: '部分视频信息可能没有写入成功',
     atomic_parsley_failed_kept_original: '封面内嵌工具出错，已保留原视频文件',
     atomic_parsley_missing: '缺少封面内嵌工具，未嵌入封面',
-    atomic_parsley_verification_failed_kept_original: '封面写入校验失败，已保留原视频文件',
+    atomic_parsley_verification_failed_kept_original: '写入视频信息后检查不通过，已保留原文件',
     cover_below_5kb_rejected: '获取到的封面过小，已自动忽略',
     cover_convert_failed_kept_original: '封面格式转换失败，已保留原图格式',
     direct_cover_failed: '封面图下载失败',

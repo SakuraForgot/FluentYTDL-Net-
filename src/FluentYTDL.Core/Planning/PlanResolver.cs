@@ -1241,12 +1241,6 @@ public static class PlanResolver
             };
 
             steps.Add(new PostProcessStepPlan("embed_cover_and_metadata", metaOwner, resolvedExt));
-
-            if (metaOwner == ActionOwner.AppAtomicParsley)
-            {
-                steps.Add(new PostProcessStepPlan("verify_mp4_atoms_readback", ActionOwner.AppAtlNet, resolvedExt));
-                steps.Add(new PostProcessStepPlan("verify_ffprobe_hdr_boxes", ActionOwner.AppStagingVerifier, resolvedExt));
-            }
         }
 
         steps.Add(new PostProcessStepPlan("commit_manifest", ActionOwner.AppStagingVerifier, resolvedExt));

@@ -1,5 +1,4 @@
 using System.Text;
-using FluentYTDL.Contracts.Media;
 using FluentYTDL.Core.Download;
 using FluentYTDL.Core.Runtime;
 using FluentYTDL.Core.Toolchain;
@@ -7,7 +6,7 @@ using FluentYTDL.Core.Toolchain;
 namespace FluentYTDL.Core.Processing;
 
 /// <summary>Writes tags and the cover into MKV / WebM files with FFmpeg.</summary>
-internal sealed class MatroskaTagWriter(AppPaths paths, ToolchainManager toolchain, MediaInspector inspector)
+internal sealed class MatroskaTagWriter(AppPaths paths, ToolchainManager toolchain, TaggedFileVerifier verifier)
 {
     public async Task<StagedArtifactCandidate> WriteAsync(
         StagedArtifactCandidate primary,
@@ -25,27 +24,27 @@ internal sealed class MatroskaTagWriter(AppPaths paths, ToolchainManager toolcha
             return primary;
         }
 
-        Dictionary<string, string> tags = new(StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrWhiteSpace(meta.Title)) tags["TITLE"] = meta.Title;
-        if (!string.IsNullOrWhiteSpace(meta.Artist)) tags["ARTIST"] = meta.Artist;
-        if (!string.IsNullOrWhiteSpace(meta.AlbumArtist ?? meta.Artist)) tags["ALBUMARTIST"] = (meta.AlbumArtist ?? meta.Artist)!;
-        if (!string.IsNullOrWhiteSpace(meta.Album)) tags["ALBUM"] = meta.Album;
-        if (!string.IsNullOrWhiteSpace(meta.Description)) tags["DESCRIPTION"] = meta.Description;
-        if (!string.IsNullOrWhiteSpace(meta.SourceUrl)) tags["FLUENTYTDL_SOURCE_URL"] = meta.SourceUrl;
-        if (!string.IsNullOrWhiteSpace(meta.VideoId)) tags["FLUENTYTDL_VIDEO_ID"] = meta.VideoId;
+        bool attachCover = embedCover
+            && primary.TargetExtension.Equals(".mkv", StringComparison.OrdinalIgnoreCase)
+            && File.Exists(coverPath);
+        if (meta.Tags.Count == 0 && !attachCover)
+        {
+            return primary;
+        }
 
         List<string> directMetadata = [];
         var ffmeta = new StringBuilder(";FFMETADATA1\n");
-        foreach (KeyValuePair<string, string> kv in tags)
+        foreach ((MediaTag tag, string value) in meta.Tags)
         {
-            if (kv.Value.EndsWith('\\') || kv.Value.Contains('\r'))
+            string name = MediaTagNames.Matroska(tag);
+            if (value.EndsWith('\\'))
             {
                 directMetadata.Add("-metadata");
-                directMetadata.Add($"{kv.Key}={kv.Value}");
+                directMetadata.Add($"{name}={value}");
             }
             else
             {
-                ffmeta.Append(EscapeFfmetadata(kv.Key)).Append('=').Append(EscapeFfmetadata(kv.Value)).Append('\n');
+                ffmeta.Append(EscapeFfmetadata(name)).Append('=').Append(EscapeFfmetadata(value)).Append('\n');
             }
         }
 
@@ -56,17 +55,13 @@ internal sealed class MatroskaTagWriter(AppPaths paths, ToolchainManager toolcha
         List<string> args = ["-y", "-i", primary.StagedPath, "-i", ffmetaPath, "-map", "0", "-c", "copy", "-map_metadata", "1"];
         args.AddRange(directMetadata);
 
-        bool attachCover = embedCover
-            && primary.TargetExtension.Equals(".mkv", StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(coverPath)
-            && File.Exists(coverPath);
-        if (attachCover && coverPath is not null)
+        if (attachCover)
         {
-            args.AddRange(MkvCoverAttachment.BuildArguments(coverPath));
+            args.AddRange(MkvCoverAttachment.BuildArguments(coverPath!));
         }
 
         args.Add(candidateOut);
-        MediaInspectionReport before = await inspector.InspectAsync(primary.StagedPath, ct).ConfigureAwait(false);
+        ContainerSnapshot original = await verifier.ReadOriginalAsync(primary.StagedPath, ct).ConfigureAwait(false);
         ProcessRunResult res = await ManagedProcessRunner.RunStreamingAsync(ffmpeg, args, staging.WorkDir, paths, ct: ct).ConfigureAwait(false);
         if (res.ExitCode != 0 || !File.Exists(candidateOut) || new FileInfo(candidateOut).Length == 0)
         {
@@ -74,10 +69,10 @@ internal sealed class MatroskaTagWriter(AppPaths paths, ToolchainManager toolcha
             return primary;
         }
 
-        MediaInspectionReport after = await inspector.InspectAsync(candidateOut, ct).ConfigureAwait(false);
-        if (!ContainerCheck.IsPreserved(before, after, allowExtraPictureStream: attachCover))
+        string? damage = await verifier.FindDamageAsync(primary.StagedPath, original, candidateOut, meta.Tags, attachCover, warnings, ct).ConfigureAwait(false);
+        if (damage is not null)
         {
-            warnings.Add("ffmpeg_metadata_verification_failed_kept_original");
+            warnings.Add($"ffmpeg_metadata_verification_failed_kept_original:{damage}");
             TryDelete(candidateOut);
             return primary;
         }

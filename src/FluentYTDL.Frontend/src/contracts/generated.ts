@@ -844,6 +844,7 @@ export interface CanonicalMedia {
   readonly hasMissingPotStreams: boolean;
   readonly ytDlpCore: YtDlpChannelKind | null;
   readonly missingPotVideoTier: number | null;
+  readonly tags: MediaTagFacts | null;
 }
 
 export interface MediaInspectionReport {
@@ -892,6 +893,29 @@ export interface MediaSummary {
   readonly previewThumbnailUrl: string | null;
   readonly playlistIndex: number | null;
   readonly availabilityCode: string | null;
+}
+
+export interface MediaTagFacts {
+  readonly songTitle: string | null;
+  readonly creators: readonly (string)[];
+  readonly albumArtists: readonly (string)[];
+  readonly album: string | null;
+  readonly description: string | null;
+  readonly year: string | null;
+  readonly uploadDate: string | null;
+  readonly releaseDate: string | null;
+  readonly genres: readonly (string)[];
+  readonly composers: readonly (string)[];
+  readonly copyright: string | null;
+  readonly license: string | null;
+  readonly trackNumber: number | null;
+  readonly discNumber: number | null;
+  readonly series: string | null;
+  readonly seasonNumber: number | null;
+  readonly episodeNumber: number | null;
+  readonly episodeId: string | null;
+  readonly categories: readonly (string)[];
+  readonly keywords: readonly (string)[];
 }
 
 export interface SubtitleRepresentation {
@@ -1624,11 +1648,13 @@ export type TaskStatusDetailCode = (typeof TASK_STATUS_DETAIL_CODES)[number];
 export const POST_PROCESS_WARNING_CODES = [
   'atl_save_returned_false',
   'atl_tag_failed',
+  'atl_verification_failed_kept_original',
   'atomic_parsley_failed_kept_original',
   'atomic_parsley_missing',
   'atomic_parsley_verification_failed_kept_original',
   'cover_below_5kb_rejected',
   'cover_convert_failed_kept_original',
+  'cover_not_confirmed',
   'direct_cover_failed',
   'ffmpeg_metadata_failed_kept_original',
   'ffmpeg_metadata_verification_failed_kept_original',
@@ -1637,6 +1663,7 @@ export const POST_PROCESS_WARNING_CODES = [
   'loudnorm_failed_kept_original',
   'subtitle_embed_unconfirmed_kept_external',
   'subtitle_validation_warning',
+  'tags_not_confirmed',
 ] as const;
 export type PostProcessWarningCode = (typeof POST_PROCESS_WARNING_CODES)[number];
 

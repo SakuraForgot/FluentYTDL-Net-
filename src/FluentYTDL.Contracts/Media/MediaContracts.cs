@@ -252,4 +252,5 @@ public sealed record CanonicalMedia(
     bool ResolvedAsGuest = false,
     bool HasMissingPotStreams = false,
     YtDlpChannelKind? YtDlpCore = null,
-    int? MissingPotVideoTier = null);
+    int? MissingPotVideoTier = null,
+    MediaTagFacts? Tags = null);

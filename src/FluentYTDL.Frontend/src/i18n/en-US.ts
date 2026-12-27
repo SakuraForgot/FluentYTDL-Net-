@@ -1613,9 +1613,12 @@ const enUS = {
   postWarn: {
     atl_save_returned_false: 'Could not save audio tags',
     atl_tag_failed: 'Failed to write audio tags',
+    atl_verification_failed_kept_original: 'The tagged audio file failed its check; original kept',
+    cover_not_confirmed: 'The thumbnail may not have been saved',
+    tags_not_confirmed: 'Some video details may not have been saved',
     atomic_parsley_failed_kept_original: 'Thumbnail embedding failed; original video kept',
     atomic_parsley_missing: 'Thumbnail tool missing; thumbnail not embedded',
-    atomic_parsley_verification_failed_kept_original: 'Thumbnail check failed; original video kept',
+    atomic_parsley_verification_failed_kept_original: 'The tagged video failed its check; original kept',
     cover_below_5kb_rejected: 'Thumbnail image was too small and skipped',
     cover_convert_failed_kept_original: 'Thumbnail conversion failed; kept original image format',
     direct_cover_failed: 'Could not download thumbnail image',

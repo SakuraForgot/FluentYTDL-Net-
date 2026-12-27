@@ -231,7 +231,8 @@ public static class CanonicalMediaMapper
             FetchedAtUtc: fetchedAtUtc ?? DateTimeOffset.UtcNow,
             AccountScopeKey: accountScopeKey,
             ResolvedAsGuest: resolvedAsGuest,
-            HasMissingPotStreams: hasMissingPotStreams);
+            HasMissingPotStreams: hasMissingPotStreams,
+            Tags: MediaTagReader.Read(root));
     }
 
     private static int DynamicRangeRank(DynamicRangeKind dr) => dr switch

@@ -324,16 +324,18 @@ public static class ContractCodeCatalog
     /// <summary>
     /// Post-processing warning codes (first segment after <c>degraded:</c> in a StatusDetailCode). Some carry a
     /// <c>:{argument}</c> suffix: <c>cover_below_5kb_rejected:{bytes}</c>, <c>subtitle_validation_warning:{fileName}</c>,
-    /// <c>direct_cover_failed:{message}</c>, <c>atl_tag_failed:{message}</c>.
+    /// <c>direct_cover_failed:{message}</c>, <c>atl_tag_failed:{message}</c>, <c>*_verification_failed_kept_original:{whatChanged}</c>, <c>tags_not_confirmed:{tags}</c>.
     /// </summary>
     public static readonly IReadOnlyList<string> PostProcessWarningCodes = Sorted(
         "atl_save_returned_false",
         "atl_tag_failed",
+        "atl_verification_failed_kept_original",
         "atomic_parsley_failed_kept_original",
         "atomic_parsley_missing",
         "atomic_parsley_verification_failed_kept_original",
         "cover_below_5kb_rejected",
         "cover_convert_failed_kept_original",
+        "cover_not_confirmed",
         "direct_cover_failed",
         "ffmpeg_metadata_failed_kept_original",
         "ffmpeg_metadata_verification_failed_kept_original",
@@ -341,7 +343,8 @@ public static class ContractCodeCatalog
         "ffmpeg_missing_for_metadata",
         "loudnorm_failed_kept_original",
         "subtitle_embed_unconfirmed_kept_external",
-        "subtitle_validation_warning");
+        "subtitle_validation_warning",
+        "tags_not_confirmed");
 
     // ---- IPC ---------------------------------------------------------------------------------
 

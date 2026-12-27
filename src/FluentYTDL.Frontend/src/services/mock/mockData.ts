@@ -106,6 +106,7 @@ export const AURORA: CanonicalMedia = {
   resolvedAsGuest: false,
   hasMissingPotStreams: false,
   missingPotVideoTier: null,
+  tags: null,
   ytDlpCore: 'stable',
 }
 

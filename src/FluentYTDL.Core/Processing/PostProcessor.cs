@@ -35,6 +35,7 @@ public sealed class PostProcessor
     private readonly SettingsService? _settings;
     private readonly Mp4TagWriter _mp4Tags;
     private readonly MatroskaTagWriter _matroskaTags;
+    private readonly AudioTagWriter _audioTags;
 
     public PostProcessor(
         AppPaths paths,
@@ -48,8 +49,10 @@ public sealed class PostProcessor
         _inspector = inspector;
         _injectedHttpClient = httpClient;
         _settings = settings;
-        _mp4Tags = new Mp4TagWriter(paths, toolchain, inspector);
-        _matroskaTags = new MatroskaTagWriter(paths, toolchain, inspector);
+        TaggedFileVerifier verifier = new(paths, toolchain);
+        _mp4Tags = new Mp4TagWriter(paths, toolchain, verifier);
+        _matroskaTags = new MatroskaTagWriter(paths, toolchain, verifier);
+        _audioTags = new AudioTagWriter(verifier);
     }
 
     public async Task<PostProcessOutcome> ExecuteAsync(
@@ -65,7 +68,6 @@ public sealed class PostProcessor
     {
         List<StagedArtifactCandidate> working = initialCandidates.ToList();
         List<string> warnings = [];
-        metadata = metadata with { SourceUrl = SourceUrlTag.Clean(metadata.SourceUrl) };
 
         // 1. Direct cover download fast path (CoverOnly / direct fetch without video download).
         if (plan.Cover.FetchSelectedCandidateDirectly && !string.IsNullOrWhiteSpace(plan.Cover.CandidateUrl))
@@ -160,12 +162,14 @@ public sealed class PostProcessor
                     if (PureAudioExtensions.Contains(primary.TargetExtension))
                     {
                         onStep?.Invoke(embedKind);
-                        await AudioTagWriter.WriteAsync(
-                            primary.StagedPath,
+                        primary = await _audioTags.WriteAsync(
+                            primary,
                             plan.Cover.Embed ? stagedCover?.StagedPath : null,
                             metadata,
+                            staging,
                             warnings,
                             ct).ConfigureAwait(false);
+                        ReplacePrimary(working, primary);
                     }
                     else if (step.StepKey == "embed_cover_and_metadata"
                         && primary.TargetExtension.Equals(".m4a", StringComparison.OrdinalIgnoreCase))
@@ -518,9 +522,9 @@ public sealed class PostProcessor
         string title = !string.IsNullOrWhiteSpace(metadata.Title)
             ? metadata.Title.Trim()
             : (!string.IsNullOrWhiteSpace(metadata.VideoId) ? metadata.VideoId.Trim() : "cover");
-        string uploader = !string.IsNullOrWhiteSpace(metadata.Artist) ? metadata.Artist.Trim() : "unknown";
+        string uploader = !string.IsNullOrWhiteSpace(metadata.ChannelName) ? metadata.ChannelName.Trim() : "unknown";
         string videoId = !string.IsNullOrWhiteSpace(metadata.VideoId) ? metadata.VideoId.Trim() : "unknown";
-        string uploadDate = metadata.UploadDateUtc?.ToString("yyyyMMdd") ?? "00000000";
+        string uploadDate = metadata.UploadDate ?? "00000000";
 
         string expanded = tpl
             .Replace("%(title)s", title, StringComparison.Ordinal)

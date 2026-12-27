@@ -210,7 +210,7 @@ public sealed class CoverAndMixPlaylistTests
         Assert.Equal("jpg", plan.Container.ResolvedExtension);
 
         using StagingTransaction staging = StagingTransaction.Create("cov1", defaults.OutputDirectory);
-        var meta = new MediaMetadataPayload("RAYE - WHERE IS MY HUSBAND!", "RAYE", null, "RAYE", null, media.Summary.CanonicalUrl, "rK5TyISxZ_M");
+        var meta = MediaMetadataPayload.From(media, null, null, audioOnly: false, writeTags: true);
         PostProcessOutcome outcome = await post.ExecuteAsync(
             plan,
             staging,
