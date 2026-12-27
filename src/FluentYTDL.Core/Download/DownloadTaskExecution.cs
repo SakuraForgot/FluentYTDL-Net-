@@ -8,13 +8,15 @@ using FluentYTDL.Core.Toolchain;
 namespace FluentYTDL.Core.Download;
 
 /// <summary>A task waiting in the queue, with whatever was already read for it.</summary>
+/// <param name="ReadAgain">What was read about the video before is out of date, even if it is still remembered.</param>
 internal sealed record QueuedDownloadWork(
     ParsedUrlTarget Target,
     EffectiveIntent Intent,
     TaskRecord InitialRecord,
     CanonicalMedia? Media,
     ExecutionPlan? Plan,
-    bool IsResume);
+    bool IsResume,
+    bool ReadAgain = false);
 
 /// <summary>The live state of a running task. Read and change it under <see cref="StateLock"/>.</summary>
 internal sealed class ActiveTaskExecution(

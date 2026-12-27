@@ -16,7 +16,7 @@ export function NotificationItemsList({
   onSelectTask,
   maxHeightClass = 'max-h-[380px]',
 }: {
-  onSelectTask?: (taskId: string | null) => void
+  onSelectTask?: (taskId: string | null, messageCode: string) => void
   maxHeightClass?: string
 }) {
   const { t } = useI18n()
@@ -56,7 +56,7 @@ export function NotificationItemsList({
             <button
               key={item.id}
               type="button"
-              onClick={() => onSelectTask?.(ui.taskId ?? null)}
+              onClick={() => onSelectTask?.(ui.taskId ?? null, ui.messageCode)}
               className="flex w-full cursor-pointer items-start gap-3 app-inset border border-current/10 bg-current/[0.04] p-3 text-left transition-colors hover:bg-current/[0.08]"
             >
               <span className={`grid size-8 shrink-0 place-items-center app-inset ${iconTone}`}>
@@ -154,9 +154,9 @@ export function NotificationFlyout() {
         </div>
 
         <NotificationItemsList
-          onSelectTask={(taskId) => {
+          onSelectTask={(taskId, messageCode) => {
             setOpen(false)
-            if (taskId) navigateTo('tasks')
+            if (taskId || messageCode === 'quality_shelved') navigateTo('tasks')
           }}
         />
 

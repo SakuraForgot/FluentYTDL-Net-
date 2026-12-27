@@ -99,6 +99,12 @@ const enUS = {
     checkNetwork: 'Check proxy & account',
   },
 
+  qualityPause: {
+    title: 'Several videos came without high quality, new downloads are paused',
+    body: 'Update yt-dlp or sign in to YouTube again. Downloads then continue and the videos put aside are retried automatically.',
+    resume: 'Continue downloading',
+  },
+
   toolchainBanner: {
     title: 'Missing download components',
     body: 'Check or import these components in Components & updates: {tools}',
@@ -276,7 +282,7 @@ const enUS = {
       pill: 'Quality',
       title: 'Quality',
       best: 'Best quality',
-      bestDesc: 'Highest quality available for each video',
+      bestDesc: 'Highest quality that can be downloaded right now',
       cap: 'Up to {tier}',
       capCompactDesc: 'Smallest file',
       fallbackHint: 'When a video does not offer the selected quality, the highest available quality is downloaded.',
@@ -529,6 +535,8 @@ const enUS = {
     menuRedownload: 'Download again',
     menuCancel: 'Cancel download',
     menuLowerQuality: 'Retry at lower quality',
+    acceptQuality: 'Download available quality',
+    badgeRestricted: 'Restricted',
     menuReparse: 'Inspect again',
     menuReparseMultiHint: 'You can only re-inspect one task at a time',
     menuInspect: 'Inspect media',
@@ -711,6 +719,8 @@ const enUS = {
       defaultsGroup: 'Default download settings',
       presetCardTitle: 'Download preset',
       presetCardDesc: 'Matches the panel on the Download page and applies to preset downloads and playlists',
+      restrictedTitle: 'When YouTube holds back high quality',
+      restrictedDesc: 'For videos that provably have a better picture that no identity could get. Videos that are merely low quality download as usual',
       floorTitle: 'Ask me if quality is below',
       floorDesc: 'Pauses the task and asks before downloading lower than this tier',
       floorNone: 'No minimum',
@@ -1071,6 +1081,8 @@ const enUS = {
     ProxyModeKind: { off: 'Direct', system: 'System', http: 'HTTP', socks5: 'SOCKS5' },
     TaskDeletionPolicy: { always_ask: 'Always ask', keep_files: 'Remove record only', delete_files: 'Delete files too' },
     WindowCloseBehavior: { minimize_to_tray: 'Minimize to tray', exit: 'Exit app' },
+    QualityRestrictionKind: { missing_pot: 'Verification token missing', sabr_forced: 'Only a limited streaming format offered' },
+    RestrictedQualityAction: { shelve: 'Put aside, do not download', download: 'Download the best available' },
     RouteIdentityKind: { guest: 'Without cookies (visitor)', account: 'With cookies (account)' },
     YtDlpChannelKind: { sabr: 'SABR fix', stable: 'Official stable', nightly: 'Official nightly', master: 'Official master' },
     AccountPlatformKind: { youtube: 'YouTube', x: 'X' },
@@ -1251,9 +1263,17 @@ const enUS = {
       title: 'Minimum quality ({floorTier}p) will be checked before download',
       body: 'Download will pause for confirmation if available quality is below {floorTier}p.',
     },
-    restricted_720p_hint: {
-      title: 'Quality is currently limited to {maxTier}p',
-      body: 'Signing in to YouTube or repairing YouTube verification can unlock higher resolutions.',
+    quality_best_obtainable: {
+      title: 'The best quality available right now is {maxTier}p',
+      body: 'That is below the {wantedTier}p you chose, so {maxTier}p will be downloaded.',
+    },
+    quality_restricted_hint: {
+      title: 'Quality is restricted, only {maxTier}p is available',
+      body: 'YouTube has a better picture but did not provide it. The other identity is tried before downloading. If that fails too, the setting “When YouTube holds back high quality” applies.',
+    },
+    quality_restricted: {
+      title: 'Put aside, quality is restricted',
+      body: 'YouTube has a better picture but did not provide it to any identity. It is retried automatically after updating yt-dlp or signing in again, or you can download the available quality.',
     },
     subtitle_asr_deferred_until_facts: {
       title: 'Available subtitles will be matched before download',
@@ -1537,6 +1557,7 @@ const enUS = {
   notify: {
     _fallback: { title: 'Notification', body: '' },
     task_completed: { title: 'Download complete', body: '{title}', action: 'Open file' },
+    quality_shelved: { title: '{count} videos put aside, quality is restricted', body: 'They are retried automatically after updating yt-dlp or signing in again. You can also download them anyway.', action: 'View' },
     task_attention_needed: { title: 'Download needs attention', body: '{title}', action: 'View' },
     task_failed: { title: 'Download failed', body: '{title}', action: 'View' },
     tool_update_available: { title: 'Component update available', body: '{tool} {version} fixes recent download issues', action: 'Update' },
@@ -1582,6 +1603,7 @@ const enUS = {
     account_removed: 'The account this task used was removed; retry to use the current account',
     paused_by_user: 'Paused',
     plan_blocked: 'Plan blocked; needs adjustment',
+    quality_restricted: 'Put aside, quality is restricted',
     resolving_facts: 'Checking available streams',
     switching_route: 'Trying the other identity',
     unhandled_exception: 'Unexpected error',
@@ -1670,6 +1692,7 @@ const enUS = {
   },
 
   gatekeeperReason: {
+    quality_restricted: 'Several videos in a row came without high quality',
     rate_limited_429: 'Temporarily paused due to frequent requests',
   },
 

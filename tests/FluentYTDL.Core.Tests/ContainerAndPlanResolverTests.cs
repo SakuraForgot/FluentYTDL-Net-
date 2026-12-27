@@ -176,8 +176,8 @@ public sealed class ContainerAndPlanResolverTests
         ExecutionPlan blockedPlan = PlanResolver.ResolvePlan(restricted720, intent, restrictedEnv);
         Assert.False(blockedPlan.IsExecutable);
         Assert.Equal("quality_below_floor", blockedPlan.BlockedReasonCode);
-        Assert.True(blockedPlan.QualityCheck.ShowRestricted720pBanner);
-        Assert.Contains(blockedPlan.Diagnostics, d => d.Code == "restricted_720p_hint" && d.SuggestedActionCode == "login_youtube");
+        Assert.Equal(QualityRestrictionKind.SabrForced, blockedPlan.QualityCheck.Restriction);
+        Assert.Contains(blockedPlan.Diagnostics, d => d.Code == "quality_restricted_hint" && d.SuggestedActionCode == "login_youtube");
     }
 
     [Fact]
@@ -247,30 +247,30 @@ public sealed class ContainerAndPlanResolverTests
     }
 
     [Fact]
-    public void PlanResolver_Restricted720pBanner_UsesPotReadinessAndDistinguishesHealthyGuestVsTempGuest()
+    public void PlanResolver_LowQualityAlone_IsNoRestriction_AndTheSuggestionFitsTheIdentity()
     {
         CanonicalMedia native720 = LoadMedia("yt_sabr_restricted_720p.json", sabrStderr: false);
         GlobalDefaultsConfig global = GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL");
         EffectiveIntent intent = IntentCascade.Collapse(global);
 
-        // 1. POT enabled but server NOT ready -> shows restricted banner even with zero JSON/stderr markers.
+        // 1. POT server not ready, but nothing says that YouTube holds anything back: the video may just be 720p.
         var brokenPotEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: false, HasAccountCredential: false, PotReady: false);
         ExecutionPlan brokenPotPlan = PlanResolver.ResolvePlan(native720, intent, brokenPotEnv);
-        Assert.True(brokenPotPlan.QualityCheck.ShowRestricted720pBanner);
-        Assert.Contains(brokenPotPlan.Diagnostics, d => d.Code == "restricted_720p_hint" && d.SuggestedActionCode == "enable_pot");
+        Assert.Null(brokenPotPlan.QualityCheck.Restriction);
+        Assert.DoesNotContain(brokenPotPlan.Diagnostics, d => d.Code == "quality_restricted_hint");
 
         // 2. Guest with ready POT and native 720p (no SABR/MISSING POT markers) -> no false-positive warning.
         var healthyGuestEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: false, HasAccountCredential: false, PotReady: true);
         ExecutionPlan healthyGuestPlan = PlanResolver.ResolvePlan(native720, intent, healthyGuestEnv);
-        Assert.False(healthyGuestPlan.QualityCheck.ShowRestricted720pBanner);
-        Assert.DoesNotContain(healthyGuestPlan.Diagnostics, d => d.Code == "restricted_720p_hint");
+        Assert.Null(healthyGuestPlan.QualityCheck.Restriction);
+        Assert.DoesNotContain(healthyGuestPlan.Diagnostics, d => d.Code == "quality_restricted_hint");
 
         // 3. Temporary guest with saved account when SABR/MISSING POT restriction appears -> suggests exit_guest_mode.
         CanonicalMedia restrictedGuest720 = native720 with { SabrRestrictedSuspected = true };
         var tempGuestWithAccountEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: false, HasAccountCredential: true, PotReady: true);
         ExecutionPlan tempGuestPlan = PlanResolver.ResolvePlan(restrictedGuest720, intent, tempGuestWithAccountEnv);
-        Assert.True(tempGuestPlan.QualityCheck.ShowRestricted720pBanner);
-        Assert.Contains(tempGuestPlan.Diagnostics, d => d.Code == "restricted_720p_hint" && d.SuggestedActionCode == "exit_guest_mode");
+        Assert.Equal(QualityRestrictionKind.SabrForced, tempGuestPlan.QualityCheck.Restriction);
+        Assert.Contains(tempGuestPlan.Diagnostics, d => d.Code == "quality_restricted_hint" && d.SuggestedActionCode == "exit_guest_mode");
     }
 
     [Fact]

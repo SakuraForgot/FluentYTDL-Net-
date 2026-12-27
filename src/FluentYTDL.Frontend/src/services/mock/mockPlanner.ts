@@ -37,6 +37,7 @@ export function cascade(defaults: GlobalDefaultsConfig, layers: readonly (Intent
     accountProfileId: null,
     route: null,
     ytDlpCore: null,
+    acceptRestrictedQuality: false,
   }
   for (const l of layers) {
     if (!l) continue
@@ -60,6 +61,7 @@ export function cascade(defaults: GlobalDefaultsConfig, layers: readonly (Intent
       accountProfileId: e.accountProfileId,
       route: e.route,
       ytDlpCore: e.ytDlpCore,
+      acceptRestrictedQuality: e.acceptRestrictedQuality,
     }
   }
   return e
@@ -185,7 +187,7 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
   if (subsOn && mode !== 'subtitle_only' && subs.length === 0 && !blind && intent.subtitles.state === 'auto' && intent.subtitles.preferredLangs.length === 0) {
     diagnostics.push(diag('subtitle_delivery_target_unset', 'warning', {}, 'subtitles_off'))
   }
-  if (media?.sabrRestrictedSuspected) diagnostics.push(diag('restricted_720p_hint', 'restricted', { maxTier: '720' }, 'login_youtube'))
+  if (media?.sabrRestrictedSuspected) diagnostics.push(diag('quality_restricted_hint', 'restricted', { maxTier: '720' }, 'login_youtube'))
 
   const blocked = diagnostics.find((d) => d.severity === 'blocked')
   const cov = intent.cover
@@ -210,7 +212,7 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
     subtitles: { enabled: subsOn, resolutionMode: !subsOn ? 'disabled' : subs.length ? 'exact_tracks' : 'no_match', selectedTrackIds: subs.map((s) => s.trackId), subLangsArgs: subs.map((s) => s.extractorLangKey), missedLanguagePrefs: [], outputFormat: intent.subtitles.state === 'auto' || intent.subtitles.state === 'explicit' ? intent.subtitles.outputFormat : 'srt', embed: !!embedSubs, keepExternal: intent.subtitles.state === 'auto' || intent.subtitles.state === 'explicit' ? intent.subtitles.keepExternal : false },
     cover: { enabled: coverOn, selectedCandidateId: pickedCover?.candidateId ?? null, candidateUrl: pickedCover?.url ?? null, outputFormat: coverFmt, embed: !!coverEmbed, saveExternal: !!coverExt, fetchSelectedCandidateDirectly: mode === 'cover_only' && !!pickedCover },
     clip: { enabled: clipOn, startSeconds: intent.clipSection.state === 'explicit' ? intent.clipSection.startSeconds : null, endSeconds: intent.clipSection.state === 'explicit' ? intent.clipSection.endSeconds : null, mode: intent.clipSection.state === 'explicit' ? intent.clipSection.mode : null, downloadSectionsArg: null, forceKeyframesAtCuts: intent.clipSection.state === 'explicit' && intent.clipSection.mode === 'precise', requiresGlobalPreciseSlot: false },
-    qualityCheck: { targetNominalTier: tierCap, maxAvailableNominalTier: media?.maxNominalVideoTier ?? null, minAcceptableFloorTier: intent.minAcceptableNominalTier, passedFloor: true, showRestricted720pBanner: !!media?.sabrRestrictedSuspected },
+    qualityCheck: { targetNominalTier: tierCap, maxAvailableNominalTier: media?.maxNominalVideoTier ?? null, minAcceptableFloorTier: intent.minAcceptableNominalTier, passedFloor: true, restriction: media?.sabrRestrictedSuspected ? 'sabr_forced' : null },
     cliSpec: {
       skipDownload: mode === 'subtitle_only' || mode === 'cover_only',
       formatExpression: blind ? (tierCap ? `bv*[height<=${tierCap}]+ba/b` : 'bv*+ba/b') : [video?.formatId, ...auds.map((x) => x.formatId)].filter(Boolean).join('+') || null,

@@ -88,7 +88,7 @@ public static class PlanResolver
             SelectedCodecLabel: selectedVideo?.RawVideoCodec ?? (selectedVideo?.CodecFamily is { } vcf && vcf != VideoCodecFamily.Unknown ? vcf.ToString().ToLowerInvariant() : null),
             DynamicRange: selectedVideo?.DynamicRange);
 
-        // 2. Quality floor & <=720p restricted check
+        // 2. Quality floor and what YouTube holds back
         QualityCheckResult qualityCheck = EvaluateQualityCheck(media, intent, env, videoPlan, includeVideo, sabrPolicy, diagnostics, out string? qBlocked);
 
         // 3. Audio resolution
@@ -338,7 +338,7 @@ public static class PlanResolver
         AudioPlan audio = new(false, [], AudioSelectionStrategy.OriginalFirst, false, []);
         SubtitlePlan subs = CreateDisabledSubtitlePlan(intent.Subtitles);
         ClipPlan clip = new(false, null, null, null, null, false, false);
-        QualityCheckResult qc = new(null, null, null, true, false);
+        QualityCheckResult qc = new(null, null, null, true);
 
         List<PostProcessStepPlan> steps =
         [
@@ -393,7 +393,7 @@ public static class PlanResolver
         AudioPlan audio = new(false, [], AudioSelectionStrategy.OriginalFirst, false, []);
         CoverPlan cover = new(false, null, null, CoverOutputFormat.Original, false, false);
         ClipPlan clip = new(false, null, null, null, null, false, false);
-        QualityCheckResult qc = new(null, null, null, true, false);
+        QualityCheckResult qc = new(null, null, null, true);
 
         List<PostProcessStepPlan> steps = subs.Enabled
             ?
@@ -1156,39 +1156,11 @@ public static class PlanResolver
                     }));
             }
 
-            return new QualityCheckResult(videoPlan.TargetNominalTier, null, floor, PassedFloor: true, ShowRestricted720pBanner: false);
+            return new QualityCheckResult(videoPlan.TargetNominalTier, null, floor, PassedFloor: true);
         }
 
         int maxAvailable = media.MaxNominalVideoTier;
-        bool effectivePotReady = env.PotEnabled && env.PotReady;
-        bool hasRestrictionSignal = YouTubeSabrModule.HasSabrRestrictionSignal(media, env, sabrPolicy)
-            || media.HasMissingPotStreams
-            || !effectivePotReady;
-        bool restricted720 = includeVideo
-            && media.Summary.Platform == PlatformKind.Youtube
-            && maxAvailable is > 0 and <= 720
-            && hasRestrictionSignal;
-
-        if (restricted720)
-        {
-            string? suggested = !effectivePotReady
-                && (env.HasAccountCredential || !YouTubeSabrModule.IsPrimaryRestrictionFromAccountlessSabr(media, sabrPolicy))
-                ? "enable_pot"
-                : env.IsAnonymousMode && env.HasAccountCredential
-                    ? "exit_guest_mode"
-                    : !env.HasAccountCredential
-                        ? "login_youtube"
-                        : null;
-
-            diagnostics.Add(new PlanDiagnostic(
-                Code: "restricted_720p_hint",
-                Severity: PlanDiagnosticSeverity.Restricted,
-                Parameters: new Dictionary<string, string>
-                {
-                    ["maxTier"] = maxAvailable.ToString(CultureInfo.InvariantCulture),
-                },
-                SuggestedActionCode: suggested));
-        }
+        QualityRestrictionKind? restriction = includeVideo ? QualityRestriction.Check(media, intent.Video, env, sabrPolicy, diagnostics) : null;
 
         bool passedFloor = true;
         if (floor is int minFloor && maxAvailable > 0 && maxAvailable < minFloor)
@@ -1211,7 +1183,7 @@ public static class PlanResolver
             MaxAvailableNominalTier: maxAvailable > 0 ? maxAvailable : null,
             MinAcceptableFloorTier: floor,
             PassedFloor: passedFloor,
-            ShowRestricted720pBanner: restricted720);
+            Restriction: restriction);
     }
 
     private static IReadOnlyList<PostProcessStepPlan> BuildPostProcessSteps(
@@ -1493,7 +1465,7 @@ public static class PlanResolver
         SubtitlePlan emptySub = CreateDisabledSubtitlePlan(intent.Subtitles);
         CoverPlan emptyCover = new(false, null, null, CoverOutputFormat.Jpg, false, false);
         ClipPlan emptyClip = new(false, null, null, null, null, false, false);
-        QualityCheckResult qc = new(null, null, intent.MinAcceptableNominalTier, PassedFloor: false, ShowRestricted720pBanner: false);
+        QualityCheckResult qc = new(null, null, intent.MinAcceptableNominalTier, PassedFloor: false);
         YtDlpCliSpec emptyCli = new(false, null, [], null, false, false, null, null, false, false, [], false, null, false, null, false, true, true, null, false, null);
         PlanReceipt receipt = BuildReceipt(false, factsState, intent.DeliveryMode, emptyVideo, null, null, emptySub, emptyCover, emptyClip, diagnostics);
 

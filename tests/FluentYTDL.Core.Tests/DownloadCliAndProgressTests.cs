@@ -61,7 +61,10 @@ public sealed class DownloadCliAndProgressTests
         Assert.Contains("--cache-dir", dlArgs);
         Assert.Contains("--plugin-dirs", dlArgs);
         Assert.Contains("--js-runtimes", dlArgs);
-        Assert.Contains("youtube:player_client=default,web_safari", dlArgs);
+        // One argument: yt-dlp forgets an earlier "youtube:" when another one follows.
+        string youtube = Assert.Single(dlArgs, a => a.StartsWith("youtube:", StringComparison.Ordinal));
+        Assert.Contains("player_client=default,web_safari", youtube);
+        Assert.DoesNotContain("missing_pot", youtube);
         Assert.Contains("--write-subs", dlArgs);
         Assert.Contains("--embed-subs", dlArgs);
         Assert.DoesNotContain("--keep-subs", dlArgs);

@@ -649,7 +649,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         push('task.updated', next)
         return { accepted: true, updatedTask: next, deletedFiles: 0, errorMessage: null } satisfies TaskControlResponse as TRes
       }
-      if (req.action === 'resume' || req.action === 'retry') {
+      if (req.action === 'resume' || req.action === 'retry' || req.action === 'accept_quality') {
         const next: TaskRecord = {
           ...task,
           status: 'queued',

@@ -99,6 +99,12 @@ const zhCN = {
     checkNetwork: '检查代理与账号',
   },
 
+  qualityPause: {
+    title: '连续几个视频都拿不到高画质，已暂停新的下载',
+    body: '可以先更新 yt-dlp 或重新登录 YouTube，之后会自动继续并重试搁置的视频。',
+    resume: '继续下载',
+  },
+
   toolchainBanner: {
     title: '缺少下载所需组件',
     body: '请先在“组件与更新”中检查或导入：{tools}',
@@ -276,10 +282,10 @@ const zhCN = {
       pill: '画质',
       title: '画质',
       best: '最佳画质',
-      bestDesc: '视频能提供的最高画质',
+      bestDesc: '当前能获取到的最高画质',
       cap: '最高 {tier}',
       capCompactDesc: '最省空间',
-      fallbackHint: '视频达不到所选画质时，下载它能提供的最高画质。',
+      fallbackHint: '视频达不到所选画质时，下载当前能获取到的最高画质。',
     },
     aq: {
       pill: '音质',
@@ -529,6 +535,8 @@ const zhCN = {
     menuRedownload: '重新下载',
     menuCancel: '取消下载',
     menuLowerQuality: '降低画质重试',
+    acceptQuality: '下载现有画质',
+    badgeRestricted: '画质受限',
     menuReparse: '重新解析',
     menuReparseMultiHint: '一次只能重新解析一个任务',
     menuInspect: '检查媒体',
@@ -711,6 +719,8 @@ const zhCN = {
       defaultsGroup: '默认下载设置',
       presetCardTitle: '下载设置',
       presetCardDesc: '和“下载”页的下载设置面板相同，“按预设下载”和播放列表使用',
+      restrictedTitle: 'YouTube 不给高画质时',
+      restrictedDesc: '确认视频有更高画质、换了身份仍拿不到时怎么办。只是画质低、没有证据的视频照常下载',
       floorTitle: '画质过低时先问我',
       floorDesc: '实际可下载画质低于这个值时，暂停该任务并提示',
       floorNone: '不限制',
@@ -1071,6 +1081,8 @@ const zhCN = {
     ProxyModeKind: { off: '不使用', system: '跟随系统', http: 'HTTP', socks5: 'SOCKS5' },
     TaskDeletionPolicy: { always_ask: '每次询问', keep_files: '只移除记录', delete_files: '同时删除文件' },
     WindowCloseBehavior: { minimize_to_tray: '最小化到托盘', exit: '退出程序' },
+    QualityRestrictionKind: { missing_pot: '缺少验证令牌', sabr_forced: '只提供受限的播放格式' },
+    RestrictedQualityAction: { shelve: '先搁置，不下载', download: '下载能拿到的最高画质' },
     RouteIdentityKind: { guest: '不带 Cookie（访客）', account: '带 Cookie（账号）' },
     YtDlpChannelKind: { sabr: 'SABR 修复版', stable: '官方稳定版', nightly: '官方每夜版', master: '官方主线版' },
     AccountPlatformKind: { youtube: 'YouTube', x: 'X' },
@@ -1252,9 +1264,17 @@ const zhCN = {
       title: '将在下载前检查最低画质（{floorTier}p）',
       body: '如果视频最高画质低于 {floorTier}p，会先暂停并询问你。',
     },
-    restricted_720p_hint: {
-      title: '当前视频最高只能获取 {maxTier}p',
-      body: '登录 YouTube 账号或检查验证组件后通常可以解锁更高画质。',
+    quality_best_obtainable: {
+      title: '当前可获取的最高画质是 {maxTier}p',
+      body: '没有达到你选的 {wantedTier}p，会下载 {maxTier}p。',
+    },
+    quality_restricted_hint: {
+      title: '画质受限，目前只能拿到 {maxTier}p',
+      body: 'YouTube 还有更高画质，但这次没有给。下载前会自动换一种身份再试，仍拿不到就按“YouTube 不给高画质时”的设置处理。',
+    },
+    quality_restricted: {
+      title: '画质受限，已搁置',
+      body: 'YouTube 有更高画质但没有给，换身份也没拿到。更新 yt-dlp 或重新登录后会自动重试，也可以直接下载现有画质。',
     },
     subtitle_asr_deferred_until_facts: {
       title: '将在下载前匹配可用字幕',
@@ -1539,6 +1559,7 @@ const zhCN = {
   notify: {
     _fallback: { title: '系统通知', body: '' },
     task_completed: { title: '下载完成', body: '{title}', action: '打开文件' },
+    quality_shelved: { title: '有 {count} 个视频因画质受限被搁置', body: '更新 yt-dlp 或重新登录后会自动重试，也可以在任务里选择直接下载。', action: '查看' },
     task_attention_needed: { title: '有下载需要处理', body: '{title}', action: '查看' },
     task_failed: { title: '下载失败', body: '{title}', action: '查看' },
     tool_update_available: { title: '下载组件有新版本', body: '{tool} {version} 已发布，修复了部分视频无法下载的问题', action: '更新' },
@@ -1584,6 +1605,7 @@ const zhCN = {
     account_removed: '创建任务时使用的账号已被移除，重试会改用当前账号',
     paused_by_user: '已手动暂停',
     plan_blocked: '方案受限，需先调整',
+    quality_restricted: '画质受限，已搁置',
     resolving_facts: '正在获取视频流信息',
     switching_route: '换另一种身份重新解析',
     unhandled_exception: '执行时发生异常',
@@ -1672,6 +1694,7 @@ const zhCN = {
   },
 
   gatekeeperReason: {
+    quality_restricted: '连续多个视频拿不到高画质',
     rate_limited_429: '请求过于频繁，触发暂时冷却',
   },
 

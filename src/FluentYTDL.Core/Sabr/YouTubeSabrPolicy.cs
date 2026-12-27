@@ -26,6 +26,7 @@ public sealed record YouTubeSabrPolicy(
     string ForkRepository = "yt-dlp-sabr-fix",
     string SabrFallbackClients = "default,web_safari",
     string SabrWarningNeedle = "forcing SABR streaming",
+    string SabrExperimentNeedle = "SABR-only streaming experiment",
     string SabrProtocolName = "sabr")
 {
     public static YouTubeSabrPolicy ExperimentalDefault { get; } = new();
@@ -85,23 +86,18 @@ public static partial class YouTubeSabrModule
     }
 
     /// <summary>
-    /// Appends the temporary <c>youtube:player_client=default,web_safari</c> fallback argument
-    /// when the execution identity is flagged for SABR client fallback and the policy allows it.
+    /// The temporary <c>player_client=default,web_safari</c> option, or null unless the execution identity is
+    /// flagged for SABR client fallback and the policy allows it.
     /// </summary>
-    public static void ApplyClientFallbackArgs(
-        ICollection<string> args,
-        bool accountSabrOnly,
-        YouTubeSabrPolicy? policy = null)
+    public static string? ClientFallbackOption(bool accountSabrOnly, YouTubeSabrPolicy? policy = null)
     {
-        ArgumentNullException.ThrowIfNull(args);
         YouTubeSabrPolicy effective = policy ?? YouTubeSabrPolicy.ExperimentalDefault;
         if (!accountSabrOnly || !effective.Enabled || !effective.EnableWebSafariClientFallback)
         {
-            return;
+            return null;
         }
 
-        args.Add("--extractor-args");
-        args.Add($"youtube:player_client={effective.SabrFallbackClients}");
+        return $"player_client={effective.SabrFallbackClients}";
     }
 
     /// <summary>
@@ -112,7 +108,8 @@ public static partial class YouTubeSabrModule
         YouTubeSabrPolicy effective = policy ?? YouTubeSabrPolicy.ExperimentalDefault;
         return effective.Enabled
             && !string.IsNullOrEmpty(combinedOutput)
-            && combinedOutput.Contains(effective.SabrWarningNeedle, StringComparison.OrdinalIgnoreCase);
+            && (combinedOutput.Contains(effective.SabrWarningNeedle, StringComparison.OrdinalIgnoreCase)
+                || combinedOutput.Contains(effective.SabrExperimentNeedle, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -190,34 +187,11 @@ public static partial class YouTubeSabrModule
         return !IsSabrProtocol(protocol, effective) ? 1 : 0;
     }
 
-    /// <summary>
-    /// Returns whether active experimental SABR signals (<=360p SABR suspicion or account SABR flag)
-    /// contribute to the quality-restriction warning.
-    /// </summary>
-    public static bool HasSabrRestrictionSignal(
-        CanonicalMedia media,
-        RuntimeCapabilities env,
-        YouTubeSabrPolicy? policy = null)
+    /// <summary>Returns whether yt-dlp reported, for this video, that YouTube only offers SABR streams.</summary>
+    public static bool WasForcedToSabr(CanonicalMedia media, YouTubeSabrPolicy? policy = null)
     {
         ArgumentNullException.ThrowIfNull(media);
-        ArgumentNullException.ThrowIfNull(env);
-
-        YouTubeSabrPolicy effective = policy ?? YouTubeSabrPolicy.ExperimentalDefault;
-        return effective.Enabled && (media.SabrRestrictedSuspected || env.AccountSabrRestricted);
-    }
-
-    /// <summary>
-    /// Returns whether the primary quality-restriction cause should be attributed to missing
-    /// account credentials interacting with SABR suspicion rather than an unready PO Token provider.
-    /// </summary>
-    public static bool IsPrimaryRestrictionFromAccountlessSabr(
-        CanonicalMedia media,
-        YouTubeSabrPolicy? policy = null)
-    {
-        ArgumentNullException.ThrowIfNull(media);
-
-        YouTubeSabrPolicy effective = policy ?? YouTubeSabrPolicy.ExperimentalDefault;
-        return effective.Enabled && media.SabrRestrictedSuspected;
+        return (policy ?? YouTubeSabrPolicy.ExperimentalDefault).Enabled && media.SabrRestrictedSuspected;
     }
 
     /// <summary>

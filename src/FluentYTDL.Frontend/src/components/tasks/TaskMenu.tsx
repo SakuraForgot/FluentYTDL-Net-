@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { ArrowDown, Bug, Copy, FileSearch2, FolderOpen, RotateCw, SlidersHorizontal, Trash2, XCircle } from 'lucide-react'
+import { ArrowDown, Bug, Copy, Download, FileSearch2, FolderOpen, RotateCw, SlidersHorizontal, Trash2, XCircle } from 'lucide-react'
 import {
   AppDropdownMenu,
   AppDropdownMenuContent,
@@ -8,11 +8,11 @@ import {
   AppDropdownMenuTrigger,
 } from '@/components/facade'
 import { useI18n } from '@/i18n'
-import { isTaskFileMissing, taskPrimaryArtifact } from '@/presentation/tasks'
+import { isShelvedForQuality, isTaskFileMissing, taskPrimaryArtifact } from '@/presentation/tasks'
 import { useAppStore } from '@/stores/useAppStore'
 import { isTaskActiveStatus, useTasksStore } from '@/stores/useTasksStore'
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
-import { copyTaskLink, deleteTaskWithFiles, exportTaskReport, removeTaskRecord } from './taskActions'
+import { acceptTaskQuality, copyTaskLink, deleteTaskWithFiles, exportTaskReport, removeTaskRecord } from './taskActions'
 
 export interface TaskMenuTarget {
   taskId: string
@@ -74,7 +74,13 @@ export function TaskMenu({ target, onClose }: { target: TaskMenuTarget; onClose:
             {t('tasks.menuCancel')}
           </AppDropdownMenuItem>
         )}
-        {attention && (
+        {isShelvedForQuality(task) && (
+          <AppDropdownMenuItem onSelect={() => void acceptTaskQuality(task)}>
+            <Download className={icon} />
+            {t('tasks.acceptQuality')}
+          </AppDropdownMenuItem>
+        )}
+        {attention && !isShelvedForQuality(task) && (
           <AppDropdownMenuItem onSelect={() => void retryLowerQuality(task)}>
             <ArrowDown className={icon} />
             {t('tasks.menuLowerQuality')}

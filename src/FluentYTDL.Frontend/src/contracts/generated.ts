@@ -61,6 +61,8 @@ export type PlanDiagnosticSeverity = 'info' | 'warning' | 'restricted' | 'blocke
 
 export type PlanFactsState = 'resolved_from_canonical' | 'deferred_blind_preset';
 
+export type QualityRestrictionKind = 'missing_pot' | 'sabr_forced';
+
 export type RouteIdentityKind = 'guest' | 'account';
 
 export type SubtitleOutputFormat = 'srt' | 'ass' | 'vtt' | 'lrc' | 'original';
@@ -96,6 +98,8 @@ export type GlassTempoKind = 'default' | 'quick';
 export type NavLayoutKind = 'bottom_dock' | 'left_rail';
 
 export type ProxyModeKind = 'off' | 'system' | 'http' | 'socks5';
+
+export type RestrictedQualityAction = 'shelve' | 'download';
 
 export type TaskDeletionPolicy = 'always_ask' | 'keep_files' | 'delete_files';
 
@@ -839,6 +843,7 @@ export interface CanonicalMedia {
   readonly resolvedAsGuest: boolean;
   readonly hasMissingPotStreams: boolean;
   readonly ytDlpCore: YtDlpChannelKind | null;
+  readonly missingPotVideoTier: number | null;
 }
 
 export interface MediaInspectionReport {
@@ -1012,6 +1017,7 @@ export interface EffectiveIntent {
   readonly accountProfileId: string | null;
   readonly route: TaskRoutePlan | null;
   readonly ytDlpCore: YtDlpChannelKind | null;
+  readonly acceptRestrictedQuality: boolean;
 }
 
 export interface ExecutionPlan {
@@ -1105,7 +1111,7 @@ export interface QualityCheckResult {
   readonly maxAvailableNominalTier: number | null;
   readonly minAcceptableFloorTier: number | null;
   readonly passedFloor: boolean;
-  readonly showRestricted720pBanner: boolean;
+  readonly restriction: QualityRestrictionKind | null;
 }
 
 export interface RuntimeCapabilities {
@@ -1243,6 +1249,7 @@ export interface AppSettings {
   readonly accountCore: YtDlpChannelKind | null;
   readonly firstRoute: RouteIdentityKind;
   readonly switchRouteOnFailure: boolean;
+  readonly restrictedQuality: RestrictedQualityAction;
 }
 
 export interface CustomArgsValidationResult {
@@ -1432,8 +1439,9 @@ export const PLAN_DIAGNOSTIC_CODES = [
   'no_video_streams_available',
   'quality_below_floor',
   'quality_below_floor_blocked',
+  'quality_best_obtainable',
   'quality_floor_deferred_until_facts',
-  'restricted_720p_hint',
+  'quality_restricted_hint',
   'subtitle_asr_deferred_until_facts',
   'subtitle_auto_translated_pot_off_429_risk',
   'subtitle_delivery_target_unset',
@@ -1557,6 +1565,7 @@ export const FIX_ACTION_CODES = [
 export type FixActionCode = (typeof FIX_ACTION_CODES)[number];
 
 export const NOTIFICATION_CODES = [
+  'quality_shelved',
   'task_attention_needed',
   'task_completed',
   'task_failed',
@@ -1604,6 +1613,7 @@ export const TASK_STATUS_DETAIL_CODES = [
   'interrupted_during_postprocess',
   'paused_by_user',
   'plan_blocked',
+  'quality_restricted',
   'resolving_facts',
   'switching_route',
   'unhandled_exception',
@@ -1663,6 +1673,7 @@ export const PLAYLIST_STREAM_ERROR_CODES = [
 export type PlaylistStreamErrorCode = (typeof PLAYLIST_STREAM_ERROR_CODES)[number];
 
 export const GATEKEEPER_REASON_CODES = [
+  'quality_restricted',
   'rate_limited_429',
 ] as const;
 export type GatekeeperReasonCode = (typeof GATEKEEPER_REASON_CODES)[number];
@@ -1724,8 +1735,9 @@ export const PLAN_DIAGNOSTIC_PARAMETERS: Readonly<Record<string, readonly string
   'no_video_streams_available': [],
   'quality_below_floor': [],
   'quality_below_floor_blocked': ['floorTier', 'maxAvailableTier'],
+  'quality_best_obtainable': ['maxTier', 'wantedTier'],
   'quality_floor_deferred_until_facts': ['floorTier'],
-  'restricted_720p_hint': ['maxTier'],
+  'quality_restricted_hint': ['maxTier'],
   'subtitle_asr_deferred_until_facts': [],
   'subtitle_auto_translated_pot_off_429_risk': [],
   'subtitle_delivery_target_unset': [],
@@ -1734,6 +1746,7 @@ export const PLAN_DIAGNOSTIC_PARAMETERS: Readonly<Record<string, readonly string
 };
 
 export const NOTIFICATION_PARAMETERS: Readonly<Record<string, readonly string[]>> = {
+  'quality_shelved': ['count'],
   'task_attention_needed': ['detail', 'taskId', 'title'],
   'task_completed': ['detail', 'taskId', 'title'],
   'task_failed': ['detail', 'taskId', 'title'],

@@ -53,6 +53,21 @@ public sealed class RouteAttempts
         return false;
     }
 
+    /// <summary>Goes back to a route that did better than the ones tried after it.</summary>
+    public void SettleOn(RouteStep step)
+    {
+        for (int i = _index; i >= 0; i--)
+        {
+            if (ReferenceEquals(_steps[i], step))
+            {
+                _index = i;
+                return;
+            }
+        }
+
+        throw new ArgumentException("Not one of the routes already tried.", nameof(step));
+    }
+
     /// <summary>The failure to show once no route is left. Lists the reason of each route when there were several.</summary>
     public DiagnosisResult Explain()
     {

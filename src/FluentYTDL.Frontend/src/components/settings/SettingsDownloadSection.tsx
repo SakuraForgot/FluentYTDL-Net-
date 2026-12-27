@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, FileText, Film, Folder, ListChecks, SlidersHorizontal, Sparkles, TriangleAlert } from 'lucide-react'
+import { Download, FileText, Film, Folder, Gauge, ListChecks, SlidersHorizontal, Sparkles, TriangleAlert } from 'lucide-react'
 import type {
   BlindPlaylistExpandPolicy,
   PickFileSystemRequest,
@@ -224,6 +224,22 @@ export function SettingsDownloadSection() {
             />
           }
         />
+
+        <AppSettingCard
+          icon={<Gauge className="size-4" />}
+          title={t('settings.download.restrictedTitle')}
+          description={t('settings.download.restrictedDesc')}
+          saved={savedCard === 'restricted'}
+          error={cardErrors.restricted}
+        >
+          <AppSelect
+            hideLabel
+            label={t('settings.download.restrictedTitle')}
+            options={(['shelve', 'download'] as const).map((v) => ({ value: v, label: enumLabel('RestrictedQualityAction', v) }))}
+            value={settings.restrictedQuality}
+            onChange={(v) => void commitCard('restricted', (d) => ({ ...d, restrictedQuality: v }))}
+          />
+        </AppSettingCard>
 
         <AppSettingCard
           icon={<TriangleAlert className="size-4" />}

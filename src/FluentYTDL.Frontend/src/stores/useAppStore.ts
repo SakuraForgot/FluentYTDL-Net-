@@ -152,7 +152,8 @@ function stopRateLimitTimer(): void {
 
 function syncRateLimitWatcher(gatekeeper: GatekeeperStatusDto): void {
   stopRateLimitTimer()
-  if (!gatekeeper.pausedByRateLimit) {
+  // Only YouTube's rate limit passes with time.
+  if (!gatekeeper.pausedByRateLimit || gatekeeper.reasonCode === 'quality_restricted') {
     useAppStore.setState({ rateLimitRemainingSec: 0, rateLimitDismissedForTrip: null })
     return
   }

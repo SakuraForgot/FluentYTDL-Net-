@@ -236,6 +236,7 @@ public sealed record MediaSummary(
     int? PlaylistIndex,
     string? AvailabilityCode);
 
+/// <param name="MissingPotVideoTier">The best tier YouTube has but did not hand out, because a verification token was missing.</param>
 public sealed record CanonicalMedia(
     MediaSummary Summary,
     string? OriginalLanguage,
@@ -250,4 +251,5 @@ public sealed record CanonicalMedia(
     string AccountScopeKey,
     bool ResolvedAsGuest = false,
     bool HasMissingPotStreams = false,
-    YtDlpChannelKind? YtDlpCore = null);
+    YtDlpChannelKind? YtDlpCore = null,
+    int? MissingPotVideoTier = null);

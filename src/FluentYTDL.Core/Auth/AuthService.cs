@@ -332,6 +332,9 @@ public sealed class AuthService
             && (c.ExpiresUnixSeconds <= 0 || c.ExpiresUnixSeconds >= nowUnix));
     }
 
+    /// <summary>The user signed in, imported cookies or chose another account. Not raised when a session is renewed in the background.</summary>
+    public event Action<AccountPlatformKind>? AccountReady;
+
     public async Task<CookieImportResult> SaveCapturedCookiesAsync(
         AccountPlatformKind platform,
         string label,
@@ -395,6 +398,7 @@ public sealed class AuthService
             },
             ct).ConfigureAwait(false);
 
+        AccountReady?.Invoke(platform);
         string? obsolete = target?.BrowserProfileName;
         return new BrowserSignInResult(
             saved,
@@ -540,7 +544,13 @@ public sealed class AuthService
         }
 
         string formatted = FormatNetscapeCookies(parsed);
-        return await EncryptAndPersistAsync(platform, label, formatted, parsed.Count, existingProfileId, ct).ConfigureAwait(false);
+        CookieImportResult saved = await EncryptAndPersistAsync(platform, label, formatted, parsed.Count, existingProfileId, ct).ConfigureAwait(false);
+        if (saved.Success)
+        {
+            AccountReady?.Invoke(platform);
+        }
+
+        return saved;
     }
 
     public async Task<AccountAuthStatus> GetAuthStatusAsync(AccountPlatformKind platform, CancellationToken ct = default)
@@ -626,6 +636,8 @@ public sealed class AuthService
         {
             await _pot.InvalidateCachesAsync(ct).ConfigureAwait(false);
         }
+
+        AccountReady?.Invoke(platform);
     }
 
     public async Task<ResolvedExecutionAuth> ResolveExecutionAuthAsync(

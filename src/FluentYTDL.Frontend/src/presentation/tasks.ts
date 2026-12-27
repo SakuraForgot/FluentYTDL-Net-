@@ -3,6 +3,7 @@ import type {
   DeliveryMode,
   DynamicRangeKind,
   ExecutionPlan,
+  QualityCheckResult,
   TaskPostProcessKind,
   TaskRecord,
   VideoCodecFamily,
@@ -65,6 +66,7 @@ export function taskPlanBadges(task: TaskRecord): QualityBadgeSpec[] {
           selectedCodecLabel?: string | null
           dynamicRange?: DynamicRangeKind | null
         }
+        qualityCheck?: Partial<QualityCheckResult>
       }
       if (plan.deliveryMode === 'audio_only') {
         out.push({ key: 'mode', text: t('enum.DeliveryMode.audio_only'), tone: 'green' })
@@ -80,6 +82,7 @@ export function taskPlanBadges(task: TaskRecord): QualityBadgeSpec[] {
         if (dr) out.push(dr)
         const vc = videoCodecBadge(normalizeVideoCodecLabel(plan.video.selectedCodecLabel))
         if (vc) out.push(vc)
+        if (plan.qualityCheck?.restriction) out.push({ key: 'restricted', text: t('tasks.badgeRestricted'), tone: 'orange' })
       }
       if (planBadgeCache.size >= MAX_PARSE_CACHE) planBadgeCache.clear()
       planBadgeCache.set(task.executionPlanJson, out)
@@ -364,6 +367,11 @@ export function presentTaskStatus(task: TaskRecord, queuePosition = 0): string {
       return t('tasks.statusFailed', { summary: prob?.what ?? t('enum.TaskStatusKind.failed') })
     }
   }
+}
+
+/** Put aside because YouTube holds back a better picture; the user may take the available one. */
+export function isShelvedForQuality(task: TaskRecord): boolean {
+  return task.status === 'attention_needed' && task.statusDetailCode === 'quality_restricted'
 }
 
 export function presentStatusDetail(code: string | null | undefined): string | null {

@@ -88,6 +88,7 @@ internal sealed class AppHostController : IAsyncDisposable
         Sessions.Changed += platform => _ = PushAccountsAsync(platform);
         Toolchain.DownloadProgressChanged += OnToolDownloadProgressChanged;
         Downloads.TaskUpdated += OnDownloadTaskUpdated;
+        Downloads.TasksShelved += OnTasksShelved;
         Observability.EntryLogged += OnObservabilityEntryLogged;
         Gatekeeper.StatusChanged += OnGatekeeperStatusChanged;
 
@@ -853,8 +854,10 @@ internal sealed class AppHostController : IAsyncDisposable
                 return Ok(req.RequestId, new TaskControlResponse(ok, latest, ErrorMessage: error), AppJsonContext.Default.TaskControlResponse);
             }
             case "retry":
+            case "accept_quality":
             {
-                (bool ok, TaskRecord? latest, string? error) = await Downloads.RetryTaskAsync(body.TaskId, ct).ConfigureAwait(false);
+                (bool ok, TaskRecord? latest, string? error) = await Downloads.RetryTaskAsync(
+                    body.TaskId, ct, acceptRestrictedQuality: body.Action == "accept_quality").ConfigureAwait(false);
                 latest ??= await Database.GetTaskAsync(body.TaskId, ct).ConfigureAwait(false);
                 return Ok(req.RequestId, new TaskControlResponse(ok, latest, ErrorMessage: error), AppJsonContext.Default.TaskControlResponse);
             }
@@ -1352,7 +1355,10 @@ internal sealed class AppHostController : IAsyncDisposable
         _lastTaskPushMs[task.Id] = now;
         BroadcastTaskSnapshot(task, forceImmediate: statusChanged || telemetryRecovered);
 
-        if (statusChanged && task.Status is TaskStatusKind.Completed or TaskStatusKind.Failed or TaskStatusKind.AttentionNeeded)
+        // Tasks put aside for their quality are reported once, when the queue is done.
+        if (statusChanged
+            && task.StatusDetailCode != ContractCodeCatalog.QualityRestricted
+            && task.Status is TaskStatusKind.Completed or TaskStatusKind.Failed or TaskStatusKind.AttentionNeeded)
         {
             string severity = task.Status == TaskStatusKind.Completed ? "info" : "warning";
             string code = task.Status switch
@@ -1368,19 +1374,26 @@ internal sealed class AppHostController : IAsyncDisposable
                 [ContractCodeCatalog.Notifications.ParamDetail] = task.StatusDetailCode ?? string.Empty,
             };
 
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await Database.AddNotificationAsync(severity, code, parms, _disposeCts.Token).ConfigureAwait(false);
-                    IReadOnlyList<NotificationRecord> list = await Database.ListNotificationsAsync(80, _disposeCts.Token).ConfigureAwait(false);
-                    BroadcastPush("notifications.updated", list, AppJsonContext.Default.IReadOnlyListNotificationRecord);
-                }
-                catch
-                {
-                    // Non-critical notification failure.
-                }
-            }, _disposeCts.Token);
+            _ = AddNotificationAsync(severity, code, parms);
+        }
+    }
+
+    private void OnTasksShelved(int count) => _ = AddNotificationAsync(
+        "warning",
+        ContractCodeCatalog.Notifications.QualityShelved,
+        new Dictionary<string, string> { [ContractCodeCatalog.Notifications.ParamCount] = count.ToString(CultureInfo.InvariantCulture) });
+
+    private async Task AddNotificationAsync(string severity, string code, Dictionary<string, string> parameters)
+    {
+        try
+        {
+            await Database.AddNotificationAsync(severity, code, parameters, _disposeCts.Token).ConfigureAwait(false);
+            IReadOnlyList<NotificationRecord> list = await Database.ListNotificationsAsync(80, _disposeCts.Token).ConfigureAwait(false);
+            BroadcastPush("notifications.updated", list, AppJsonContext.Default.IReadOnlyListNotificationRecord);
+        }
+        catch
+        {
+            // Non-critical notification failure.
         }
     }
 
@@ -1584,6 +1597,7 @@ internal sealed class AppHostController : IAsyncDisposable
         Sessions.Dispose();
 
         Downloads.TaskUpdated -= OnDownloadTaskUpdated;
+        Downloads.TasksShelved -= OnTasksShelved;
         Observability.EntryLogged -= OnObservabilityEntryLogged;
         Gatekeeper.StatusChanged -= OnGatekeeperStatusChanged;
 

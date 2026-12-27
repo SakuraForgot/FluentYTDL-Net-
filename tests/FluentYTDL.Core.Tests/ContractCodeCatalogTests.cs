@@ -153,6 +153,8 @@ public sealed partial class ContractCodeCatalogTests
         details.UnionWith(Captures(engine, @"BlockedReasonCode\s*\?\?\s*""([^""]+)"""));
         Assert.Contains("$\"degraded:{", engine);
         details.Add(ContractCodeCatalog.DegradedStatusDetailPrefix);
+        Assert.Contains("ContractCodeCatalog.QualityRestricted)", engine);
+        details.Add(ContractCodeCatalog.QualityRestricted);
         details.UnionWith(Captures(ReadSource("FluentYTDL.Core", "Storage", "SqliteDatabase.cs"), @"THEN '([a-z_]+)'"));
         details.UnionWith(Captures(ReadSource("FluentYTDL.Core", "Storage", "LegacyMigrationService.cs"), @"StatusDetailCode:\s*""([^""]+)"""));
         Assert.Equal(ContractCodeCatalog.TaskStatusDetailCodes.ToHashSet(), details);

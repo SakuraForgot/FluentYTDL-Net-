@@ -42,6 +42,7 @@ public sealed class DownloadEngine : IAsyncDisposable
     private readonly TaskStateWriter _state;
     private readonly TaskPlanPreparer _planPreparer;
     private readonly YtDlpDownloadRun _ytDlpRun;
+    private readonly QualityShelf _shelf;
 
     private readonly DynamicConcurrencyLimiter _concurrencyLimiter;
     private readonly SemaphoreSlim _preciseClipMutex = new(1, 1);
@@ -77,8 +78,17 @@ public sealed class DownloadEngine : IAsyncDisposable
         _activity = activity;
         _state = new TaskStateWriter(db, record => TaskUpdated?.Invoke(record));
         Routes = new RouteRunner(settings, auth, extractor, observability);
+        _shelf = new QualityShelf(db, gatekeeper, observability, (id, ct) => RetryTaskAsync(id, ct));
         toolchain.YtDlpCoreInstalled += Routes.ForgetWhatWorked;
-        _planPreparer = new TaskPlanPreparer(auth, Routes, pot, observability, _state);
+        toolchain.YtDlpCoreInstalled += () => _ = _shelf.RetryAllAsync("a yt-dlp core was installed", _shutdownCts.Token);
+        auth.AccountReady += platform =>
+        {
+            if (platform == AccountPlatformKind.YouTube)
+            {
+                _ = _shelf.RetryAllAsync("the account changed", _shutdownCts.Token);
+            }
+        };
+        _planPreparer = new TaskPlanPreparer(auth, Routes, pot, observability, _state, _shelf, HasPendingWork);
         _ytDlpRun = new YtDlpDownloadRun(paths, auth, toolchain, pot, diagnostics, observability, gatekeeper, _state);
 
         int maxConcurrent = Math.Clamp(_settings.GetSnapshot().MaxConcurrentDownloads, 1, 6);
@@ -93,6 +103,9 @@ public sealed class DownloadEngine : IAsyncDisposable
     public RouteRunner Routes { get; }
 
     public event Action<TaskRecord>? TaskUpdated;
+
+    /// <summary>The queue is done, and this many of its tasks wait because YouTube held back a better picture.</summary>
+    public event Action<int>? TasksShelved;
 
     internal YtDlpRunner? DownloadRunnerOverride { get; set; }
 
@@ -516,9 +529,11 @@ public sealed class DownloadEngine : IAsyncDisposable
             ct).ConfigureAwait(false);
     }
 
+    /// <param name="acceptRestrictedQuality">Download it with the best quality there is, even if YouTube holds back a better one.</param>
     public async Task<(bool Accepted, TaskRecord? UpdatedTask, string? ErrorMessage)> RetryTaskAsync(
         string taskId,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool acceptRestrictedQuality = false)
     {
         await AbortActiveOrPendingAsync(taskId, suppressPersistence: false, ct).ConfigureAwait(false);
 
@@ -540,7 +555,8 @@ public sealed class DownloadEngine : IAsyncDisposable
             resetProgress: true,
             forceClearGuestOverride: true,
             isResume: false,
-            ct).ConfigureAwait(false);
+            ct,
+            acceptRestrictedQuality).ConfigureAwait(false);
     }
 
     public async Task<(bool Accepted, TaskRecord? UpdatedTask)> CancelTaskAsync(
@@ -705,7 +721,8 @@ public sealed class DownloadEngine : IAsyncDisposable
         bool resetProgress,
         bool forceClearGuestOverride,
         bool isResume,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool acceptRestrictedQuality = false)
     {
         EffectiveIntent? intent = null;
         try
@@ -725,7 +742,12 @@ public sealed class DownloadEngine : IAsyncDisposable
         if (forceClearGuestOverride)
         {
             // The route settings stay those the task was created with; only what the failed run picked is undone.
-            intent = intent with { ForceGuestMode = null, YtDlpCore = null };
+            intent = intent with
+            {
+                ForceGuestMode = null,
+                YtDlpCore = null,
+                AcceptRestrictedQuality = intent.AcceptRestrictedQuality || acceptRestrictedQuality,
+            };
         }
 
         ParsedUrlTarget target = UrlTargetParser.ParseSingle(existing.Url);
@@ -766,9 +788,20 @@ public sealed class DownloadEngine : IAsyncDisposable
         await _db.UpsertTaskAsync(queued, ct).ConfigureAwait(false);
         _state.Notify(queued);
 
-        var work = new QueuedDownloadWork(target, intent, queued, Media: null, Plan: null, IsResume: isResume);
+        var work = new QueuedDownloadWork(target, intent, queued, Media: null, Plan: null, IsResume: isResume)
+        {
+            ReadAgain = existing.StatusDetailCode == ContractCodeCatalog.QualityRestricted,
+        };
         EnqueuePendingWork(work);
         return (true, queued, null);
+    }
+
+    private bool HasPendingWork()
+    {
+        lock (_lifecycleLock)
+        {
+            return _pendingQueue.Count > 0;
+        }
     }
 
     private void EnqueuePendingWork(QueuedDownloadWork work)
@@ -982,6 +1015,10 @@ public sealed class DownloadEngine : IAsyncDisposable
             if (_activeTasks.IsEmpty)
             {
                 _ = TempOrphanCleaner.CleanOrphans(_paths);
+                if (!HasPendingWork() && _shelf.TakeCount() is > 0 and int shelved)
+                {
+                    TasksShelved?.Invoke(shelved);
+                }
             }
 
             exec.MarkFinished();

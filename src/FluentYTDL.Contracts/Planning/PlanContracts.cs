@@ -142,12 +142,26 @@ public sealed record ClipPlan(
     bool ForceKeyframesAtCuts,
     bool RequiresGlobalPreciseSlot);
 
+/// <summary>What proves that YouTube holds back a better picture than the one that can be downloaded.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<QualityRestrictionKind>))]
+public enum QualityRestrictionKind
+{
+    /// <summary>yt-dlp listed better formats that need a verification token it did not get.</summary>
+    [JsonStringEnumMemberName("missing_pot")]
+    MissingPot,
+
+    /// <summary>yt-dlp reported that YouTube only offers SABR streams.</summary>
+    [JsonStringEnumMemberName("sabr_forced")]
+    SabrForced,
+}
+
+/// <param name="Restriction">Set when a better picture was asked for and is provably held back. A low quality alone is no proof.</param>
 public sealed record QualityCheckResult(
     int? TargetNominalTier,
     int? MaxAvailableNominalTier,
     int? MinAcceptableFloorTier,
     bool PassedFloor,
-    bool ShowRestricted720pBanner);
+    QualityRestrictionKind? Restriction = null);
 
 public sealed record YtDlpCliSpec(
     bool SkipDownload,

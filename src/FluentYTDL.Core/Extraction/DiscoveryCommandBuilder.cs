@@ -79,20 +79,14 @@ public static class DiscoveryCommandBuilder
                 args.Add($"deno:{AppPaths.StripExtendedLengthPrefix(denoExe)}");
             }
 
-            if (settings.PotEnabled && potReady && toolchain.IsPotUsable(potServerVersion))
-            {
-                args.Add("--plugin-dirs");
-                args.Add(AppPaths.StripExtendedLengthPrefix(toolchain.GetPotPluginDir()));
-                args.Add("--extractor-args");
-                args.Add($"youtubepot-bgutilhttp:base_url={potBaseUrl}");
-            }
-            else
-            {
-                args.Add("--extractor-args");
-                args.Add("youtube:fetch_pot=never");
-            }
-
-            YouTubeSabrModule.ApplyClientFallbackArgs(args, accountSabrOnly, sabrPolicy);
+            YouTubeExtractorArgs.Apply(
+                args,
+                toolchain,
+                potBaseUrl,
+                potUsable: settings.PotEnabled && potReady && toolchain.IsPotUsable(potServerVersion),
+                accountSabrOnly,
+                sabrPolicy,
+                listUnavailableFormats: !isPlaylistFlat);
 
             if (skipPlaylistAuthCheck)
             {

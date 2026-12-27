@@ -105,6 +105,7 @@ export const AURORA: CanonicalMedia = {
   accountScopeKey: 'main',
   resolvedAsGuest: false,
   hasMissingPotStreams: false,
+  missingPotVideoTier: null,
   ytDlpCore: 'stable',
 }
 
@@ -153,6 +154,7 @@ export function defaultSettings(): AppSettings {
     guestCore: null,
     accountCore: null,
     firstRoute: 'guest',
+    restrictedQuality: 'shelve',
     switchRouteOnFailure: true,
     appUpdateChannel: 'stable',
     skippedAppVersion: null,
@@ -302,6 +304,7 @@ export function initialTasks(): TaskRecord[] {
       id: 'mbrqa03xxxx', title: 'Members-only Q&A from the Cabin', status: 'attention_needed', statusDetailCode: null, updatedAtMs: now - 2000,
       diagnosisJson: JSON.stringify({ code: 'members_only', category: 'auth', severity: 'fatal', component: 'yt-dlp', fixActionCode: 'extract_cookie', retry: { policy: 'after_fix', maxAttempts: 1, baseSeconds: 0 }, exitCode: 1, phase: 'extract', rulesVersion: 1, overrideTitle: null, overrideMessage: null, extraNoteCodes: [], events: [], routeFailures: [{ identity: 'guest', core: 'stable', code: 'members_only' }, { identity: 'account', core: 'stable', code: 'members_only' }], rawTail: 'ERROR: [youtube] Qx9Mmbr01Za: Join this channel to get access to members-only content like this video.' }),
     }),
+    task({ id: 'lofot08xxxx', title: 'Lofoten from Above', status: 'attention_needed', statusDetailCode: 'quality_restricted', updatedAtMs: now - 2500 }),
     task({
       id: 'reine04xxxx', title: 'Reine at Blue Hour', status: 'failed', statusDetailCode: null, updatedAtMs: now - 3000,
       diagnosisJson: JSON.stringify({ code: 'ytdlp_outdated', category: 'toolchain', severity: 'recoverable', component: 'yt-dlp', fixActionCode: 'update_component', retry: { policy: 'after_fix', maxAttempts: 1, baseSeconds: 0 }, exitCode: 1, phase: 'download', rulesVersion: 1, overrideTitle: null, overrideMessage: null, extraNoteCodes: ['companion_ytdlp_outdated'], events: [], rawTail: 'yt-dlp 2026.10.24\nERROR: [youtube] Reine01: Requested format is not available. Use --list-formats for a list of available formats' }),
@@ -316,6 +319,7 @@ export function initialNotifications(): NotificationRecord[] {
   const now = Date.now()
   return [
     { id: 1, severity: 'warning', messageCode: 'task_attention_needed', parameters: { title: 'Members-only Q&A from the Cabin', taskId: 'mbrqa03xxxx' }, isRead: false, createdAtUtc: new Date(now - 20 * 60_000).toISOString() },
+    { id: 4, severity: 'warning', messageCode: 'quality_shelved', parameters: { count: '1' }, isRead: false, createdAtUtc: new Date(now - 60 * 60_000).toISOString() },
     { id: 2, severity: 'info', messageCode: 'tool_update_available', parameters: { tool: 'yt-dlp', version: '2026.11.12' }, isRead: false, createdAtUtc: new Date(now - 4 * 3600_000).toISOString() },
     { id: 3, severity: 'info', messageCode: 'task_completed', parameters: { title: 'Aurora Forecast Explained', taskId: 'aurfc05xxxx' }, isRead: true, createdAtUtc: new Date(now - 26 * 3600_000).toISOString() },
   ]

@@ -55,10 +55,12 @@ public static class ContractCodeCatalog
         public const string TaskCompleted = "task_completed";
         public const string TaskFailed = "task_failed";
         public const string TaskAttentionNeeded = "task_attention_needed";
+        public const string QualityShelved = "quality_shelved";
 
         public const string ParamTitle = "title";
         public const string ParamTaskId = "taskId";
         public const string ParamDetail = "detail";
+        public const string ParamCount = "count";
     }
 
     /// <summary>Host push topics (<c>HostPushEnvelope.Topic</c>) added alongside this catalog.</summary>
@@ -107,9 +109,10 @@ public static class ContractCodeCatalog
         ["invalid_clip_range"] = ["start", "end"],
         ["live_stream_not_supported"] = ["liveState"],
         ["no_video_streams_available"] = [],
+        ["quality_best_obtainable"] = ["maxTier", "wantedTier"],
         ["quality_below_floor_blocked"] = ["floorTier", "maxAvailableTier"],
         ["quality_floor_deferred_until_facts"] = ["floorTier"],
-        ["restricted_720p_hint"] = ["maxTier"],
+        ["quality_restricted_hint"] = ["maxTier"],
         ["subtitle_asr_deferred_until_facts"] = [],
         ["subtitle_auto_translated_pot_off_429_risk"] = [],
         ["subtitle_delivery_target_unset"] = [],
@@ -243,6 +246,7 @@ public static class ContractCodeCatalog
     /// <summary>Parameter names used by each <c>NotificationRecord.MessageCode</c>.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> NotificationParameters = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
+        [Notifications.QualityShelved] = SortedArray(Notifications.ParamCount),
         [Notifications.TaskAttentionNeeded] = SortedArray(Notifications.ParamTitle, Notifications.ParamTaskId, Notifications.ParamDetail),
         [Notifications.TaskCompleted] = SortedArray(Notifications.ParamTitle, Notifications.ParamTaskId, Notifications.ParamDetail),
         [Notifications.TaskFailed] = SortedArray(Notifications.ParamTitle, Notifications.ParamTaskId, Notifications.ParamDetail),
@@ -289,6 +293,12 @@ public static class ContractCodeCatalog
     public const string DegradedStatusDetailPrefix = "degraded";
 
     /// <summary>
+    /// The task waits because YouTube holds back a better picture. Also the reason of the download pause after
+    /// several such tasks in a row (<see cref="GatekeeperReasonCodes"/>).
+    /// </summary>
+    public const string QualityRestricted = "quality_restricted";
+
+    /// <summary>
     /// Task-specific <c>TaskRecord.StatusDetailCode</c> values. A status detail can additionally be any
     /// <see cref="PlanBlockedReasonCodes"/> value (plan blocked after resolving facts), any <see cref="DiagnosisCodes"/>
     /// value (extraction/download failed), or <c>degraded:{PostProcessWarningCode}[:{argument}]</c>.
@@ -305,6 +315,7 @@ public static class ContractCodeCatalog
         "interrupted_during_postprocess",
         "paused_by_user",
         "plan_blocked",
+        QualityRestricted,
         "resolving_facts",
         "switching_route",
         "unhandled_exception",
@@ -422,7 +433,7 @@ public static class ContractCodeCatalog
     public static readonly IReadOnlyList<string> PlaylistStreamErrorCodes = Sorted("cancelled");
 
     /// <summary><c>GatekeeperStatusDto.ReasonCode</c> values.</summary>
-    public static readonly IReadOnlyList<string> GatekeeperReasonCodes = Sorted("rate_limited_429");
+    public static readonly IReadOnlyList<string> GatekeeperReasonCodes = Sorted(QualityRestricted, "rate_limited_429");
 
     /// <summary><c>CookieImportResult.ErrorCode</c> values (AuthService).</summary>
     public static readonly IReadOnlyList<string> CookieImportErrorCodes = Sorted(

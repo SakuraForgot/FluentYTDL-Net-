@@ -116,7 +116,7 @@ public sealed class SabrModuleIsolationTests
             isPlaylistFlat: false,
             skipPlaylistAuthCheck: false,
             sabrPolicy: YouTubeSabrPolicy.Disabled);
-        Assert.DoesNotContain("youtube:player_client=default,web_safari", discoveryArgs);
+        Assert.DoesNotContain(discoveryArgs, a => a.Contains("player_client", StringComparison.Ordinal));
 
         CanonicalMedia media = LoadMedia("yt_ultrawide_hdr_multiaudio.json");
         EffectiveIntent intent = IntentCascade.Collapse(appSettings.DefaultPreset);
@@ -139,7 +139,7 @@ public sealed class SabrModuleIsolationTests
             accountSabrOnly: true,
             cookieRunfilePath: null,
             sabrPolicy: YouTubeSabrPolicy.Disabled);
-        Assert.DoesNotContain("youtube:player_client=default,web_safari", dlArgs);
+        Assert.DoesNotContain(dlArgs, a => a.Contains("player_client", StringComparison.Ordinal));
 
         const string prefixedLine = "1: {\"id\":\"abc\"}";
         Assert.Equal("{\"id\":\"abc\"}", YouTubeSabrModule.StripOutputLinePrefix(prefixedLine));
@@ -238,21 +238,21 @@ public sealed class SabrModuleIsolationTests
         var readyAnonWithSabrFlag = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: true, HasAccountCredential: false, PotReady: true);
 
         ExecutionPlan sabrBannerDefault = PlanResolver.ResolvePlan(sabrMarked720, defaultIntent, readyAnonWithSabrFlag, YouTubeSabrPolicy.ExperimentalDefault);
-        Assert.True(sabrBannerDefault.QualityCheck.ShowRestricted720pBanner);
-        Assert.Contains(sabrBannerDefault.Diagnostics, d => d.Code == "restricted_720p_hint" && d.SuggestedActionCode == "login_youtube");
+        Assert.Equal(QualityRestrictionKind.SabrForced, sabrBannerDefault.QualityCheck.Restriction);
+        Assert.Contains(sabrBannerDefault.Diagnostics, d => d.Code == "quality_restricted_hint" && d.SuggestedActionCode == "login_youtube");
 
         ExecutionPlan sabrBannerDisabled = PlanResolver.ResolvePlan(sabrMarked720, defaultIntent, readyAnonWithSabrFlag, YouTubeSabrPolicy.Disabled);
-        Assert.False(sabrBannerDisabled.QualityCheck.ShowRestricted720pBanner);
-        Assert.DoesNotContain(sabrBannerDisabled.Diagnostics, d => d.Code == "restricted_720p_hint");
+        Assert.Null(sabrBannerDisabled.QualityCheck.Restriction);
+        Assert.DoesNotContain(sabrBannerDisabled.Diagnostics, d => d.Code == "quality_restricted_hint");
 
-        CanonicalMedia missingPot720 = sabrMarked720 with { HasMissingPotStreams = true };
+        CanonicalMedia missingPot720 = sabrMarked720 with { HasMissingPotStreams = true, MissingPotVideoTier = 2160 };
         ExecutionPlan missingPotPlan = PlanResolver.ResolvePlan(
             missingPot720,
             defaultIntent,
             readyAnonWithSabrFlag with { PotReady = false },
             YouTubeSabrPolicy.Disabled);
-        Assert.True(missingPotPlan.QualityCheck.ShowRestricted720pBanner);
-        Assert.Contains(missingPotPlan.Diagnostics, d => d.Code == "restricted_720p_hint" && d.SuggestedActionCode == "enable_pot");
+        Assert.Equal(QualityRestrictionKind.MissingPot, missingPotPlan.QualityCheck.Restriction);
+        Assert.Contains(missingPotPlan.Diagnostics, d => d.Code == "quality_restricted_hint" && d.SuggestedActionCode == "enable_pot");
     }
 
     [Fact]

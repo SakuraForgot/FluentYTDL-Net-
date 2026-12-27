@@ -686,13 +686,19 @@ public sealed partial class ExtractionCoordinator
                 try
                 {
                     using JsonDocument doc = JsonDocument.Parse(candidate);
-                    CanonicalMedia mapped = CanonicalMediaMapper.MapCanonicalMedia(
+                    CanonicalMedia? mapped = MissingPotStreams.SetAside(CanonicalMediaMapper.MapCanonicalMedia(
                         doc.RootElement,
                         accountScopeKey,
                         DateTimeOffset.UtcNow,
                         target.Platform,
                         sabrSeen,
-                        resolvedAsGuest) with { YtDlpCore = core };
+                        resolvedAsGuest) with { YtDlpCore = core });
+                    if (mapped is null)
+                    {
+                        fullOutput = "ERROR: [youtube] Every format needs a PO Token that was not provided";
+                        return (null, sabrSeen, _diagnostics.Diagnose(1, fullOutput, phase: "parse", runtimeContext: diagCtx));
+                    }
+
                     _recordedGuestByFetchKey[BuildFetchGuestKey(mapped)] = resolvedAsGuest;
                     return (mapped, sabrSeen, null);
                 }

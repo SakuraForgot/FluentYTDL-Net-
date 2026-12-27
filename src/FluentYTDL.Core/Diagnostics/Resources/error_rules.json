@@ -12,6 +12,7 @@
       "fix": "enable_pot_provider",
       "patterns": [
         { "kind": "substr", "value": "forcing SABR streaming" },
+        { "kind": "substr", "value": "SABR-only streaming experiment" },
         { "kind": "substr", "value": "formats have been skipped as they are missing a url" }
       ]
     },

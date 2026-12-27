@@ -1,3 +1,4 @@
+using FluentYTDL.Contracts.Diagnostics;
 using FluentYTDL.Core.Settings;
 
 namespace FluentYTDL.Core.Extraction;
@@ -6,7 +7,8 @@ public sealed record GatekeeperStatus(bool PausedByRateLimit, string? ReasonCode
 
 /// <summary>
 /// Coordinates extraction concurrency slots and acts as a shared C+E valve that halts new
-/// dispatches when YouTube/X returns HTTP 429 until the user explicitly resumes or dismisses.
+/// dispatches when YouTube/X returns HTTP 429, or several videos in a row come with a restricted picture,
+/// until the user explicitly resumes or dismisses.
 /// </summary>
 public sealed class NetworkGatekeeper : IDisposable
 {
@@ -43,10 +45,16 @@ public sealed class NetworkGatekeeper : IDisposable
         {
             if (_status.PausedByRateLimit)
             {
-                return;
+                if (!PausedByQuality || reasonCode == _status.ReasonCode)
+                {
+                    return;
+                }
+            }
+            else
+            {
+                _resumeSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
 
-            _resumeSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _status = new GatekeeperStatus(true, reasonCode, DateTimeOffset.UtcNow);
             snapshot = _status;
         }
@@ -88,9 +96,16 @@ public sealed class NetworkGatekeeper : IDisposable
         await waitTask.WaitAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>A pause for the picture quality only holds back downloads: reading videos may be how the user finds out more.</summary>
+    public bool PausedByQuality => CurrentStatus is { PausedByRateLimit: true, ReasonCode: ContractCodeCatalog.QualityRestricted };
+
     public async Task<IDisposable> AcquireExtractionSlotAsync(CancellationToken ct = default)
     {
-        await WaitIfPausedAsync(ct).ConfigureAwait(false);
+        if (!PausedByQuality)
+        {
+            await WaitIfPausedAsync(ct).ConfigureAwait(false);
+        }
+
         await _extractionSlots.WaitAsync(ct).ConfigureAwait(false);
         return new SlotLease(_extractionSlots);
     }

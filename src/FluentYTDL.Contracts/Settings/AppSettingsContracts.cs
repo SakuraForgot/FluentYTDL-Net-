@@ -175,6 +175,17 @@ public sealed record CustomArgsValidationResult(
     string RedactedDiscoveryPreview,
     string RedactedDownloadPreview);
 
+/// <summary>What to do with a video when YouTube holds back a better picture and no other route gets it.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<RestrictedQualityAction>))]
+public enum RestrictedQualityAction
+{
+    [JsonStringEnumMemberName("shelve")]
+    Shelve,
+
+    [JsonStringEnumMemberName("download")]
+    Download,
+}
+
 public sealed record AppSettings(
     int SchemaVersion,
     AppLanguageMode Language,
@@ -216,7 +227,8 @@ public sealed record AppSettings(
     YtDlpChannelKind? GuestCore = null,
     YtDlpChannelKind? AccountCore = null,
     RouteIdentityKind FirstRoute = RouteIdentityKind.Guest,
-    bool SwitchRouteOnFailure = true)
+    bool SwitchRouteOnFailure = true,
+    RestrictedQualityAction RestrictedQuality = RestrictedQualityAction.Shelve)
 {
     public static AppSettings CreateDefault(string defaultOutputDirectory) => new(
         SchemaVersion: 1,

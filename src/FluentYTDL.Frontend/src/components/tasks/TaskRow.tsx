@@ -15,6 +15,7 @@ import { taskStreamBadge } from '@/presentation/badges'
 import { presentDiagnosis } from '@/presentation/diagnostics'
 import { formatClock } from '@/presentation/format'
 import {
+  isShelvedForQuality,
   isTaskFileMissing,
   presentTaskStatus,
   taskExtensionLabel,
@@ -24,7 +25,7 @@ import {
   taskThumbnailUrl,
 } from '@/presentation/tasks'
 import { isTaskActiveStatus, useTasksStore } from '@/stores/useTasksStore'
-import { applyTaskFix, exportTaskReport } from './taskActions'
+import { acceptTaskQuality, applyTaskFix, exportTaskReport } from './taskActions'
 import type { TaskMenuTarget } from './TaskMenu'
 import { TaskProgressDetail } from './TaskProgressDetail'
 
@@ -191,6 +192,11 @@ export const TaskRow = memo(function TaskRow({
             message={[`${t('tasks.suggestionLabel')}${problem.how}`, ...problem.notes].join(' ')}
             actions={
               <>
+                {isShelvedForQuality(task) && (
+                  <AppButton size="sm" variant="accent" onClick={() => void acceptTaskQuality(task)}>
+                    {t('tasks.acceptQuality')}
+                  </AppButton>
+                )}
                 {problem.primaryFixCode && problem.primaryFixLabel && (
                   <AppButton size="sm" variant="accent" onClick={() => void applyTaskFix(task, problem.primaryFixCode!)}>
                     {problem.primaryFixLabel}

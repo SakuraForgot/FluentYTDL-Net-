@@ -462,7 +462,9 @@ public sealed record EffectiveIntent(
     bool? ForceGuestMode = null,
     string? AccountProfileId = null,
     TaskRoutePlan? Route = null,
-    YtDlpChannelKind? YtDlpCore = null);
+    YtDlpChannelKind? YtDlpCore = null,
+    // The user chose to download this task although YouTube holds back a better picture.
+    bool AcceptRestrictedQuality = false);
 
 public sealed record RuntimeCapabilities(
     bool PotEnabled,

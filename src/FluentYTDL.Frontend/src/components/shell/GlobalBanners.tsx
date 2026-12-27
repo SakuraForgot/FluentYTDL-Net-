@@ -46,12 +46,14 @@ export function GlobalBanners() {
     [tools],
   )
 
+  const pausedByQuality = gatekeeper.reasonCode === 'quality_restricted'
   const rateLimitMsg = useMemo(() => {
+    if (pausedByQuality) return t('qualityPause.body')
     if (rateLimitRemainingSec > 0) {
       return t('rateLimit.bodyWithTimer', { time: formatRemaining(rateLimitRemainingSec) })
     }
     return t('rateLimit.bodyPaused')
-  }, [rateLimitRemainingSec, t])
+  }, [pausedByQuality, rateLimitRemainingSec, t])
 
   function handleClipboardQuick() {
     if (!clipboardPrompt) return
@@ -73,13 +75,13 @@ export function GlobalBanners() {
       {showRateLimit && (
         <AppInfoBar
           tone="caution"
-          title={t('rateLimit.title')}
+          title={t(pausedByQuality ? 'qualityPause.title' : 'rateLimit.title')}
           message={rateLimitMsg}
           dismissible
           onDismiss={dismissRateLimitBanner}
           actions={
             <AppButton size="sm" variant="accent" onClick={() => void resumeGatekeeper()}>
-              {t('rateLimit.tryOne')}
+              {t(pausedByQuality ? 'qualityPause.resume' : 'rateLimit.tryOne')}
             </AppButton>
           }
         />

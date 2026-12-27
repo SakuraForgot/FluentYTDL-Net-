@@ -55,6 +55,11 @@ export async function applyTaskFix(task: TaskRecord, fixCode: string) {
   }
 }
 
+export async function acceptTaskQuality(task: TaskRecord) {
+  const res = await useTasksStore.getState().controlTask(task.id, 'accept_quality')
+  if (res.accepted) showToast(t('tasks.requeuedToast'), 'success')
+}
+
 export function removeTaskRecord(task: TaskRecord) {
   if (useTasksStore.getState().requestRemoveTask(task) !== 'removed') return
   const withFiles = useAppStore.getState().settings?.taskDeletionPolicy === 'delete_files'

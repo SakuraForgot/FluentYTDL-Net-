@@ -27,8 +27,12 @@ internal sealed class TaskPlanPreparer(
     RouteRunner routes,
     PotSupervisor pot,
     ObservabilityService observability,
-    TaskStateWriter state)
+    TaskStateWriter state,
+    QualityShelf shelf,
+    Func<bool> othersWaiting)
 {
+    private readonly BetterQualitySearch _betterQuality = new(routes);
+
     public static AccountPlatformKind AccountPlatform(ParsedUrlTarget target) =>
         target.Platform == PlatformKind.Twitter ? AccountPlatformKind.X : AccountPlatformKind.YouTube;
 
@@ -74,31 +78,46 @@ internal sealed class TaskPlanPreparer(
             media = await routes.ExtractAsync(
                 work.Target,
                 attempts,
+                bypassCache: work.ReadAgain,
                 flowId: runId,
                 accountProfileId: work.Intent.AccountProfileId,
                 onSwitch: ShowExtractingAsync,
                 ct: ct).ConfigureAwait(false);
-            authState = await auth.ResolveExecutionAuthAsync(platform, media.ResolvedAsGuest, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
-            plan = ResolvePlan(work, media, settings, authState);
-            work = work with
-            {
-                Intent = work.Intent with { ForceGuestMode = media.ResolvedAsGuest, YtDlpCore = media.YtDlpCore },
-                // Partial files of another route do not fit this one.
-                IsResume = work.IsResume && !attempts.Switched,
-            };
+            plan = await PlanForAsync(media).ConfigureAwait(false);
+            await UseAsync(media, plan).ConfigureAwait(false);
+        }
 
-            lock (exec.StateLock)
+        // A half-finished download was accepted with this quality before.
+        bool isHalfDone = work.IsResume && work.InitialRecord.ProgressRatio > 0;
+        if (plan.QualityCheck.Restriction is not null && !isHalfDone)
+        {
+            (CanonicalMedia best, plan) = await _betterQuality.RunAsync(
+                work.Target, work.Intent.AccountProfileId, media, plan, attempts, work.ReadAgain, PlanForAsync, ShowExtractingAsync, runId, ct).ConfigureAwait(false);
+            if (!ReferenceEquals(best, media))
             {
-                exec.CurrentRecord = exec.CurrentRecord with
-                {
-                    Title = media.Summary.Title,
-                    ChannelName = media.Summary.ChannelName,
-                    DurationSeconds = media.Summary.DurationSeconds,
-                    ThumbnailUrl = TaskThumbnail.Resolve(media, work.Target) ?? exec.CurrentRecord.ThumbnailUrl,
-                    ExecutionPlanJson = JsonSerializer.Serialize(plan, AppJsonContext.Default.ExecutionPlan),
-                    EffectiveIntentJson = JsonSerializer.Serialize(work.Intent, AppJsonContext.Default.EffectiveIntent),
-                };
+                media = best;
+                await UseAsync(media, plan).ConfigureAwait(false);
             }
+
+            if (plan.QualityCheck.Restriction is { } restriction
+                && !work.Intent.AcceptRestrictedQuality
+                && settings.RestrictedQuality == RestrictedQualityAction.Shelve)
+            {
+                observability.Log(
+                    TraceLogLevel.Warning,
+                    "download.quality",
+                    $"Put aside: only {plan.QualityCheck.MaxAvailableNominalTier}p can be downloaded ({restriction}).",
+                    taskId: work.InitialRecord.Id,
+                    runId: runId);
+                await state.PersistAsync(exec, TaskStatusKind.AttentionNeeded, ContractCodeCatalog.QualityRestricted).ConfigureAwait(false);
+                shelf.Add(othersWaiting());
+                return null;
+            }
+        }
+
+        if (plan.QualityCheck.Restriction is null && media.Summary.Platform == PlatformKind.Youtube)
+        {
+            shelf.NoteGoodQuality();
         }
 
         if (!plan.IsExecutable)
@@ -118,6 +137,36 @@ internal sealed class TaskPlanPreparer(
         }
 
         return new PreparedTaskPlan(work, plan, media, authState);
+
+        async Task<ExecutionPlan> PlanForAsync(CanonicalMedia read) => ResolvePlan(
+            work,
+            read,
+            settings,
+            await auth.ResolveExecutionAuthAsync(platform, read.ResolvedAsGuest, ct, work.Intent.AccountProfileId).ConfigureAwait(false));
+
+        async Task UseAsync(CanonicalMedia read, ExecutionPlan chosen)
+        {
+            authState = await auth.ResolveExecutionAuthAsync(platform, read.ResolvedAsGuest, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
+            work = work with
+            {
+                Intent = work.Intent with { ForceGuestMode = read.ResolvedAsGuest, YtDlpCore = read.YtDlpCore },
+                // Partial files of another route do not fit this one.
+                IsResume = work.IsResume && !attempts.Switched,
+            };
+
+            lock (exec.StateLock)
+            {
+                exec.CurrentRecord = exec.CurrentRecord with
+                {
+                    Title = read.Summary.Title,
+                    ChannelName = read.Summary.ChannelName,
+                    DurationSeconds = read.Summary.DurationSeconds,
+                    ThumbnailUrl = TaskThumbnail.Resolve(read, work.Target) ?? exec.CurrentRecord.ThumbnailUrl,
+                    ExecutionPlanJson = JsonSerializer.Serialize(chosen, AppJsonContext.Default.ExecutionPlan),
+                    EffectiveIntentJson = JsonSerializer.Serialize(work.Intent, AppJsonContext.Default.EffectiveIntent),
+                };
+            }
+        }
 
         Task ShowExtractingAsync() => attempts.Switched
             ? state.PersistAsync(exec, TaskStatusKind.Extracting, "switching_route")
