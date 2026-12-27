@@ -622,7 +622,7 @@ public sealed partial class ExtractionCoordinator
 
         bool sabrOnly = authState.EffectiveSabrOnly;
         (CanonicalMedia? media, bool sabrSeen, DiagnosisResult? diag) = await RunSingleExtractAttemptAsync(
-            target, settings, potReady, sabrOnly, cookieLease?.FilePath, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
+            target, settings, potReady, sabrOnly, cookieLease, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
 
         // A run that came back signed out may still have media, but only what a visitor sees.
         bool sessionDead = AccountSessionManager.IsSessionDead(cookieLease) || diag?.Code == "cookie_expired";
@@ -633,7 +633,7 @@ public sealed partial class ExtractionCoordinator
         {
             cookieLease = renewedLease;
             (CanonicalMedia? newMedia, bool newSabrSeen, DiagnosisResult? newDiag) = await RunSingleExtractAttemptAsync(
-                target, settings, potReady, sabrOnly, cookieLease.FilePath, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
+                target, settings, potReady, sabrOnly, cookieLease, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
             if (newMedia is not null || media is null)
             {
                 (media, sabrSeen, diag) = (newMedia, newSabrSeen, newDiag);
@@ -657,7 +657,7 @@ public sealed partial class ExtractionCoordinator
                 flowId: flowId);
 
             (CanonicalMedia? retriedMedia, _, DiagnosisResult? retryDiag) = await RunSingleExtractAttemptAsync(
-                target, settings, potReady, accountSabrOnly: true, cookieLease?.FilePath, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
+                target, settings, potReady, accountSabrOnly: true, cookieLease, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
 
             bool retryImproved = YouTubeSabrModule.DidRetryImproveQuality(media, retriedMedia);
 
@@ -738,7 +738,7 @@ public sealed partial class ExtractionCoordinator
         AppSettings settings,
         bool potReady,
         bool accountSabrOnly,
-        string? cookieRunfilePath,
+        CookieRunfileLease? cookieLease,
         string accountScopeKey,
         bool resolvedAsGuest,
         DiagnosticRuntimeContext diagCtx,
@@ -752,21 +752,17 @@ public sealed partial class ExtractionCoordinator
             _pot.BaseUrl,
             potReady,
             accountSabrOnly,
-            cookieRunfilePath,
+            cookieLease?.FilePath,
             isPlaylistFlat: false,
             skipPlaylistAuthCheck: false,
             potServerVersion: _pot.RunningVersion,
             sabrPolicy: EffectiveSabrPolicy);
 
         _observability.Log(TraceLogLevel.Debug, "extract.cli", CustomArgsSanitizer.FormatRedactedCommandPreview("yt-dlp.exe", args));
-        ProcessRunResult res = ProcessRunnerOverride is not null
-            ? await ProcessRunnerOverride(_toolchain.GetYtDlpPath(), args, _paths.TempDir, _paths, null, ct).ConfigureAwait(false)
-            : await ManagedProcessRunner.RunStreamingAsync(
-                _toolchain.GetYtDlpPath(),
-                args,
-                _paths.TempDir,
-                _paths,
-                ct: ct).ConfigureAwait(false);
+        ProcessRunResult res = await EarlySessionRenewal.RunAsync(
+            (onLine, runCt) => RunYtDlpAsync(args, onLine, runCt),
+            cookieLease is null || Sessions is null ? null : renewCt => Sessions.RecoverAsync(cookieLease, renewCt),
+            ct).ConfigureAwait(false);
 
         if (res.Cancelled || ct.IsCancellationRequested)
         {
@@ -850,15 +846,7 @@ public sealed partial class ExtractionCoordinator
         bool metaReported = false;
         object streamGate = new();
 
-        ProcessRunResult res = ProcessRunnerOverride is not null
-            ? await ProcessRunnerOverride(_toolchain.GetYtDlpPath(), args, _paths.TempDir, _paths, HandleLine, ct).ConfigureAwait(false)
-            : await ManagedProcessRunner.RunStreamingAsync(
-                _toolchain.GetYtDlpPath(),
-                args,
-                _paths.TempDir,
-                _paths,
-                onLineReceived: HandleLine,
-                ct: ct).ConfigureAwait(false);
+        ProcessRunResult res = await RunYtDlpAsync(args, HandleLine, ct).ConfigureAwait(false);
 
         if (res.Cancelled || ct.IsCancellationRequested)
         {
@@ -984,6 +972,11 @@ public sealed partial class ExtractionCoordinator
 
         return (count, res);
     }
+
+    private Task<ProcessRunResult> RunYtDlpAsync(IReadOnlyList<string> args, Action<string> onLine, CancellationToken ct) =>
+        ProcessRunnerOverride is not null
+            ? ProcessRunnerOverride(_toolchain.GetYtDlpPath(), args, _paths.TempDir, _paths, onLine, ct)
+            : ManagedProcessRunner.RunStreamingAsync(_toolchain.GetYtDlpPath(), args, _paths.TempDir, _paths, onLine, ct: ct);
 
     private static string? GetOptionalJsonString(JsonElement obj, string prop) =>
         obj.TryGetProperty(prop, out JsonElement val) && val.ValueKind == JsonValueKind.String

@@ -172,6 +172,7 @@ const zhCN = {
     batchSource: '多条链接',
     playlistSource: '播放列表 · {author}',
     playlistSourceSimple: '播放列表',
+    readingFormats: '正在读取画质和格式…',
     streamingCount: '已加载 {count} 项…',
     stopStream: '停止',
     channelTabsLabel: '频道内容',

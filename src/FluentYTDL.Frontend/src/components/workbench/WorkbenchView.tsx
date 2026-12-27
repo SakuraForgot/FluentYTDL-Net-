@@ -41,6 +41,7 @@ import {
 } from '@/components/facade'
 import { DownloadOptionsBar } from './DownloadOptionsBar'
 import { ListSizePrompt } from './ListSizePrompt'
+import { LoadingView } from './LoadingView'
 import { PlaylistResultView } from './PlaylistResultView'
 import { SingleResultView } from './SingleResultView'
 
@@ -61,6 +62,7 @@ export function WorkbenchView() {
 
   const rawInput = useWorkbenchStore((s) => s.rawInput)
   const mode = useWorkbenchStore((s) => s.mode)
+  const loadingUrl = useWorkbenchStore((s) => s.loadingUrl)
   const errorText = useWorkbenchStore((s) => s.errorText)
   const parsedTargets = useWorkbenchStore((s) => s.parsedTargets)
   const presetConfig = useWorkbenchStore((s) => s.presetConfig)
@@ -153,20 +155,7 @@ export function WorkbenchView() {
   }
 
   if (mode === 'loading') {
-    return (
-      <div className="mx-auto w-full max-w-[1120px] space-y-4" aria-busy="true">
-        <AppCard className="flex items-center gap-4 p-4">
-          <div className="h-[135px] w-[240px] shrink-0 animate-pulse app-inset bg-[var(--muted)]" />
-          <div className="flex-1 space-y-3">
-            <div className="h-6 w-2/3 animate-pulse rounded-lg bg-[var(--muted)]" />
-            <div className="h-4 w-1/2 animate-pulse rounded-lg bg-[var(--muted)]" />
-          </div>
-        </AppCard>
-        <div className="h-11 w-96 animate-pulse rounded-full bg-[var(--muted)]" />
-        <div className="h-24 animate-pulse app-inset bg-[var(--muted)]" />
-        <div className="h-24 animate-pulse app-inset bg-[var(--muted)]" />
-      </div>
-    )
+    return <LoadingView key={loadingUrl} url={loadingUrl} />
   }
 
   if (mode === 'single') {

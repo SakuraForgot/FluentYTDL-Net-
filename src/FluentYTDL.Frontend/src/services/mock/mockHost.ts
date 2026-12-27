@@ -43,6 +43,8 @@ import {
   type PotDiagnosticStatus,
   type ProbeThumbnailsRequest,
   type ProbeThumbnailsResponse,
+  type VideoPreviewRequest,
+  type VideoPreviewResponse,
   type QueryTasksRequest,
   type ResolvePlanRequest,
   type ResolvePlanResponse,
@@ -473,6 +475,17 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       const plan = resolvePlan(media, intent)
       const res: ExtractSingleResponse = { target, media, intent, plan }
       return res as TRes
+    }
+
+    case 'extract.preview': {
+      const target = parseSingleUrl((payload as VideoPreviewRequest).url)
+      await wait(120)
+      const known = target.videoId === AURORA.summary.mediaId ? AURORA.summary : null
+      return {
+        title: known?.title ?? null,
+        channelName: known?.channelName ?? null,
+        thumbnailUrl: known?.previewThumbnailUrl ?? null,
+      } satisfies VideoPreviewResponse as TRes
     }
 
     case 'extract.playlist_stream': {

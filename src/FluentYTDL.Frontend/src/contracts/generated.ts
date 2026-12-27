@@ -766,6 +766,16 @@ export interface ValidateCustomArgsRequest {
   readonly downloadArgs: string;
 }
 
+export interface VideoPreviewRequest {
+  readonly url: string;
+}
+
+export interface VideoPreviewResponse {
+  readonly title: string | null;
+  readonly channelName: string | null;
+  readonly thumbnailUrl: string | null;
+}
+
 export interface WindowActionPayload {
   readonly action: string;
 }

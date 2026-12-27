@@ -73,6 +73,8 @@ public static class TypeScriptContractEmitter
         typeof(StartPlaylistStreamRequest),
         typeof(PlaylistStreamBatchPayload),
         typeof(PlaylistStreamSummary),
+        typeof(VideoPreviewRequest),
+        typeof(VideoPreviewResponse),
         typeof(ProbeThumbnailsRequest),
         typeof(ProbeThumbnailsResponse),
         typeof(EnqueueSingleRequest),

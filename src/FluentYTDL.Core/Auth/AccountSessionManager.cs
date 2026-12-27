@@ -182,7 +182,10 @@ public sealed class AccountSessionManager : IDisposable
     public static bool IsSessionDead(CookieRunfileLease? lease, IEnumerable<string>? output = null) =>
         lease is not null
         && (lease.SessionLost
-            || (output?.Any(line => line.Contains("cookies are no longer valid", StringComparison.OrdinalIgnoreCase)) ?? false));
+            || (output?.Any(SaysSessionDead) ?? false));
+
+    public static bool SaysSessionDead(string line) =>
+        line.Contains("cookies are no longer valid", StringComparison.OrdinalIgnoreCase);
 
     private async void OnSessionLost(CookieRunfileLease lease)
     {

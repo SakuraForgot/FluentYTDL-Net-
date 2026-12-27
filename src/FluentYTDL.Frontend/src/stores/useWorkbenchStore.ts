@@ -129,6 +129,8 @@ export interface WorkbenchState {
   errorText: string | null
   parsedTargets: ParsedUrlTarget[]
   activeTarget: ParsedUrlTarget | null
+  /** The single video being read while `mode` is 'loading'; null for several links. */
+  loadingUrl: string | null
 
   presetConfig: MediaConfig
   presetInitialized: boolean
@@ -325,7 +327,7 @@ async function ensureParsed(): Promise<ParsedUrlTarget[]> {
 }
 
 async function extractSingleTarget(url: string, seedConfig: MediaConfig, bypassCache = false): Promise<void> {
-  useWorkbenchStore.setState({ mode: 'loading', errorText: null })
+  useWorkbenchStore.setState({ mode: 'loading', loadingUrl: url, errorText: null })
   try {
     const res = await invokeCommand<ExtractSingleRequest, ExtractSingleResponse>(
       'extract.single',
@@ -474,6 +476,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   errorText: null,
   parsedTargets: [],
   activeTarget: null,
+  loadingUrl: null,
 
   presetConfig: createDefaultConfig(),
   presetInitialized: false,
@@ -656,7 +659,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
     if (accepted.length > 1) {
       // A list among the links is replaced by its videos: every row has to become its own task.
-      set({ mode: 'loading' })
+      set({ mode: 'loading', loadingUrl: null })
       try {
         const res = await expandForDownload(accepted, true)
         startBatchList(res.items)

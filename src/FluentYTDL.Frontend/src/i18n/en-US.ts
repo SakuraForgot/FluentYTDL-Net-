@@ -172,6 +172,7 @@ const enUS = {
     batchSource: 'Multiple links',
     playlistSource: 'Playlist · {author}',
     playlistSourceSimple: 'Playlist',
+    readingFormats: 'Reading quality and formats…',
     streamingCount: 'Loaded {count} items…',
     stopStream: 'Stop',
     channelTabsLabel: 'Channel sections',

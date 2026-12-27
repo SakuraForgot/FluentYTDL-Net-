@@ -150,7 +150,11 @@ internal sealed class AppHostController : IAsyncDisposable
             {
                 try
                 {
-                    await Pot.EnsureStartedAsync(ct: _disposeCts.Token).ConfigureAwait(false);
+                    if (await Pot.EnsureStartedAsync(ct: _disposeCts.Token).ConfigureAwait(false))
+                    {
+                        _ = new PotWarmer(Settings, Observability).WarmAsync(Pot.BaseUrl, _disposeCts.Token);
+                    }
+
                     _cachedPotStatus = await Pot.RunDiagnosticProbeAsync(_disposeCts.Token).ConfigureAwait(false);
                     BroadcastPush("pot.updated", _cachedPotStatus, AppJsonContext.Default.PotDiagnosticStatus);
                 }
@@ -386,6 +390,7 @@ internal sealed class AppHostController : IAsyncDisposable
                 "app.bootstrap" => await HandleBootstrapAsync(req, callerForm, ct).ConfigureAwait(false),
                 "url.parse" => HandleParseInput(req),
                 "extract.single" => await HandleExtractSingleAsync(req, ct).ConfigureAwait(false),
+                "extract.preview" => await HandleVideoPreviewAsync(req, ct).ConfigureAwait(false),
                 "extract.playlist_stream" => await HandlePlaylistStreamAsync(req, ct).ConfigureAwait(false),
                 "extract.expand_for_download" => await HandleExpandForDownloadAsync(req, ct).ConfigureAwait(false),
                 "cover.probe" => await HandleProbeThumbnailsAsync(req, ct).ConfigureAwait(false),
@@ -556,6 +561,14 @@ internal sealed class AppHostController : IAsyncDisposable
         ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, caps, SabrPolicy);
 
         return Ok(req.RequestId, new ExtractSingleResponse(target, media, intent, plan), AppJsonContext.Default.ExtractSingleResponse);
+    }
+
+    private async Task<IpcResponseEnvelope> HandleVideoPreviewAsync(IpcRequestEnvelope req, CancellationToken ct)
+    {
+        VideoPreviewRequest body = DeserializePayload(req, AppJsonContext.Default.VideoPreviewRequest);
+        VideoPreviewResponse preview = await new VideoPreviewReader(Settings)
+            .ReadAsync(UrlTargetParser.ParseSingle(body.Url), ct).ConfigureAwait(false);
+        return Ok(req.RequestId, preview, AppJsonContext.Default.VideoPreviewResponse);
     }
 
     private async Task<IpcResponseEnvelope> HandlePlaylistStreamAsync(IpcRequestEnvelope req, CancellationToken ct)

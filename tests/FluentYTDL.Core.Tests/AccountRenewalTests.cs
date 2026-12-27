@@ -198,6 +198,52 @@ public sealed class AccountRenewalTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task Extraction_StopsTheSignedOutRun_AsSoonAsTheAccountIsRenewed_AndKeepsItOtherwise(bool renewable)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var sb = new TestSandbox();
+        await using Rig rig = await Rig.CreateAsync(sb);
+        rig.Renewer.Next = _ => renewable ? SignedIn("new") : new RenewalCapture(RenewalOutcome.SignedOut, [], null);
+        rig.Clock.Now += TimeSpan.FromMinutes(1); // The renewal comes after the cookies were handed out.
+        int runs = 0;
+        bool stopped = false;
+        var extractor = new ExtractionCoordinator(sb.Paths, rig.Settings, rig.Auth, rig.Toolchain, rig.Pot, rig.Diagnostics, rig.Observability, rig.Gatekeeper)
+        {
+            Sessions = rig.Sessions,
+            ProcessRunnerOverride = async (_, _, _, _, onLine, ct) =>
+            {
+                if (++runs > 1)
+                {
+                    return new ProcessRunResult(0, false, [VideoJson]);
+                }
+
+                const string warning = "WARNING: [youtube] The provided YouTube account cookies are no longer valid.";
+                onLine?.Invoke(warning);
+                try
+                {
+                    await Task.Delay(renewable ? 5000 : 300, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    stopped = true;
+                    return new ProcessRunResult(-1, true, [warning]);
+                }
+
+                return new ProcessRunResult(0, false, [warning, VideoJson]);
+            },
+        };
+
+        CanonicalMedia media = await extractor.ExtractSingleAsync(UrlTargetParser.ParseSingle(VideoUrl));
+
+        Assert.Equal("Video", media.Summary.Title);
+        Assert.Equal(renewable, stopped);
+        Assert.Equal(renewable ? 2 : 1, runs);
+        Assert.Equal(1, rig.Renewer.Calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Download_RunsOnceMore_AfterARenewal_ButNeverAThirdTime(bool secondRunDiesToo)
     {
         if (!OperatingSystem.IsWindows()) return;

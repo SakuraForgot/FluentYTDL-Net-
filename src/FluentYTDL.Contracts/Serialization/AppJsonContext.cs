@@ -73,6 +73,8 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(StartPlaylistStreamRequest))]
 [JsonSerializable(typeof(PlaylistStreamBatchPayload))]
 [JsonSerializable(typeof(PlaylistStreamSummary))]
+[JsonSerializable(typeof(VideoPreviewRequest))]
+[JsonSerializable(typeof(VideoPreviewResponse))]
 [JsonSerializable(typeof(ProbeThumbnailsRequest))]
 [JsonSerializable(typeof(ProbeThumbnailsResponse))]
 [JsonSerializable(typeof(EnqueueSingleRequest))]
