@@ -504,6 +504,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
           errorMessage: null,
           playlistTitle: null,
           playlistUploader: null,
+          routeFailures: null,
         } satisfies PlaylistStreamBatchPayload)
         return { streamId: req.streamId, totalItems: 0, cancelled: false } satisfies PlaylistStreamSummary as TRes
       }
@@ -519,7 +520,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       while (sent < total) {
         if (cancelledRequests.has(requestId)) {
           cancelledRequests.delete(requestId)
-          push('playlist.batch', { streamId: req.streamId, items: [], isComplete: true, totalSoFar: sent, errorCode: 'cancelled', errorMessage: null, playlistTitle: null, playlistUploader: null } satisfies PlaylistStreamBatchPayload)
+          push('playlist.batch', { streamId: req.streamId, items: [], isComplete: true, totalSoFar: sent, errorCode: 'cancelled', errorMessage: null, playlistTitle: null, playlistUploader: null, routeFailures: null } satisfies PlaylistStreamBatchPayload)
           return { streamId: req.streamId, totalItems: sent, cancelled: true } satisfies PlaylistStreamSummary as TRes
         }
         await wait(140)
@@ -543,6 +544,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
           errorMessage: null,
           playlistTitle: mockTitle,
           playlistUploader: mockUploader,
+          routeFailures: null,
         } satisfies PlaylistStreamBatchPayload)
       }
       return { streamId: req.streamId, totalItems: sent, cancelled: false } satisfies PlaylistStreamSummary as TRes

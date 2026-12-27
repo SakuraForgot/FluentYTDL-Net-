@@ -1,7 +1,9 @@
+import { enumLabel } from './enums'
 import {
   CONTAINER_UPGRADED_DIAGNOSTIC_PREFIX,
   type CookieImportResult,
   type DiagnosisResult,
+  type RouteFailure,
   type ExecutionPlan,
   type ParsedUrlTarget,
   type PlanDiagnostic,
@@ -135,6 +137,8 @@ export function presentDiagnosis(rawJson: string | null | undefined, statusDetai
     else reportUnmapped('diag_note', noteCode)
   }
 
+  const routes = presentRouteFailures(parsed?.routeFailures)
+
   const techLines: string[] = [`code: ${code}`]
   if (parsed?.phase) techLines.push(`phase: ${parsed.phase} (exit ${parsed.exitCode})`)
   if (fixCode) techLines.push(`fixAction: ${fixCode}`)
@@ -147,9 +151,23 @@ export function presentDiagnosis(rawJson: string | null | undefined, statusDetai
     primaryFixCode: fixCode,
     primaryFixLabel: fixLabel,
     hasSkipAlt: code === 'members_only' || code === 'private_video' || code === 'video_removed' || code === 'video_unavailable',
-    notes,
+    notes: routes ? [...notes, routes] : notes,
     rawTech: techLines.join('\n'),
   }
+}
+
+/** Names what stopped each route, when more than one was tried. */
+export function presentRouteFailures(failures: readonly RouteFailure[] | null | undefined): string | null {
+  if (!failures || failures.length < 2) return null
+  return failures
+    .map((f) =>
+      t('workbench.routeFailure', {
+        identity: enumLabel('RouteIdentityKind', f.identity),
+        core: enumLabel('YtDlpChannelKind', f.core),
+        reason: td(`diag.${f.code}.title`) ?? t('diag._fallback.title'),
+      }),
+    )
+    .join(' ')
 }
 
 export function presentUrlRejection(code: string | null | undefined): { title: string; body: string } {
@@ -245,7 +263,11 @@ export function presentRpcError(err: unknown): string {
     const mapped = td(`ipcError.${err.code}`, err.parameters ?? undefined)
     if (mapped !== undefined) return mapped
     const diagMapped = presentDiagnosisOrRejectionCode(err.code, err.parameters?.extraNotes)
-    if (diagMapped !== null) return diagMapped
+    if (diagMapped !== null) {
+      const failures = err.parameters?.routeFailures
+      const routes = presentRouteFailures(failures ? (JSON.parse(failures) as RouteFailure[]) : null)
+      return routes ? `${diagMapped} ${routes}` : diagMapped
+    }
     reportUnmapped('ipc_error', err.code)
     return t('ipcError.ipc_command_failed')
   }

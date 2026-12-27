@@ -24,7 +24,7 @@ internal sealed record PreparedTaskPlan(QueuedDownloadWork Work, ExecutionPlan P
 /// </summary>
 internal sealed class TaskPlanPreparer(
     AuthService auth,
-    ExtractionCoordinator extractor,
+    RouteRunner routes,
     PotSupervisor pot,
     ObservabilityService observability,
     TaskStateWriter state)
@@ -36,14 +36,15 @@ internal sealed class TaskPlanPreparer(
     public async Task<PreparedTaskPlan?> PrepareAsync(
         QueuedDownloadWork work,
         ActiveTaskExecution exec,
+        RouteAttempts attempts,
         AppSettings settings,
         string runId,
         CancellationToken ct)
     {
         AccountPlatformKind platform = AccountPlatform(work.Target);
-        ResolvedExecutionAuth authState = await auth.ResolveExecutionAuthAsync(platform, work.Intent.ForceGuestMode, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
+        ResolvedExecutionAuth authState = await auth.ResolveExecutionAuthAsync(platform, attempts.Current.Guest, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
 
-        if (authState.BoundAccountMissing)
+        if (attempts.AccountRemoved)
         {
             await state.PersistAsync(exec, TaskStatusKind.AttentionNeeded, "account_removed").ConfigureAwait(false);
             return null;
@@ -69,18 +70,22 @@ internal sealed class TaskPlanPreparer(
         // Blind-preset tasks (or invalidated account plans) MUST extract facts and run ResolvePlan before downloading.
         if (plan is null || plan.RequiresFactsBeforeExecution || media is null)
         {
-            await state.PersistAsync(exec, TaskStatusKind.Extracting, "resolving_facts").ConfigureAwait(false);
-            media = await extractor.ExtractSingleAsync(
+            await ShowExtractingAsync().ConfigureAwait(false);
+            media = await routes.ExtractAsync(
                 work.Target,
-                bypassCache: false,
+                attempts,
                 flowId: runId,
-                forceGuestMode: work.Intent.ForceGuestMode,
                 accountProfileId: work.Intent.AccountProfileId,
-                core: DownloadRoutePolicy.ChooseCore(work.Intent, settings, authState.IsEffectiveGuest),
+                onSwitch: ShowExtractingAsync,
                 ct: ct).ConfigureAwait(false);
-            authState = await auth.ResolveExecutionAuthAsync(platform, work.Intent.ForceGuestMode, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
+            authState = await auth.ResolveExecutionAuthAsync(platform, media.ResolvedAsGuest, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
             plan = ResolvePlan(work, media, settings, authState);
-            work = work with { Intent = work.Intent with { ForceGuestMode = media.ResolvedAsGuest, YtDlpCore = media.YtDlpCore } };
+            work = work with
+            {
+                Intent = work.Intent with { ForceGuestMode = media.ResolvedAsGuest, YtDlpCore = media.YtDlpCore },
+                // Partial files of another route do not fit this one.
+                IsResume = work.IsResume && !attempts.Switched,
+            };
 
             lock (exec.StateLock)
             {
@@ -113,6 +118,10 @@ internal sealed class TaskPlanPreparer(
         }
 
         return new PreparedTaskPlan(work, plan, media, authState);
+
+        Task ShowExtractingAsync() => attempts.Switched
+            ? state.PersistAsync(exec, TaskStatusKind.Extracting, "switching_route")
+            : state.PersistAsync(exec, TaskStatusKind.Extracting, "resolving_facts");
     }
 
     public ExecutionPlan ResolvePlan(

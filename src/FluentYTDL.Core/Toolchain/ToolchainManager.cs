@@ -62,6 +62,9 @@ public sealed class ToolchainManager
 
     public event Action<ToolDownloadProgressPayload>? DownloadProgressChanged;
 
+    /// <summary>A yt-dlp core was installed or replaced.</summary>
+    public event Action? YtDlpCoreInstalled;
+
     public ToolchainManager(
         AppPaths paths,
         HttpClient? httpClient = null,
@@ -662,6 +665,11 @@ public sealed class ToolchainManager
         }
 
         DeleteFileQuietly(journalPath);
+
+        if (kind == ExternalToolKind.YtDlp)
+        {
+            YtDlpCoreInstalled?.Invoke();
+        }
     }
 
     public static void ExtractArchiveSafely(string archivePath, string destinationDirectory)

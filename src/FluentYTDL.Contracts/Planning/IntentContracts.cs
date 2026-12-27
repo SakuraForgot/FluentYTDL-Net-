@@ -423,10 +423,23 @@ public sealed record GlobalDefaultsConfig(
         new BlindPlaylistExpandSettings(BlindPlaylistExpandPolicy.AutoWithinThreshold, 50, 500));
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<RouteIdentityKind>))]
+public enum RouteIdentityKind
+{
+    [JsonStringEnumMemberName("guest")]
+    Guest,
+
+    [JsonStringEnumMemberName("account")]
+    Account,
+}
+
 /// <summary>The route settings as they were when the task was created. Later changes only reach new tasks.</summary>
+/// <param name="SwitchOnFailure">Try the other identity when the first one fails. Without it, the other one is never used.</param>
 public sealed record TaskRoutePlan(
     YtDlpChannelKind? GuestCore = null,
-    YtDlpChannelKind? AccountCore = null);
+    YtDlpChannelKind? AccountCore = null,
+    RouteIdentityKind First = RouteIdentityKind.Guest,
+    bool SwitchOnFailure = true);
 
 /// <param name="ForceGuestMode">The identity the task uses: visitor, account, or not decided yet.</param>
 /// <param name="YtDlpCore">The core the task uses, once known. Reading, downloading and resuming all keep it.</param>

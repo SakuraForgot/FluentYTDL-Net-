@@ -209,7 +209,9 @@ public sealed partial class ExtractionCoordinator
         CancellationToken ct = default,
         Action<string?, string?>? onPlaylistMeta = null,
         bool bypassCache = false,
-        int? maxEntries = null)
+        int? maxEntries = null,
+        bool? forceGuestMode = null,
+        YtDlpCoreChoice? requestedCore = null)
     {
         ParsedUrlTarget effectiveTarget = NormalizeEffectivePlaylistTarget(target);
         string cacheScope = maxEntries is null ? string.Empty : $"|first={maxEntries}";
@@ -217,8 +219,8 @@ public sealed partial class ExtractionCoordinator
         AccountPlatformKind cookiePlatform = effectiveTarget.Platform == PlatformKind.Twitter
             ? AccountPlatformKind.X
             : AccountPlatformKind.YouTube;
-        ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode: null, ct).ConfigureAwait(false);
-        YtDlpCoreChoice coreChoice = DownloadRoutePolicy.ChooseCore(DownloadRoutePolicy.FromSettings(settings), authState.IsEffectiveGuest);
+        ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct).ConfigureAwait(false);
+        YtDlpCoreChoice coreChoice = requestedCore ?? DownloadRoutePolicy.ChooseCore(DownloadRoutePolicy.FromSettings(settings), authState.IsEffectiveGuest);
         string playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, coreChoice, settings) + cacheScope;
 
         if (!bypassCache && _playlistSessionCache.TryGetValue(playlistCacheKey, out CachedPlaylistSnapshot? cachedList))
@@ -232,8 +234,8 @@ public sealed partial class ExtractionCoordinator
         using IDisposable slot = await _gatekeeper.AcquireExtractionSlotAsync(ct).ConfigureAwait(false);
 
         settings = _settings.GetSnapshot();
-        authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode: null, ct).ConfigureAwait(false);
-        coreChoice = DownloadRoutePolicy.ChooseCore(DownloadRoutePolicy.FromSettings(settings), authState.IsEffectiveGuest);
+        authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct).ConfigureAwait(false);
+        coreChoice = requestedCore ?? DownloadRoutePolicy.ChooseCore(DownloadRoutePolicy.FromSettings(settings), authState.IsEffectiveGuest);
         playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, coreChoice, settings) + cacheScope;
         if (!bypassCache && _playlistSessionCache.TryGetValue(playlistCacheKey, out cachedList))
         {

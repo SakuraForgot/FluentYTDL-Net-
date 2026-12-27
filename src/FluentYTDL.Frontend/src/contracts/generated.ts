@@ -61,6 +61,8 @@ export type PlanDiagnosticSeverity = 'info' | 'warning' | 'restricted' | 'blocke
 
 export type PlanFactsState = 'resolved_from_canonical' | 'deferred_blind_preset';
 
+export type RouteIdentityKind = 'guest' | 'account';
+
 export type SubtitleOutputFormat = 'srt' | 'ass' | 'vtt' | 'lrc' | 'original';
 
 export type SubtitleResolutionMode = 'disabled' | 'exact_tracks' | 'pattern_fallback' | 'no_match';
@@ -354,6 +356,7 @@ export interface DiagnosisResult {
   readonly extraNoteCodes: readonly (string)[];
   readonly events: readonly (DiagnosticEventRecord)[];
   readonly rawTail: string;
+  readonly routeFailures: readonly (RouteFailure)[] | null;
 }
 
 export interface DiagnosticEventRecord {
@@ -369,6 +372,12 @@ export interface RetryPolicyInfo {
   readonly policy: RetryPolicyKind;
   readonly maxAttempts: number;
   readonly baseSeconds: number;
+}
+
+export interface RouteFailure {
+  readonly identity: RouteIdentityKind;
+  readonly core: YtDlpChannelKind;
+  readonly code: string;
 }
 
 export interface TraceLogEntry {
@@ -620,6 +629,7 @@ export interface PlaylistStreamBatchPayload {
   readonly errorMessage: string | null;
   readonly playlistTitle: string | null;
   readonly playlistUploader: string | null;
+  readonly routeFailures: readonly (RouteFailure)[] | null;
 }
 
 export interface PlaylistStreamSummary {
@@ -1131,6 +1141,8 @@ export interface SubtitlePreferences {
 export interface TaskRoutePlan {
   readonly guestCore: YtDlpChannelKind | null;
   readonly accountCore: YtDlpChannelKind | null;
+  readonly first: RouteIdentityKind;
+  readonly switchOnFailure: boolean;
 }
 
 export interface VideoPlan {
@@ -1229,6 +1241,8 @@ export interface AppSettings {
   readonly autoDownloadOnPaste: boolean;
   readonly guestCore: YtDlpChannelKind | null;
   readonly accountCore: YtDlpChannelKind | null;
+  readonly firstRoute: RouteIdentityKind;
+  readonly switchRouteOnFailure: boolean;
 }
 
 export interface CustomArgsValidationResult {
@@ -1591,6 +1605,7 @@ export const TASK_STATUS_DETAIL_CODES = [
   'paused_by_user',
   'plan_blocked',
   'resolving_facts',
+  'switching_route',
   'unhandled_exception',
   'waiting_precise_clip_slot',
 ] as const;

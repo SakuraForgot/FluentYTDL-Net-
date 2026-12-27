@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using FluentYTDL.Contracts.Planning;
+using FluentYTDL.Contracts.Settings;
 
 namespace FluentYTDL.Contracts.Diagnostics;
 
@@ -54,6 +56,10 @@ public sealed record DiagnosticEventRecord(
     int LineNumber,
     int Priority);
 
+/// <summary>Why one of several tried routes failed.</summary>
+public sealed record RouteFailure(RouteIdentityKind Identity, YtDlpChannelKind Core, string Code);
+
+/// <param name="RouteFailures">The reason of each route, when more than one was tried.</param>
 public sealed record DiagnosisResult(
     string Code,
     string Category,
@@ -68,7 +74,8 @@ public sealed record DiagnosisResult(
     string? OverrideMessage,
     IReadOnlyList<string> ExtraNoteCodes,
     IReadOnlyList<DiagnosticEventRecord> Events,
-    string RawTail);
+    string RawTail,
+    IReadOnlyList<RouteFailure>? RouteFailures = null);
 
 [JsonConverter(typeof(JsonStringEnumConverter<TraceLogLevel>))]
 public enum TraceLogLevel

@@ -306,6 +306,7 @@ public static class ContractCodeCatalog
         "paused_by_user",
         "plan_blocked",
         "resolving_facts",
+        "switching_route",
         "unhandled_exception",
         "waiting_precise_clip_slot");
 

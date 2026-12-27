@@ -79,6 +79,7 @@ internal sealed class AppHostController : IAsyncDisposable
             Observability,
             new BrowserAccountRenewer(Paths, Settings.GetSnapshot, RunOnPrimaryWindowAsync));
         Extractor = new ExtractionCoordinator(Paths, Settings, Auth, Toolchain, Pot, Diagnostics, Observability, Gatekeeper, Activity) { Sessions = Sessions };
+        RouteBinder = new TaskRouteBinder(Settings, Auth, Extractor);
         Inspector = new MediaInspector(Paths, Toolchain);
         CoverProber = new ThumbnailProber(Settings);
         PostProcessor = new PostProcessor(Paths, Toolchain, Inspector, settings: Settings);
@@ -108,6 +109,7 @@ internal sealed class AppHostController : IAsyncDisposable
     public AccountSessionManager Sessions { get; }
     public NetworkGatekeeper Gatekeeper { get; }
     public ExtractionCoordinator Extractor { get; }
+    public TaskRouteBinder RouteBinder { get; }
     public MediaInspector Inspector { get; }
     public ThumbnailProber CoverProber { get; }
     public PostProcessor PostProcessor { get; }
@@ -445,6 +447,7 @@ internal sealed class AppHostController : IAsyncDisposable
                     ["category"] = ex.Diagnosis.Category,
                     ["fixAction"] = ex.Diagnosis.FixActionCode ?? string.Empty,
                     ["extraNotes"] = string.Join(",", ex.Diagnosis.ExtraNoteCodes),
+                    ["routeFailures"] = JsonSerializer.Serialize(ex.Diagnosis.RouteFailures ?? [], AppJsonContext.Default.IReadOnlyListRouteFailure),
                 });
         }
         catch (ToolchainException ex)
@@ -546,8 +549,10 @@ internal sealed class AppHostController : IAsyncDisposable
             return Fail(req.RequestId, target.RejectionCode ?? ContractCodeCatalog.IpcErrors.InvalidUrl);
         }
 
-        CanonicalMedia media = await Extractor.ExtractSingleAsync(
+        RouteAttempts attempts = await Downloads.Routes.PlanAsync(target, ct).ConfigureAwait(false);
+        CanonicalMedia media = await Downloads.Routes.ExtractAsync(
                 target,
+                attempts,
                 body.BypassCache,
                 req.RequestId[..Math.Min(8, req.RequestId.Length)],
                 ct: ct)
@@ -591,7 +596,7 @@ internal sealed class AppHostController : IAsyncDisposable
 
         try
         {
-            await Extractor.StreamPlaylistAsync(
+            await Downloads.Routes.StreamListAsync(
                 target,
                 summary =>
                 {
@@ -625,7 +630,7 @@ internal sealed class AppHostController : IAsyncDisposable
                     return Task.CompletedTask;
                 },
                 req.RequestId[..Math.Min(8, req.RequestId.Length)],
-                ct,
+                ct: ct,
                 onPlaylistMeta: (title, uploader) =>
                 {
                     playlistTitle ??= title;
@@ -678,7 +683,8 @@ internal sealed class AppHostController : IAsyncDisposable
                     ex.Diagnosis.Code,
                     ex.Message,
                     playlistTitle,
-                    playlistUploader),
+                    playlistUploader,
+                    ex.Diagnosis.RouteFailures),
                 AppJsonContext.Default.PlaylistStreamBatchPayload);
             throw;
         }
@@ -692,7 +698,7 @@ internal sealed class AppHostController : IAsyncDisposable
             body,
             Settings.GetSnapshot().DefaultPreset.BlindPlaylistExpand,
             (target, maxEntries, onEntry, token) =>
-                Extractor.StreamPlaylistAsync(target, onEntry, flowId, token, maxEntries: maxEntries),
+                Downloads.Routes.StreamListAsync(target, onEntry, flowId, maxEntries: maxEntries, ct: token),
             ct).ConfigureAwait(false);
         return Ok(req.RequestId, result, AppJsonContext.Default.ExpandForDownloadResponse);
     }
@@ -743,33 +749,13 @@ internal sealed class AppHostController : IAsyncDisposable
         AppSettings settings = Settings.GetSnapshot();
         List<DownloadEngine.BatchEnqueueSpec> specs = new(body.Items.Count);
 
-        ResolvedExecutionAuth? ytLiveAuth = null;
-        if (body.Items.Any(i => i.Target.Platform == PlatformKind.Youtube))
-        {
-            ytLiveAuth = await Auth.ResolveExecutionAuthAsync(AccountPlatformKind.YouTube, null, ct).ConfigureAwait(false);
-        }
-
         Dictionary<(PlatformKind Platform, bool ForceGuest, string? AccountId), RuntimeCapabilities> capsCache = [];
 
         foreach (EnqueueBatchItem item in body.Items)
         {
             ct.ThrowIfCancellationRequested();
             EffectiveIntent intent = IntentCascade.Collapse(settings.DefaultPreset, preset: null, batch: body.BatchOverride, item: item.ItemOverride);
-            CanonicalMedia? effectiveMedia = item.Media;
-
-            if (item.Target.Platform == PlatformKind.Youtube && ytLiveAuth is not null)
-            {
-                bool mediaWasGuest = effectiveMedia is not null && Extractor.ResolveAuthoritativeGuestFlag(effectiveMedia);
-                bool lockAsGuest = ytLiveAuth.IsEffectiveGuest || mediaWasGuest;
-                if (lockAsGuest && effectiveMedia is not null && !mediaWasGuest)
-                {
-                    effectiveMedia = null;
-                }
-
-                intent = intent with { ForceGuestMode = lockAsGuest };
-            }
-
-            intent = await BindRouteAsync(item.Target.Platform, intent, effectiveMedia, ct).ConfigureAwait(false);
+            (intent, CanonicalMedia? effectiveMedia) = await RouteBinder.BindAsync(item.Target.Platform, intent, item.Media, ct).ConfigureAwait(false);
             var capKey = (item.Target.Platform, intent.ForceGuestMode == true, intent.AccountProfileId);
             if (!capsCache.TryGetValue(capKey, out RuntimeCapabilities? caps))
             {
@@ -811,22 +797,7 @@ internal sealed class AppHostController : IAsyncDisposable
         AppSettings settings,
         CancellationToken ct)
     {
-        CanonicalMedia? effectiveMedia = media;
-        if (target.Platform == PlatformKind.Youtube)
-        {
-            ResolvedExecutionAuth liveAuth = await Auth.ResolveExecutionAuthAsync(AccountPlatformKind.YouTube, null, ct).ConfigureAwait(false);
-            bool mediaWasGuest = effectiveMedia is not null && Extractor.ResolveAuthoritativeGuestFlag(effectiveMedia);
-            bool lockAsGuest = liveAuth.IsEffectiveGuest || mediaWasGuest;
-            if (lockAsGuest && effectiveMedia is not null && !mediaWasGuest)
-            {
-                // Discard stale logged-in media facts when current mode is guest so DownloadEngine re-extracts as guest.
-                effectiveMedia = null;
-            }
-
-            intent = intent with { ForceGuestMode = lockAsGuest };
-        }
-
-        intent = await BindRouteAsync(target.Platform, intent, effectiveMedia, ct).ConfigureAwait(false);
+        (intent, CanonicalMedia? effectiveMedia) = await RouteBinder.BindAsync(target.Platform, intent, media, ct).ConfigureAwait(false);
         RuntimeCapabilities caps = await BuildRuntimeCapabilitiesAsync(
             target.Platform,
             settings,
@@ -835,20 +806,6 @@ internal sealed class AppHostController : IAsyncDisposable
             accountProfileId: intent.AccountProfileId).ConfigureAwait(false);
         ExecutionPlan plan = PlanResolver.ResolvePlan(effectiveMedia, intent, caps, SabrPolicy);
         return (intent, effectiveMedia, plan);
-    }
-
-    /// <summary>Ties the task to the account and core that parsed it, so later switches do not change it.</summary>
-    private async Task<EffectiveIntent> BindRouteAsync(PlatformKind platform, EffectiveIntent intent, CanonicalMedia? media, CancellationToken ct)
-    {
-        AccountPlatformKind accounts = platform == PlatformKind.Twitter ? AccountPlatformKind.X : AccountPlatformKind.YouTube;
-        return intent with
-        {
-            Route = DownloadRoutePolicy.FromSettings(Settings.GetSnapshot()),
-            YtDlpCore = media?.YtDlpCore,
-            AccountProfileId = intent.ForceGuestMode == true
-                ? null
-                : await Auth.ResolveBindingAsync(accounts, media?.AccountScopeKey, ct).ConfigureAwait(false),
-        };
     }
 
     private async Task<IpcResponseEnvelope> HandleQueryTasksAsync(IpcRequestEnvelope req, CancellationToken ct)

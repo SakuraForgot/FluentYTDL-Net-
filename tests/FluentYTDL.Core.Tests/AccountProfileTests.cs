@@ -186,7 +186,7 @@ public sealed class AccountProfileTests
 
         using var sb = new TestSandbox();
         (AuthService auth, SqliteDatabase db, SettingsService settings) = await CreateAsync(sb);
-        settings.Update(s => s with { PotEnabled = false });
+        settings.Update(s => s with { PotEnabled = false, FirstRoute = RouteIdentityKind.Account, SwitchRouteOnFailure = false });
         await SignInAsync(auth, "id-2", "Bob", "acct_b", "bob");
 
         int runs = 0;

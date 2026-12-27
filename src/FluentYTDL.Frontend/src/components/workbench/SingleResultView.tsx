@@ -58,10 +58,11 @@ export function SingleResultView() {
     youtubeAuth?.activeProfileId ??
     youtubeAuth?.profiles[0]?.profileId ??
     null
+  // Read as a visitor is fine with any account: visitor and account are both tried anyway.
   const singleAuthStale = Boolean(
     singleMedia &&
-      (isGuestNow !== singleMedia.resolvedAsGuest ||
-        (!isGuestNow && currentProfId && singleMedia.accountScopeKey !== currentProfId)),
+      !singleMedia.resolvedAsGuest &&
+      (isGuestNow || (currentProfId && singleMedia.accountScopeKey !== currentProfId)),
   )
 
   useEffect(() => {

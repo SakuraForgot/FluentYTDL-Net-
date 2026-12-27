@@ -152,6 +152,8 @@ export function defaultSettings(): AppSettings {
     perTaskRateLimitKiBps: null,
     guestCore: null,
     accountCore: null,
+    firstRoute: 'guest',
+    switchRouteOnFailure: true,
     appUpdateChannel: 'stable',
     skippedAppVersion: null,
     potEnabled: true,
@@ -298,7 +300,7 @@ export function initialTasks(): TaskRecord[] {
     task({ id: 'storm02xxxx', title: 'Storm over Hamnøy', status: 'queued', updatedAtMs: now - 1000 }),
     task({
       id: 'mbrqa03xxxx', title: 'Members-only Q&A from the Cabin', status: 'attention_needed', statusDetailCode: null, updatedAtMs: now - 2000,
-      diagnosisJson: JSON.stringify({ code: 'members_only', category: 'auth', severity: 'fatal', component: 'yt-dlp', fixActionCode: 'extract_cookie', retry: { policy: 'after_fix', maxAttempts: 1, baseSeconds: 0 }, exitCode: 1, phase: 'extract', rulesVersion: 1, overrideTitle: null, overrideMessage: null, extraNoteCodes: [], events: [], rawTail: 'ERROR: [youtube] Qx9Mmbr01Za: Join this channel to get access to members-only content like this video.' }),
+      diagnosisJson: JSON.stringify({ code: 'members_only', category: 'auth', severity: 'fatal', component: 'yt-dlp', fixActionCode: 'extract_cookie', retry: { policy: 'after_fix', maxAttempts: 1, baseSeconds: 0 }, exitCode: 1, phase: 'extract', rulesVersion: 1, overrideTitle: null, overrideMessage: null, extraNoteCodes: [], events: [], routeFailures: [{ identity: 'guest', core: 'stable', code: 'members_only' }, { identity: 'account', core: 'stable', code: 'members_only' }], rawTail: 'ERROR: [youtube] Qx9Mmbr01Za: Join this channel to get access to members-only content like this video.' }),
     }),
     task({
       id: 'reine04xxxx', title: 'Reine at Blue Hour', status: 'failed', statusDetailCode: null, updatedAtMs: now - 3000,

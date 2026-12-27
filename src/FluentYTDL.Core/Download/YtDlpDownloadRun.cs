@@ -23,6 +23,9 @@ internal enum YtDlpDownloadOutcome
     /// <summary>The failure is already diagnosed and stored on the task.</summary>
     Failed,
 
+    /// <summary>Failed, but another route may work. Nothing is stored on the task; it starts over.</summary>
+    SwitchRoute,
+
     /// <summary>Stopped by the user or by shutdown. The caller stores the state.</summary>
     Cancelled,
 }
@@ -60,6 +63,7 @@ internal sealed class YtDlpDownloadRun(
     public async Task<YtDlpDownloadResult> RunAsync(
         QueuedDownloadWork work,
         ActiveTaskExecution exec,
+        RouteAttempts attempts,
         ExecutionPlan plan,
         AppSettings settings,
         StagingTransaction staging,
@@ -205,6 +209,12 @@ internal sealed class YtDlpDownloadRun(
                         gatekeeper.TripRateLimitPause();
                     }
 
+                    if (attempts.MoveOn(diag))
+                    {
+                        return new YtDlpDownloadResult(YtDlpDownloadOutcome.SwitchRoute, [], authState);
+                    }
+
+                    diag = attempts.Explain();
                     string logPath = observability.PersistFailureTaskLog(work.InitialRecord.Id, runId, rawLog);
                     TaskStatusKind failStatus = diag.Severity == DiagnosticSeverityKind.Recoverable
                         ? TaskStatusKind.AttentionNeeded

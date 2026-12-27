@@ -87,7 +87,8 @@ public sealed record PlaylistStreamBatchPayload(
     string? ErrorCode,
     string? ErrorMessage,
     string? PlaylistTitle = null,
-    string? PlaylistUploader = null);
+    string? PlaylistUploader = null,
+    IReadOnlyList<RouteFailure>? RouteFailures = null);
 
 public sealed record PlaylistStreamSummary(
     string StreamId,

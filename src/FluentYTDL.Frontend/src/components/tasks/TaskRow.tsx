@@ -188,7 +188,7 @@ export const TaskRow = memo(function TaskRow({
           <AppInfoBar
             tone="critical"
             title={`${t('tasks.problemLabel')}${problem.what}`}
-            message={`${t('tasks.suggestionLabel')}${problem.how}`}
+            message={[`${t('tasks.suggestionLabel')}${problem.how}`, ...problem.notes].join(' ')}
             actions={
               <>
                 {problem.primaryFixCode && problem.primaryFixLabel && (

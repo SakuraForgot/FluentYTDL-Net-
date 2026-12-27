@@ -76,7 +76,9 @@ public sealed class DownloadEngine : IAsyncDisposable
         _gatekeeper = gatekeeper;
         _activity = activity;
         _state = new TaskStateWriter(db, record => TaskUpdated?.Invoke(record));
-        _planPreparer = new TaskPlanPreparer(auth, extractor, pot, observability, _state);
+        Routes = new RouteRunner(settings, auth, extractor, observability);
+        toolchain.YtDlpCoreInstalled += Routes.ForgetWhatWorked;
+        _planPreparer = new TaskPlanPreparer(auth, Routes, pot, observability, _state);
         _ytDlpRun = new YtDlpDownloadRun(paths, auth, toolchain, pot, diagnostics, observability, gatekeeper, _state);
 
         int maxConcurrent = Math.Clamp(_settings.GetSnapshot().MaxConcurrentDownloads, 1, 6);
@@ -86,6 +88,9 @@ public sealed class DownloadEngine : IAsyncDisposable
 
     /// <summary>Renews dead account sessions. Without it, a dead session is only reported.</summary>
     public AccountSessionManager? Sessions { get; init; }
+
+    /// <summary>Shared with everything else that reads videos, so all of it knows which route worked last.</summary>
+    public RouteRunner Routes { get; }
 
     public event Action<TaskRecord>? TaskUpdated;
 
@@ -909,7 +914,11 @@ public sealed class DownloadEngine : IAsyncDisposable
             CancellationToken ct = linkedCts.Token;
             ct.ThrowIfCancellationRequested();
 
-            await RunTaskAsync(work, exec, runId, shutdownToken, ct).ConfigureAwait(false);
+            RouteAttempts attempts = await Routes.PlanTaskAsync(work.Target, work.Intent, ct).ConfigureAwait(false);
+            while (await RunTaskAsync(work, exec, attempts, runId, shutdownToken, ct).ConfigureAwait(false) is { } startOver)
+            {
+                work = startOver;
+            }
         }
         catch (ExtractionException ex)
         {
@@ -980,18 +989,20 @@ public sealed class DownloadEngine : IAsyncDisposable
     }
 
     /// <summary>Prepares, downloads and finishes a task. The caller handles cancellation and releases what the task holds.</summary>
-    private async Task RunTaskAsync(
+    /// <returns>The task to run once more on the next route, or null when it has ended.</returns>
+    private async Task<QueuedDownloadWork?> RunTaskAsync(
         QueuedDownloadWork work,
         ActiveTaskExecution exec,
+        RouteAttempts attempts,
         string runId,
         CancellationToken shutdownToken,
         CancellationToken ct)
     {
         AppSettings settings = _settings.GetSnapshot();
-        PreparedTaskPlan? prepared = await _planPreparer.PrepareAsync(work, exec, settings, runId, ct).ConfigureAwait(false);
+        PreparedTaskPlan? prepared = await _planPreparer.PrepareAsync(work, exec, attempts, settings, runId, ct).ConfigureAwait(false);
         if (prepared is null)
         {
-            return;
+            return null;
         }
 
         (work, ExecutionPlan plan, CanonicalMedia? media, ResolvedExecutionAuth authState) = prepared;
@@ -1050,6 +1061,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 YtDlpDownloadResult run = await _ytDlpRun.RunAsync(
                     work,
                     exec,
+                    attempts,
                     plan,
                     settings,
                     staging,
@@ -1061,12 +1073,18 @@ public sealed class DownloadEngine : IAsyncDisposable
                 if (run.Outcome == YtDlpDownloadOutcome.Cancelled)
                 {
                     await HandleCancellationOrPauseAsync(exec, staging, shutdownToken).ConfigureAwait(false);
-                    return;
+                    return null;
+                }
+
+                if (run.Outcome == YtDlpDownloadOutcome.SwitchRoute)
+                {
+                    Routes.LogSwitch(attempts, runId);
+                    return StartOver(work, exec, attempts);
                 }
 
                 if (run.Outcome == YtDlpDownloadOutcome.Failed)
                 {
-                    return;
+                    return null;
                 }
 
                 candidates = run.Candidates;
@@ -1178,7 +1196,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                     taskId: work.InitialRecord.Id,
                     runId: runId);
                 await _state.PersistAsync(exec, TaskStatusKind.Failed, "cover_download_failed").ConfigureAwait(false);
-                return;
+                return null;
             }
 
             ShowPostProcessStep(TaskPostProcessKind.MovingFiles);
@@ -1211,6 +1229,8 @@ public sealed class DownloadEngine : IAsyncDisposable
             }
 
             await _state.PersistAsync(exec, TaskStatusKind.Completed, detailCode, forcePersist: true).ConfigureAwait(false);
+            await Routes.RememberAsync(work.Target, attempts, work.Intent.AccountProfileId, ct).ConfigureAwait(false);
+            return null;
         }
         finally
         {
@@ -1219,6 +1239,28 @@ public sealed class DownloadEngine : IAsyncDisposable
                 _preciseClipMutex.Release();
             }
         }
+    }
+
+    /// <summary>Throws away everything the failed route read and downloaded.</summary>
+    private static QueuedDownloadWork StartOver(QueuedDownloadWork work, ActiveTaskExecution exec, RouteAttempts attempts)
+    {
+        StagingTransaction? staging;
+        lock (exec.StateLock)
+        {
+            staging = exec.Staging;
+            exec.Staging = null;
+            exec.Tracker = null;
+            exec.CurrentRecord = exec.CurrentRecord with { ProgressRatio = 0, DownloadedBytes = null, TotalBytes = null, Streams = null };
+        }
+
+        staging?.Dispose();
+        return work with
+        {
+            Intent = work.Intent with { ForceGuestMode = attempts.Current.Guest, YtDlpCore = null },
+            Media = null,
+            Plan = null,
+            IsResume = false,
+        };
     }
 
     private async Task HandleCancellationOrPauseAsync(

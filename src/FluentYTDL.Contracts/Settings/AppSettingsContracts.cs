@@ -214,7 +214,9 @@ public sealed record AppSettings(
     bool AutoDownloadOnPaste = false,
     // The yt-dlp core of the route without and with an account. Null: the app decides.
     YtDlpChannelKind? GuestCore = null,
-    YtDlpChannelKind? AccountCore = null)
+    YtDlpChannelKind? AccountCore = null,
+    RouteIdentityKind FirstRoute = RouteIdentityKind.Guest,
+    bool SwitchRouteOnFailure = true)
 {
     public static AppSettings CreateDefault(string defaultOutputDirectory) => new(
         SchemaVersion: 1,

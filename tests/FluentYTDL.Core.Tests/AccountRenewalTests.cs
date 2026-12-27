@@ -249,6 +249,7 @@ public sealed class AccountRenewalTests
         if (!OperatingSystem.IsWindows()) return;
         using var sb = new TestSandbox();
         await using Rig rig = await Rig.CreateAsync(sb);
+        rig.Settings.Update(s => s with { FirstRoute = RouteIdentityKind.Account, SwitchRouteOnFailure = false });
         rig.Renewer.Next = _ => SignedIn("new");
         ExtractionCoordinator extractor = rig.CreateExtractor(_ => new ProcessRunResult(0, false, [VideoJson]));
         var post = new PostProcessor(sb.Paths, rig.Toolchain, new MediaInspector(sb.Paths, rig.Toolchain));

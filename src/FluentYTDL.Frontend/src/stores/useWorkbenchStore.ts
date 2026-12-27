@@ -43,7 +43,7 @@ import { buildChannelTabUrl, isChannelTarget, normalizeChannelTab } from '../dom
 import { maxNominalTier } from '../domain/mediaFacts'
 import { showToast } from '../components/facade'
 import { t } from '../i18n'
-import { presentDiagnosisOrRejectionCode, presentRpcError } from '../presentation/diagnostics'
+import { presentDiagnosisOrRejectionCode, presentRouteFailures, presentRpcError } from '../presentation/diagnostics'
 import { registerPresetDefaultsSync, useAppStore } from './useAppStore'
 import { useTasksStore } from './useTasksStore'
 
@@ -295,7 +295,12 @@ function ensureStreamListener(): void {
       if (batch.errorCode && batch.errorCode !== 'cancelled') {
         cachedCompoundListComplete = false
         useWorkbenchStore.setState({
-          errorText: presentDiagnosisOrRejectionCode(batch.errorCode) ?? t('ipcError.ipc_command_failed'),
+          errorText: [
+            presentDiagnosisOrRejectionCode(batch.errorCode) ?? t('ipcError.ipc_command_failed'),
+            presentRouteFailures(batch.routeFailures),
+          ]
+            .filter(Boolean)
+            .join(' '),
         })
       } else if (!batch.errorCode) {
         useWorkbenchStore.setState({ errorText: null })

@@ -117,6 +117,7 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(ExternalUrlNotificationPayload))]
 [JsonSerializable(typeof(SystemAppearancePayload))]
 [JsonSerializable(typeof(HostPushEnvelope))]
+[JsonSerializable(typeof(IReadOnlyList<RouteFailure>))]
 [JsonSerializable(typeof(IReadOnlyList<TraceLogEntry>))]
 [JsonSerializable(typeof(List<TraceLogEntry>))]
 [JsonSerializable(typeof(IReadOnlyList<NotificationRecord>))]
