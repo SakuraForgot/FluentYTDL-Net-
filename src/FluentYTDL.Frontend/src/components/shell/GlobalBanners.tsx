@@ -17,6 +17,7 @@ export function GlobalBanners() {
   const resumeGatekeeper = useAppStore((s) => s.resumeGatekeeper)
   const dismissRateLimitBanner = useAppStore((s) => s.dismissRateLimitBanner)
   const tools = useAppStore((s) => s.tools)
+  const coreDownload = useAppStore((s) => s.coreDownload)
   const navigateTo = useAppStore((s) => s.navigateTo)
   const clipboardPrompt = useAppStore((s) => s.clipboardPrompt)
   const dismissClipboardPrompt = useAppStore((s) => s.dismissClipboardPrompt)
@@ -25,10 +26,13 @@ export function GlobalBanners() {
   const hasListPrompt = useQuickDownloadStore((s) => s.prompts.length > 0)
   // The download page shows the prompt under its input box; everywhere else it appears here.
   const inputBoxVisible = useWorkbenchStore((s) => s.mode === 'empty')
-  const onDownloadPage = useAppStore((s) => s.activeTab === 'workbench')
+  const activeTab = useAppStore((s) => s.activeTab)
+  const onDownloadPage = activeTab === 'workbench'
   const showListPrompt = hasListPrompt && !(onDownloadPage && inputBoxVisible)
 
   useClipboardAction()
+
+  const showCoreDownload = coreDownload !== null && activeTab !== 'settings'
 
   const showRateLimit = useMemo(() => {
     if (!gatekeeper.pausedByRateLimit) return false
@@ -36,8 +40,9 @@ export function GlobalBanners() {
     return dismissedForTrip !== key
   }, [gatekeeper, dismissedForTrip])
 
+  // A yt-dlp core is downloaded when it is first needed, so a missing one is no problem.
   const missingTools = useMemo(
-    () => tools.filter((item) => !item.exists && (item.kind === 'yt_dlp' || item.kind === 'ffmpeg')),
+    () => tools.filter((item) => !item.exists && item.kind === 'ffmpeg'),
     [tools],
   )
 
@@ -61,7 +66,7 @@ export function GlobalBanners() {
     navigateTo('workbench')
   }
 
-  if (!showRateLimit && missingTools.length === 0 && !clipboardPrompt && !showListPrompt) return null
+  if (!showRateLimit && missingTools.length === 0 && !clipboardPrompt && !showListPrompt && !showCoreDownload) return null
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-2.5">
@@ -91,6 +96,18 @@ export function GlobalBanners() {
             <AppButton size="sm" variant="accent" onClick={() => navigateTo('settings', 'components')}>
               {t('toolchainBanner.action')}
             </AppButton>
+          }
+        />
+      )}
+
+      {showCoreDownload && (
+        <AppInfoBar
+          tone="info"
+          title={t('settings.cores.downloadingTitle', { core: enumLabel('YtDlpChannelKind', coreDownload.ytDlpCore ?? 'stable') })}
+          message={
+            coreDownload.progressRatio === null
+              ? t('settings.cores.downloadingBody')
+              : `${t('settings.cores.downloadingBody')} ${Math.round(coreDownload.progressRatio * 100)}%`
           }
         />
       )}

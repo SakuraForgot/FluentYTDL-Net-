@@ -44,7 +44,8 @@ public sealed class SettingsAndCustomArgsTests
         AppSettings initial = svc.GetSnapshot();
         Assert.Equal(AppThemeMode.System, initial.Theme);
         Assert.False(initial.DeveloperMode);
-        Assert.Equal(YtDlpChannelKind.Sabr, initial.YtDlpChannel);
+        Assert.Null(initial.GuestCore);
+        Assert.Null(initial.AccountCore);
         Assert.IsType<SubtitleSelectionDisabled>(initial.DefaultPreset.Subtitles);
         Assert.True(File.Exists(sb.Paths.SettingsFilePath));
 

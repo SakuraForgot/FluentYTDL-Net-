@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using FluentYTDL.Core.Toolchain;
 using Microsoft.Win32;
 
 namespace FluentYTDL.Core.Runtime;
@@ -65,10 +66,15 @@ public static class ShellIntegrationService
 
     public static IReadOnlyList<string> GetManagedToolPathDirectories(AppPaths paths)
     {
-        string[] subdirs = ["yt-dlp", "ffmpeg", "deno", "atomicparsley"];
-        return subdirs
-            .Select(sub => Path.Combine(paths.ToolsRoot, sub))
-            .Where(Directory.Exists)
+        // Only one of the yt-dlp cores can answer to "yt-dlp" on the command line.
+        var toolPaths = new ToolPaths(paths);
+        IEnumerable<string> ytDlp = YtDlpCores.All
+            .Where(core => File.Exists(toolPaths.GetYtDlpPath(core)))
+            .Select(toolPaths.GetYtDlpDirectory)
+            .Take(1);
+        string[] subdirs = ["ffmpeg", "deno", "atomicparsley"];
+        return ytDlp
+            .Concat(subdirs.Select(sub => Path.Combine(paths.ToolsRoot, sub)).Where(Directory.Exists))
             .ToArray();
     }
 

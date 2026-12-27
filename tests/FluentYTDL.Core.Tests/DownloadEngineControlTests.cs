@@ -383,9 +383,9 @@ public sealed class DownloadEngineControlTests
         var postProcessor = new PostProcessor(sb.Paths, toolchain, inspector, settings: settings);
         var engine = new DownloadEngine(sb.Paths, settings, db, auth, toolchain, pot, extractor, postProcessor, diag, obs, gatekeeper);
 
-        // Stub yt-dlp binary check for BuildDownloadArguments/GetYtDlpPath.
-        Directory.CreateDirectory(Path.GetDirectoryName(toolchain.GetYtDlpPath())!);
-        await File.WriteAllBytesAsync(toolchain.GetYtDlpPath(), "MZ"u8.ToArray());
+        // Stub yt-dlp binary check for BuildDownloadArguments.
+        Directory.CreateDirectory(Path.GetDirectoryName(toolchain.Cores.GetPath(YtDlpChannelKind.Stable))!);
+        await File.WriteAllBytesAsync(toolchain.Cores.GetPath(YtDlpChannelKind.Stable), "MZ"u8.ToArray());
 
         using JsonDocument doc = JsonDocument.Parse(fixtureJson);
         CanonicalMedia media = CanonicalMediaMapper.MapCanonicalMedia(

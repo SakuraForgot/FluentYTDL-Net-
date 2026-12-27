@@ -10,11 +10,13 @@ using FluentYTDL.Core.Auth;
 using FluentYTDL.Core.Extraction;
 using FluentYTDL.Core.Observability;
 using FluentYTDL.Core.Planning;
+using FluentYTDL.Core.Routes;
 using FluentYTDL.Core.Toolchain;
 
 namespace FluentYTDL.Core.Download;
 
-internal sealed record PreparedTaskPlan(ExecutionPlan Plan, CanonicalMedia? Media, ResolvedExecutionAuth Auth);
+/// <param name="Work">The task with its identity and core filled in.</param>
+internal sealed record PreparedTaskPlan(QueuedDownloadWork Work, ExecutionPlan Plan, CanonicalMedia? Media, ResolvedExecutionAuth Auth);
 
 /// <summary>
 /// Decides, before a task downloads anything, which identity it uses and what exactly it downloads.
@@ -74,9 +76,11 @@ internal sealed class TaskPlanPreparer(
                 flowId: runId,
                 forceGuestMode: work.Intent.ForceGuestMode,
                 accountProfileId: work.Intent.AccountProfileId,
+                core: DownloadRoutePolicy.ChooseCore(work.Intent, settings, authState.IsEffectiveGuest),
                 ct: ct).ConfigureAwait(false);
             authState = await auth.ResolveExecutionAuthAsync(platform, work.Intent.ForceGuestMode, ct, work.Intent.AccountProfileId).ConfigureAwait(false);
             plan = ResolvePlan(work, media, settings, authState);
+            work = work with { Intent = work.Intent with { ForceGuestMode = media.ResolvedAsGuest, YtDlpCore = media.YtDlpCore } };
 
             lock (exec.StateLock)
             {
@@ -87,6 +91,7 @@ internal sealed class TaskPlanPreparer(
                     DurationSeconds = media.Summary.DurationSeconds,
                     ThumbnailUrl = TaskThumbnail.Resolve(media, work.Target) ?? exec.CurrentRecord.ThumbnailUrl,
                     ExecutionPlanJson = JsonSerializer.Serialize(plan, AppJsonContext.Default.ExecutionPlan),
+                    EffectiveIntentJson = JsonSerializer.Serialize(work.Intent, AppJsonContext.Default.EffectiveIntent),
                 };
             }
         }
@@ -107,7 +112,7 @@ internal sealed class TaskPlanPreparer(
             return null;
         }
 
-        return new PreparedTaskPlan(plan, media, authState);
+        return new PreparedTaskPlan(work, plan, media, authState);
     }
 
     public ExecutionPlan ResolvePlan(

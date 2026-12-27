@@ -54,7 +54,7 @@ public sealed class ToolchainManager
     private readonly ToolReleaseChecker _releaseChecker;
     private readonly ObservabilityService? _observability;
     private readonly SemaphoreSlim _updateLock = new(1, 1);
-    private readonly ConcurrentDictionary<ExternalToolKind, string> _pendingToolVersions = new();
+    private readonly ConcurrentDictionary<(ExternalToolKind Kind, YtDlpChannelKind? Core), string> _pendingToolVersions = new();
 
     private PotSupervisor? _potSupervisor;
     private ComponentActivityCoordinator? _activityCoordinator;
@@ -81,7 +81,25 @@ public sealed class ToolchainManager
             new SabrReleaseFinder(_httpClients, _releaseCache, observability),
             observability);
         SabrPolicy = sabrPolicy ?? YouTubeSabrPolicy.ExperimentalDefault;
+        Cores = new YtDlpCores(
+            _toolPaths,
+            async (core, ct) =>
+            {
+                try
+                {
+                    await DownloadAndApplyToolUpdateAsync(ExternalToolKind.YtDlp, core, ct: ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    // Not awaited: the task that needs the core should go on right away.
+                    _ = NotifyToolsChangedAsync();
+                }
+            },
+            observability);
     }
+
+    /// <summary>The yt-dlp builds on disk. Every yt-dlp run gets its program from here.</summary>
+    public YtDlpCores Cores { get; }
 
     internal PotRuntimeHooks? Hooks { get; set; }
 
@@ -97,7 +115,6 @@ public sealed class ToolchainManager
 
     public string? PendingPotVersion { get; private set; }
 
-    public string GetYtDlpPath() => _toolPaths.GetYtDlpPath();
     public string GetFfmpegPath() => _toolPaths.GetFfmpegPath();
     public string GetFfprobePath() => _toolPaths.GetFfprobePath();
     public string GetDenoPath() => _toolPaths.GetDenoPath();
@@ -179,8 +196,10 @@ public sealed class ToolchainManager
     public async Task<IReadOnlyList<ToolStatusRecord>> InspectAllToolsAsync(CancellationToken ct = default)
     {
         RecoverIncompleteInstallJournal();
+        Cores.MoveOldLayout();
 
-        Task<ToolStatusRecord> ytdlp = ProbeBinaryAsync(ExternalToolKind.YtDlp, GetYtDlpPath(), ["--version"], ct);
+        Task<ToolStatusRecord[]> ytDlpCores = Task.WhenAll(
+            YtDlpCores.All.Select(core => ProbeBinaryAsync(ExternalToolKind.YtDlp, Cores.GetPath(core), ["--version"], ct)));
         Task<ToolStatusRecord> ffmpeg = ProbeBinaryAsync(ExternalToolKind.Ffmpeg, GetFfmpegPath(), ["-version"], ct);
         Task<ToolStatusRecord> ffprobe = ProbeBinaryAsync(ExternalToolKind.Ffprobe, GetFfprobePath(), ["-version"], ct);
         Task<ToolStatusRecord> denoTask = ProbeBinaryAsync(ExternalToolKind.Deno, GetDenoPath(), ["--version"], ct);
@@ -205,7 +224,7 @@ public sealed class ToolchainManager
 
         return
         [
-            await ytdlp.ConfigureAwait(false),
+            .. await ytDlpCores.ConfigureAwait(false),
             ffmpegStatus,
             ffprobeStatus,
             deno,
@@ -257,7 +276,7 @@ public sealed class ToolchainManager
         CancellationToken ct = default)
     {
         ToolReleaseTarget target = ToolReleaseChecker.ResolveTarget(kind, channel, SabrPolicy);
-        (string? currentVer, bool ffprobeHealthy, string? localExeSha) = await ProbeToolStateForCheckAsync(kind, ct).ConfigureAwait(false);
+        (string? currentVer, bool ffprobeHealthy, string? localExeSha) = await ProbeToolStateForCheckAsync(kind, channel, ct).ConfigureAwait(false);
         ToolReleaseLookup release = await _releaseChecker.LookUpAsync(kind, channel, target, SabrPolicy, forceRefresh, ct).ConfigureAwait(false);
         if (!release.FromCache)
         {
@@ -270,8 +289,8 @@ public sealed class ToolchainManager
         ToolStatusRecord? pot = kind == ExternalToolKind.PotProvider ? InspectPotBundle() : null;
         var installed = new InstalledToolState(
             pot is not null ? pot.Version : currentVer,
-            ToolInstallManifest.TryRead(_toolPaths.GetDirectory(kind)),
-            PendingApply: _pendingToolVersions.ContainsKey(kind)
+            ToolInstallManifest.TryRead(_toolPaths.GetDirectory(kind, channel)),
+            PendingApply: _pendingToolVersions.ContainsKey(PendingKey(kind, channel))
                 || (kind == ExternalToolKind.PotProvider && !string.IsNullOrWhiteSpace(PendingPotVersion)),
             ffprobeHealthy,
             localExeSha,
@@ -340,9 +359,10 @@ public sealed class ToolchainManager
         string stageFile = Path.Combine(_paths.TempDir, $"dl_{kind.ToString().ToLowerInvariant()}_{Guid.NewGuid():N}{ext}");
         try
         {
-            await CreateDownloader().DownloadFileAsync(kind, uri, stageFile, EmitDownloadProgress, ct).ConfigureAwait(false);
+            await CreateDownloader().DownloadFileAsync(kind, uri, stageFile, p => EmitDownloadProgress(p, channel), ct).ConfigureAwait(false);
             return await InstallToolInternalAsync(
                 kind,
+                channel,
                 stageFile,
                 expectedSha,
                 manifestChannel: kind == ExternalToolKind.YtDlp ? channelKey : "stable",
@@ -358,15 +378,18 @@ public sealed class ToolchainManager
     /// Installs or replaces a local binary package (<c>.exe</c>/<c>.zip</c>/<c>.7z</c>) or POT package
     /// (full offline bundle, upstream source zip, or matching-version plugin zip) atomically.
     /// </summary>
+    /// <param name="core">Which yt-dlp core the file replaces; not read for other tools.</param>
     public Task<ToolStatusRecord> ImportLocalToolAsync(
         ExternalToolKind kind,
         string sourcePackagePath,
         string? expectedSha256 = null,
-        CancellationToken ct = default) =>
-        InstallToolInternalAsync(kind, sourcePackagePath, expectedSha256, manifestChannel: "local", ct);
+        CancellationToken ct = default,
+        YtDlpChannelKind core = YtDlpChannelKind.Stable) =>
+        InstallToolInternalAsync(kind, core, sourcePackagePath, expectedSha256, manifestChannel: "local", ct);
 
     private async Task<ToolStatusRecord> InstallToolInternalAsync(
         ExternalToolKind kind,
+        YtDlpChannelKind core,
         string sourcePackagePath,
         string? expectedSha256,
         string manifestChannel,
@@ -385,7 +408,7 @@ public sealed class ToolchainManager
                 $"Invalid expected SHA-256 format: '{expectedSha256}'.");
         }
 
-        EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "verifying", 0, null, null, null));
+        EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "verifying", 0, null, null, null), core);
         string actualPackageSha = await ComputeFileSha256HexAsync(sourcePackagePath, ct).ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(normalizedExpected)
             && !string.Equals(actualPackageSha, normalizedExpected, StringComparison.OrdinalIgnoreCase))
@@ -402,7 +425,7 @@ public sealed class ToolchainManager
 
         await _updateLock.WaitAsync(ct).ConfigureAwait(false);
         string stagingDir = Path.Combine(_paths.TempDir, $"tool_stage_{Guid.NewGuid():N}");
-        string targetDir = _toolPaths.GetDirectory(kind);
+        string targetDir = _toolPaths.GetDirectory(kind, core);
         bool transferredOwnership = false;
 
         try
@@ -432,7 +455,7 @@ public sealed class ToolchainManager
             }
             else if (ext is ".zip" or ".7z")
             {
-                EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "extracting", 0, null, null, null));
+                EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "extracting", 0, null, null, null), core);
                 ExtractArchiveSafely(sourcePackagePath, stagingDir);
                 string? locatedExe = Directory.EnumerateFiles(stagingDir, primaryName, SearchOption.AllDirectories).FirstOrDefault();
                 if (locatedExe is null)
@@ -474,7 +497,9 @@ public sealed class ToolchainManager
                 throw new NotSupportedException($"Unsupported tool package format: {ext}");
             }
 
-            if (_activityCoordinator is not null)
+            // A core that is not there yet cannot be in use, and the task that asked for it is waiting.
+            bool replacesNothing = kind == ExternalToolKind.YtDlp && !Cores.IsInstalled(core);
+            if (_activityCoordinator is not null && !replacesNothing)
             {
                 IDisposable activationGate = _activityCoordinator.BeginExclusiveActivation(out Task waitForIdleTask);
                 if (!waitForIdleTask.IsCompleted)
@@ -482,7 +507,7 @@ public sealed class ToolchainManager
                     string pendingLabel = !string.IsNullOrWhiteSpace(stagedProbe.Version)
                         ? stagedProbe.Version!
                         : manifestChannel;
-                    _pendingToolVersions[kind] = pendingLabel;
+                    _pendingToolVersions[PendingKey(kind, core)] = pendingLabel;
                     _observability?.Log(
                         TraceLogLevel.Info,
                         "toolchain.deferred",
@@ -497,7 +522,7 @@ public sealed class ToolchainManager
                             await _updateLock.WaitAsync().ConfigureAwait(false);
                             try
                             {
-                                EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null, null));
+                                EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null, null), core);
                                 await CommitStagedToolFilesAsync(
                                     kind,
                                     targetDir,
@@ -510,7 +535,7 @@ public sealed class ToolchainManager
                             }
                             finally
                             {
-                                _pendingToolVersions.TryRemove(kind, out _);
+                                _pendingToolVersions.TryRemove(PendingKey(kind, core), out _);
                                 PotBundleManager.TryDeleteDirectoryExtended(stagingDir);
                                 _updateLock.Release();
                             }
@@ -524,17 +549,7 @@ public sealed class ToolchainManager
                             activationGate.Dispose();
                         }
 
-                        if (_onDeferredCommitCompleted is not null)
-                        {
-                            try
-                            {
-                                await _onDeferredCommitCompleted().ConfigureAwait(false);
-                            }
-                            catch
-                            {
-                                // Best-effort post-commit notification.
-                            }
-                        }
+                        await NotifyToolsChangedAsync().ConfigureAwait(false);
                     });
 
                     Task? existingTask = PendingActivationTask;
@@ -554,7 +569,7 @@ public sealed class ToolchainManager
 
                 try
                 {
-                    EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null, null));
+                    EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null, null), core);
                     await CommitStagedToolFilesAsync(
                         kind,
                         targetDir,
@@ -572,7 +587,7 @@ public sealed class ToolchainManager
                 }
             }
 
-            EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null, null));
+            EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null, null), core);
             await CommitStagedToolFilesAsync(
                 kind,
                 targetDir,
@@ -595,6 +610,21 @@ public sealed class ToolchainManager
         }
     }
 
+    private async Task NotifyToolsChangedAsync()
+    {
+        try
+        {
+            await (_onDeferredCommitCompleted?.Invoke() ?? Task.CompletedTask).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Best-effort post-commit notification.
+        }
+    }
+
+    private static (ExternalToolKind Kind, YtDlpChannelKind? Core) PendingKey(ExternalToolKind kind, YtDlpChannelKind? core) =>
+        (kind, kind == ExternalToolKind.YtDlp ? core : null);
+
     private async Task CommitStagedToolFilesAsync(
         ExternalToolKind kind,
         string targetDir,
@@ -608,9 +638,17 @@ public sealed class ToolchainManager
         string journalPath = Path.Combine(_paths.TempDir, ".install-journal.json");
         await WriteJournalAsync(journalPath, targetDir, stagingDir, ct).ConfigureAwait(false);
 
-        foreach ((string srcPath, string destPath) in stagedMoves)
+        if (kind == ExternalToolKind.YtDlp)
         {
-            File.Move(srcPath, destPath, overwrite: true);
+            // yt-dlp may be a folder: its program only works with the files it came with.
+            await YtDlpCores.ReplaceFolderAsync(Path.GetDirectoryName(stagedMoves[0].SourcePath)!, targetDir, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            foreach ((string srcPath, string destPath) in stagedMoves)
+            {
+                File.Move(srcPath, destPath, overwrite: true);
+            }
         }
 
         if (kind != ExternalToolKind.PotProvider)
@@ -1241,7 +1279,7 @@ public sealed class ToolchainManager
         {
             await Hooks.RunOfflinePreAcceptanceAsync(
                 GetDenoPath(),
-                GetYtDlpPath(),
+                Cores.AnyPath(),
                 candidatePotDir,
                 candidatePluginRoot,
                 version,
@@ -1251,7 +1289,7 @@ public sealed class ToolchainManager
 
         await PotBundleManager.RunOfflinePreAcceptanceAsync(
             GetDenoPath(),
-            GetYtDlpPath(),
+            Cores.AnyPath(),
             candidatePotDir,
             candidatePluginRoot,
             version,
@@ -1622,6 +1660,7 @@ public sealed class ToolchainManager
 
     private async Task<(string? Version, bool FfprobeHealthy, string? LocalExeSha256)> ProbeToolStateForCheckAsync(
         ExternalToolKind kind,
+        YtDlpChannelKind core,
         CancellationToken ct)
     {
         if (kind == ExternalToolKind.PotProvider)
@@ -1629,7 +1668,8 @@ public sealed class ToolchainManager
             return (InspectPotBundle().Version, true, null);
         }
 
-        string currentExe = _toolPaths.GetExecutablePath(kind);
+        Cores.MoveOldLayout();
+        string currentExe = _toolPaths.GetExecutablePath(kind, core);
         ToolStatusRecord probe = await ProbeBinaryAsync(kind, currentExe, [ToolVersions.GetVersionFlag(kind)], ct).ConfigureAwait(false);
 
         bool ffprobeHealthy = true;
@@ -1663,6 +1703,16 @@ public sealed class ToolchainManager
             AllowLoopbackDownloadsForTesting,
             DownloadStallTimeout);
 
+    private void EmitDownloadProgress(ToolDownloadProgressPayload payload, YtDlpChannelKind core)
+    {
+        if (payload.Kind == ExternalToolKind.YtDlp)
+        {
+            payload = payload with { YtDlpCore = core };
+        }
+
+        EmitDownloadProgress(payload);
+    }
+
     private void EmitDownloadProgress(ToolDownloadProgressPayload payload)
     {
         try
@@ -1682,12 +1732,15 @@ public sealed class ToolchainManager
         CancellationToken ct)
     {
         string? pendingVersion = null;
-        bool isInstalledTarget = string.Equals(
-            Path.GetFullPath(AppPaths.StripExtendedLengthPrefix(executablePath)),
-            Path.GetFullPath(AppPaths.StripExtendedLengthPrefix(_toolPaths.GetExecutablePath(kind))),
-            StringComparison.OrdinalIgnoreCase);
+        YtDlpChannelKind? core = kind == ExternalToolKind.YtDlp ? Cores.CoreAt(executablePath) : null;
+        bool isInstalledTarget = kind == ExternalToolKind.YtDlp
+            ? core is not null
+            : string.Equals(
+                Path.GetFullPath(AppPaths.StripExtendedLengthPrefix(executablePath)),
+                Path.GetFullPath(AppPaths.StripExtendedLengthPrefix(_toolPaths.GetExecutablePath(kind, default))),
+                StringComparison.OrdinalIgnoreCase);
 
-        if (isInstalledTarget && _pendingToolVersions.TryGetValue(kind, out string? pv))
+        if (isInstalledTarget && _pendingToolVersions.TryGetValue(PendingKey(kind, core), out string? pv))
         {
             pendingVersion = pv;
         }
@@ -1702,7 +1755,8 @@ public sealed class ToolchainManager
                 false,
                 "Binary not found",
                 StatusCode: pendingVersion is not null ? "tool_pending_apply" : null,
-                PendingVersion: pendingVersion);
+                PendingVersion: pendingVersion,
+                YtDlpCore: core);
         }
 
         try
@@ -1732,7 +1786,8 @@ public sealed class ToolchainManager
                 ok ? null : $"Exit code {res.ExitCode}",
                 StatusCode: pendingVersion is not null ? "tool_pending_apply" : null,
                 PendingVersion: pendingVersion,
-                Channel: installedChannel);
+                Channel: installedChannel,
+                YtDlpCore: core);
         }
         catch (Exception ex)
         {
@@ -1744,7 +1799,8 @@ public sealed class ToolchainManager
                 false,
                 ex.Message,
                 StatusCode: pendingVersion is not null ? "tool_pending_apply" : null,
-                PendingVersion: pendingVersion);
+                PendingVersion: pendingVersion,
+                YtDlpCore: core);
         }
     }
 

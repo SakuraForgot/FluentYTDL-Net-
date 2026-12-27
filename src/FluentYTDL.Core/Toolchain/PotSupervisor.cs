@@ -284,7 +284,7 @@ public sealed class PotSupervisor : IDisposable
         string pluginProbeDetail = "Skipped (bundle incomplete)";
         if (bundleCheck.Compatible)
         {
-            string ytDlpExe = _toolchain.GetYtDlpPath();
+            string ytDlpExe = _toolchain.Cores.AnyPath();
             if (!File.Exists(ytDlpExe))
             {
                 pluginProbeCode = ContractCodeCatalog.IpcErrors.PotYtDlpMissing;

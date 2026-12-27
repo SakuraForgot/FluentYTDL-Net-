@@ -18,7 +18,7 @@ Because upstream `yt-dlp` SABR support is still under review, all experimental S
 | `<= 360p` `"forcing SABR streaming"` retry + quality-gain gate | **Experimental SABR** | `YouTubeSabrModule.ShouldAttemptFallbackRetry` / `DidRetryImproveQuality` → `ExtractionCoordinator` |
 | Clip non-`sabr` protocol sort bonus (`PreferNonSabrProtocolOnClips`) | **Experimental SABR** | `YouTubeSabrModule.GetClipProtocolSortBonus` → `PlanResolver` |
 | SABR quality-restriction signal & `sabr_formats_skipped` symptom promotion | **Experimental SABR** | `YouTubeSabrModule.HasSabrRestrictionSignal` / `TryPromoteSabrSymptom` → `PlanResolver`, `DiagnosticsEngine` |
-| Channel selector option `'sabr'` & DevTools SABR simulation toggle | **Experimental SABR** | `Frontend/src/domain/sabrAdapter.ts` → `SettingsComponentsSection.tsx`, `SettingsDevSection.tsx`, `useTasksStore.ts`, `mockData.ts` |
+| Channel selector option `'sabr'` & DevTools SABR simulation toggle | **Experimental SABR** | `Frontend/src/domain/sabrAdapter.ts` → `SettingsYtDlpCores.tsx`, `SettingsDevSection.tsx` |
 
 ## 2. How to Disable or Adapt Without Removing Files
 
@@ -36,7 +36,7 @@ Because upstream `yt-dlp` SABR support is still under review, all experimental S
 ### Frontend (`sabrAdapter.ts`)
 
 - Set `SABR_WORKAROUND_ENABLED = false` in `src/FluentYTDL.Frontend/src/domain/sabrAdapter.ts`.
-- `'sabr'` is removed from the component channel dropdown (`AVAILABLE_YTDLP_CHANNELS`), legacy saved `'sabr'` settings fall back to `'stable'` via `resolveEffectiveYtDlpChannel`, default mock settings switch to `'stable'`, and the DevTools SABR account simulation toggle is hidden (`SHOW_DEV_SABR_SIMULATION`).
+- `'sabr'` is removed from the core dropdowns and the core list (`YTDLP_CORES`), and the DevTools SABR account simulation toggle is hidden (`SHOW_DEV_SABR_SIMULATION`). A route already set to `'sabr'` keeps it until the user picks another core.
 
 ## 3. Full Removal & Backward-Compatibility Checklist
 

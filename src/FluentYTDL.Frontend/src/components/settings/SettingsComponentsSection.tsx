@@ -13,15 +13,12 @@ import {
   type PickFileSystemResponse,
   type ToolDownloadProgressPayload,
   type ToolReleaseCheckResult,
-  type YtDlpChannelKind,
 } from '@/contracts/generated'
-import { AVAILABLE_YTDLP_CHANNELS, resolveEffectiveYtDlpChannel } from '@/domain/sabrAdapter'
 import { useI18n } from '@/i18n'
 import {
   presentCompanionToolDescription,
   presentRpcError,
   presentVerificationComponentSummary,
-  presentYtDlpDescription,
 } from '@/presentation/diagnostics'
 import { enumLabel } from '@/presentation/enums'
 import { HostRpcError, cancelRequest, invokeCommand, invokeCommandWithHandle, onHostPush } from '@/services/hostBridge'
@@ -40,6 +37,7 @@ import {
   type SelectOption,
 } from '@/components/facade'
 import { useSettingsContext } from './settingsContext'
+import { SettingsYtDlpCores } from './SettingsYtDlpCores'
 
 const COMPANION_TOOLS: readonly ExternalToolKind[] = ['ffmpeg', 'deno', 'atomic_parsley']
 
@@ -55,7 +53,6 @@ export function SettingsComponentsSection() {
 
   const { savedCard, cardErrors, commitCard, flashSaved, setCardError, clearCardError } = useSettingsContext()
 
-  const [ytRelease, setYtRelease] = useState<ToolReleaseCheckResult | null>(null)
   const [companionReleases, setCompanionReleases] = useState<Partial<Record<ExternalToolKind, ToolReleaseCheckResult>>>({})
   const [potRelease, setPotRelease] = useState<ToolReleaseCheckResult | null>(null)
   const [progress, setProgress] = useState<Partial<Record<ExternalToolKind, ToolDownloadProgressPayload>>>({})
@@ -74,15 +71,8 @@ export function SettingsComponentsSection() {
 
   if (!settings) return null
 
-  const ytTool = tools.find((x) => x.kind === 'yt_dlp')
   const potTool = tools.find((x) => x.kind === 'pot_provider')
-  const effChannel = resolveEffectiveYtDlpChannel(settings.ytDlpChannel)
   const potSummary = presentVerificationComponentSummary(potTool, potStatus, potRelease, settings.potEnabled)
-
-  const ytChannelOptions: SelectOption<YtDlpChannelKind>[] = AVAILABLE_YTDLP_CHANNELS.map((c) => ({
-    value: c,
-    label: enumLabel('YtDlpChannelKind', c),
-  }))
 
   const appChannelOptions: SelectOption<AppUpdateChannelKind>[] = (['stable', 'pre'] as const).map((v) => ({
     value: v,
@@ -93,14 +83,12 @@ export function SettingsComponentsSection() {
     setBusyTool(`check-${kind}`)
     clearCardError(kind)
     try {
-      const cmd = kind === 'yt_dlp' ? 'toolchain.check_ytdlp' : 'toolchain.check_tool'
-      const res = await invokeCommand<CheckToolUpdateRequest, ToolReleaseCheckResult>(cmd, {
-        channel: effChannel,
+      const res = await invokeCommand<CheckToolUpdateRequest, ToolReleaseCheckResult>('toolchain.check_tool', {
+        channel: 'stable',
         forceRefresh: true,
         toolKind: kind,
       })
-      if (kind === 'yt_dlp') setYtRelease(res)
-      else if (kind === 'pot_provider') setPotRelease(res)
+      if (kind === 'pot_provider') setPotRelease(res)
       else setCompanionReleases((p) => ({ ...p, [kind]: res }))
       if (!res.updateAvailable) flashSaved(kind)
     } catch (err) {
@@ -114,12 +102,11 @@ export function SettingsComponentsSection() {
     setBusyTool(`update-${kind}`)
     clearCardError(kind)
     try {
-      const cmd = kind === 'yt_dlp' ? 'toolchain.update_ytdlp_online' : 'toolchain.update_tool_online'
-      const rel = kind === 'yt_dlp' ? ytRelease : kind === 'pot_provider' ? potRelease : companionReleases[kind]
+      const rel = kind === 'pot_provider' ? potRelease : companionReleases[kind]
       const handle = invokeCommandWithHandle<ApplyOnlineYtDlpUpdateRequest, unknown>(
-        cmd,
+        'toolchain.update_tool_online',
         {
-          channel: effChannel,
+          channel: 'stable',
           downloadUrl: rel?.downloadUrl ?? null,
           toolKind: kind,
           expectedSha256: rel?.expectedSha256 ?? null,
@@ -159,6 +146,7 @@ export function SettingsComponentsSection() {
       const res = await invokeCommand<ImportLocalToolRequest, { version?: string | null }>('toolchain.import_local', {
         toolKind: kind,
         filePath: picked.selectedPath,
+        channel: 'stable',
       })
       await refreshTools()
       flashSaved(kind)
@@ -170,6 +158,7 @@ export function SettingsComponentsSection() {
 
   return (
     <div className="flex flex-col gap-8">
+      <SettingsYtDlpCores />
       <AppSettingGroup
         title={t('settings.components.toolsGroup')}
         actions={
@@ -178,7 +167,7 @@ export function SettingsComponentsSection() {
             icon={<RefreshCw className="size-3.5" />}
             disabled={Boolean(busyTool)}
             onClick={async () => {
-              for (const k of ['yt_dlp', 'pot_provider', ...COMPANION_TOOLS] as ExternalToolKind[]) {
+              for (const k of ['pot_provider', ...COMPANION_TOOLS] as ExternalToolKind[]) {
                 await checkTool(k)
               }
             }}
@@ -187,58 +176,6 @@ export function SettingsComponentsSection() {
           </AppButton>
         }
       >
-
-        <AppSettingCard
-          icon={<Package className="size-4" />}
-          title="yt-dlp"
-          description={presentYtDlpDescription(ytTool, ytRelease)}
-          saved={savedCard === 'yt_dlp'}
-          error={cardErrors.yt_dlp}
-          below={
-            progress.yt_dlp ? (
-              <div className="space-y-1.5">
-                <AppProgressBar
-                  value={Math.round((progress.yt_dlp.progressRatio ?? 0) * 100)}
-                  indeterminate={progress.yt_dlp.progressRatio === null}
-                />
-                <div className="flex justify-between text-[12px] text-[var(--text-2)]">
-                  <span>{t('settings.components.phaseDownloading')}</span>
-                  <AppButton size="sm" variant="subtle" onClick={() => activeReqId.yt_dlp && cancelRequest(activeReqId.yt_dlp)}>
-                    {t('common.cancel')}
-                  </AppButton>
-                </div>
-              </div>
-            ) : undefined
-          }
-        >
-          <AppButton size="sm" disabled={busyTool === 'check-yt_dlp'} onClick={() => void checkTool('yt_dlp')}>
-            {busyTool === 'check-yt_dlp' ? t('settings.components.checkingBtn') : t('settings.components.checkBtn')}
-          </AppButton>
-          {ytRelease?.updateAvailable && (
-            <AppButton size="sm" variant="accent" onClick={() => void updateToolOnline('yt_dlp')}>
-              {t('settings.components.updateBtn')}
-            </AppButton>
-          )}
-          <AppButton size="sm" variant="subtle" onClick={() => void importLocalTool('yt_dlp')}>
-            {t('settings.components.importBtn')}
-          </AppButton>
-        </AppSettingCard>
-
-        <AppSettingCard
-          nested
-          title={t('settings.components.channelTitle')}
-          description={t(`settings.components.channelDesc.${effChannel}`)}
-          saved={savedCard === 'ytChannel'}
-          error={cardErrors.ytChannel}
-        >
-          <AppSelect
-            hideLabel
-            label={t('settings.components.channelTitle')}
-            options={ytChannelOptions}
-            value={effChannel}
-            onChange={(c) => void commitCard('ytChannel', (d) => ({ ...d, ytDlpChannel: c }))}
-          />
-        </AppSettingCard>
 
         <AppSettingCard
           icon={<ShieldCheck className="size-4" />}

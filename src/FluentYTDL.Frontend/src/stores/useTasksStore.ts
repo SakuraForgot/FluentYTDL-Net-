@@ -17,7 +17,6 @@ import type {
 import { invokeCommand, onHostPush } from '../services/hostBridge'
 import { copyLinks } from '../services/ownClipboard'
 import { configFromIntent, configToLayer } from '../domain/mediaConfig'
-import { resolveEffectiveYtDlpChannel } from '../domain/sabrAdapter'
 import { taskGroupOf, taskPrimaryArtifact, type TaskGroup } from '../presentation/tasks'
 import { useAppStore } from './useAppStore'
 
@@ -314,8 +313,8 @@ export const useTasksStore = create<TasksState>((set, get) => ({
         appStore.navigateTo('settings', 'components')
         return 'navigated'
       case 'update_component': {
-        const channel = resolveEffectiveYtDlpChannel(appStore.settings?.ytDlpChannel)
         try {
+          const channel = (JSON.parse(task.effectiveIntentJson) as EffectiveIntent).ytDlpCore ?? 'stable'
           const check = await invokeCommand<CheckToolUpdateRequest, ToolReleaseCheckResult>('toolchain.check_ytdlp', {
             channel,
             forceRefresh: false,

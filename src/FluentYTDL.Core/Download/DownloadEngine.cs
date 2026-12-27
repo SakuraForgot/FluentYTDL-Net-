@@ -14,6 +14,7 @@ using FluentYTDL.Core.Diagnostics;
 using FluentYTDL.Core.Extraction;
 using FluentYTDL.Core.Observability;
 using FluentYTDL.Core.Processing;
+using FluentYTDL.Core.Routes;
 using FluentYTDL.Core.Routing;
 using FluentYTDL.Core.Runtime;
 using FluentYTDL.Core.Settings;
@@ -718,7 +719,8 @@ public sealed class DownloadEngine : IAsyncDisposable
 
         if (forceClearGuestOverride)
         {
-            intent = intent with { ForceGuestMode = null };
+            // The route settings stay those the task was created with; only what the failed run picked is undone.
+            intent = intent with { ForceGuestMode = null, YtDlpCore = null };
         }
 
         ParsedUrlTarget target = UrlTargetParser.ParseSingle(existing.Url);
@@ -916,7 +918,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 return;
             }
 
-            (ExecutionPlan plan, CanonicalMedia? media, ResolvedExecutionAuth authState) = prepared;
+            (work, ExecutionPlan plan, CanonicalMedia? media, ResolvedExecutionAuth authState) = prepared;
 
             // Acquire global single-slot lock if frame-accurate precise clip re-encoding is needed.
             bool holdingPreciseSlot = false;
@@ -1065,6 +1067,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                         flowId: runId,
                         forceGuestMode: work.Intent.ForceGuestMode,
                         accountProfileId: work.Intent.AccountProfileId,
+                        core: DownloadRoutePolicy.ChooseCore(work.Intent, settings, authState.IsEffectiveGuest),
                         ct: ct).ConfigureAwait(false);
                     ExecutionPlan freshPlan = _planPreparer.ResolvePlan(work, freshMedia, settings, authState);
                     if (freshPlan.IsExecutable && freshPlan.Cover.FetchSelectedCandidateDirectly)

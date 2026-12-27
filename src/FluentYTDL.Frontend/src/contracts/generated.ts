@@ -545,6 +545,7 @@ export interface ImportLegacyDataRequest {
 export interface ImportLocalToolRequest {
   readonly toolKind: ExternalToolKind;
   readonly filePath: string;
+  readonly channel: YtDlpChannelKind;
 }
 
 export interface InspectMediaFileRequest {
@@ -827,6 +828,7 @@ export interface CanonicalMedia {
   readonly accountScopeKey: string;
   readonly resolvedAsGuest: boolean;
   readonly hasMissingPotStreams: boolean;
+  readonly ytDlpCore: YtDlpChannelKind | null;
 }
 
 export interface MediaInspectionReport {
@@ -998,6 +1000,8 @@ export interface EffectiveIntent {
   readonly loudnessNormalize: boolean;
   readonly forceGuestMode: boolean | null;
   readonly accountProfileId: string | null;
+  readonly route: TaskRoutePlan | null;
+  readonly ytDlpCore: YtDlpChannelKind | null;
 }
 
 export interface ExecutionPlan {
@@ -1124,6 +1128,11 @@ export interface SubtitlePreferences {
   readonly keepExternal: boolean;
 }
 
+export interface TaskRoutePlan {
+  readonly guestCore: YtDlpChannelKind | null;
+  readonly accountCore: YtDlpChannelKind | null;
+}
+
 export interface VideoPlan {
   readonly enabled: boolean;
   readonly selectedFormatId: string | null;
@@ -1203,7 +1212,6 @@ export interface AppSettings {
   readonly concurrentFragments: number;
   readonly retryBudget: number;
   readonly perTaskRateLimitKiBps: number | null;
-  readonly ytDlpChannel: YtDlpChannelKind;
   readonly appUpdateChannel: AppUpdateChannelKind;
   readonly skippedAppVersion: string | null;
   readonly potEnabled: boolean;
@@ -1219,6 +1227,8 @@ export interface AppSettings {
   readonly ambientMode: AmbientModeKind;
   readonly autoRenewAccounts: boolean;
   readonly autoDownloadOnPaste: boolean;
+  readonly guestCore: YtDlpChannelKind | null;
+  readonly accountCore: YtDlpChannelKind | null;
 }
 
 export interface CustomArgsValidationResult {
@@ -1347,6 +1357,7 @@ export interface ToolDownloadProgressPayload {
   readonly totalBytes: number | null;
   readonly progressRatio: number | null;
   readonly speedBytesPerSec: number | null;
+  readonly ytDlpCore: YtDlpChannelKind | null;
 }
 
 export interface ToolReleaseCheckResult {
@@ -1376,6 +1387,7 @@ export interface ToolStatusRecord {
   readonly statusCode: string | null;
   readonly pendingVersion: string | null;
   readonly channel: string | null;
+  readonly ytDlpCore: YtDlpChannelKind | null;
 }
 
 // ---- Backend code catalog (FluentYTDL.Contracts.Diagnostics.ContractCodeCatalog) ----
@@ -1504,6 +1516,7 @@ export const DIAGNOSIS_CODES = [
   'video_removed',
   'video_unavailable',
   'vr_eac_conversion_failed',
+  'ytdlp_core_unavailable',
   'ytdlp_outdated',
 ] as const;
 export type DiagnosisCode = (typeof DIAGNOSIS_CODES)[number];

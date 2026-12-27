@@ -35,6 +35,8 @@ export function cascade(defaults: GlobalDefaultsConfig, layers: readonly (Intent
     loudnessNormalize: defaults.loudnessNormalize,
     forceGuestMode: null,
     accountProfileId: null,
+    route: null,
+    ytDlpCore: null,
   }
   for (const l of layers) {
     if (!l) continue
@@ -56,6 +58,8 @@ export function cascade(defaults: GlobalDefaultsConfig, layers: readonly (Intent
       loudnessNormalize: l.loudnessNormalize.state === 'explicit' ? l.loudnessNormalize.value : e.loudnessNormalize,
       forceGuestMode: e.forceGuestMode,
       accountProfileId: e.accountProfileId,
+      route: e.route,
+      ytDlpCore: e.ytDlpCore,
     }
   }
   return e

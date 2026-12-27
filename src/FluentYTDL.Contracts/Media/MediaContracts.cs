@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using FluentYTDL.Contracts.Routing;
+using FluentYTDL.Contracts.Settings;
 
 namespace FluentYTDL.Contracts.Media;
 
@@ -248,4 +249,5 @@ public sealed record CanonicalMedia(
     DateTimeOffset FetchedAtUtc,
     string AccountScopeKey,
     bool ResolvedAsGuest = false,
-    bool HasMissingPotStreams = false);
+    bool HasMissingPotStreams = false,
+    YtDlpChannelKind? YtDlpCore = null);

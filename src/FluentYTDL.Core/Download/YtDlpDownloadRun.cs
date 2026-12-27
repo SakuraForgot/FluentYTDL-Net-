@@ -9,6 +9,7 @@ using FluentYTDL.Core.Auth;
 using FluentYTDL.Core.Diagnostics;
 using FluentYTDL.Core.Extraction;
 using FluentYTDL.Core.Observability;
+using FluentYTDL.Core.Routes;
 using FluentYTDL.Core.Runtime;
 using FluentYTDL.Core.Settings;
 using FluentYTDL.Core.Toolchain;
@@ -83,6 +84,15 @@ internal sealed class YtDlpDownloadRun(
                 forceGuest: authState.IsEffectiveGuest,
                 boundProfileId: work.Intent.AccountProfileId).ConfigureAwait(false);
             using CookieRunfileLease? leaseGuard = cookieLease;
+            YtDlpCoreChoice coreChoice = DownloadRoutePolicy.ChooseCore(work.Intent, settings, authState.IsEffectiveGuest);
+            DiagnosticRuntimeContext diagCtx = new(
+                IsEffectiveGuest: authState.IsEffectiveGuest,
+                IsTemporaryGuestMode: authState.IsTemporaryGuestMode,
+                HasSavedAccount: authState.SavedProfile is not null,
+                HasEffectiveProxy: EffectiveProxyDetector.HasEffectiveProxy(settings));
+            string ytDlpPath = toolchain.Cores.GetPath(runnerOverride is not null
+                ? coreChoice.Core
+                : await RouteCore.EnsureAsync(toolchain.Cores, coreChoice, diagnostics, "download", diagCtx, ct).ConfigureAwait(false));
 
             IReadOnlyList<string> args = DownloadCommandBuilder.BuildDownloadArguments(
                 work.Target,
@@ -123,14 +133,14 @@ internal sealed class YtDlpDownloadRun(
 
             ProcessRunResult res = runnerOverride is not null
                 ? await runnerOverride(
-                    toolchain.GetYtDlpPath(),
+                    ytDlpPath,
                     args,
                     staging.PayloadDir,
                     progress.HandleLine,
                     HandleControllerCreated,
                     ct).ConfigureAwait(false)
                 : await ManagedProcessRunner.RunStreamingAsync(
-                    toolchain.GetYtDlpPath(),
+                    ytDlpPath,
                     args,
                     staging.PayloadDir,
                     paths,
@@ -184,11 +194,6 @@ internal sealed class YtDlpDownloadRun(
                     }
 
                     string rawLog = string.Join('\n', res.OutputLines);
-                    DiagnosticRuntimeContext diagCtx = new(
-                        IsEffectiveGuest: authState.IsEffectiveGuest,
-                        IsTemporaryGuestMode: authState.IsTemporaryGuestMode,
-                        HasSavedAccount: authState.SavedProfile is not null,
-                        HasEffectiveProxy: EffectiveProxyDetector.HasEffectiveProxy(settings));
                     DiagnosisResult diag = diagnostics.Diagnose(res.ExitCode, rawLog, phase: "download", runtimeContext: diagCtx);
                     if (sessionDead)
                     {

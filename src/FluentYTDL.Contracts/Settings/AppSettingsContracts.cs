@@ -196,7 +196,6 @@ public sealed record AppSettings(
     int ConcurrentFragments,
     int RetryBudget,
     int? PerTaskRateLimitKiBps,
-    YtDlpChannelKind YtDlpChannel,
     AppUpdateChannelKind AppUpdateChannel,
     string? SkippedAppVersion,
     bool PotEnabled,
@@ -212,7 +211,10 @@ public sealed record AppSettings(
     GlassTempoKind GlassTempo = GlassTempoKind.Default,
     AmbientModeKind AmbientMode = AmbientModeKind.Aurora,
     bool AutoRenewAccounts = true,
-    bool AutoDownloadOnPaste = false)
+    bool AutoDownloadOnPaste = false,
+    // The yt-dlp core of the route without and with an account. Null: the app decides.
+    YtDlpChannelKind? GuestCore = null,
+    YtDlpChannelKind? AccountCore = null)
 {
     public static AppSettings CreateDefault(string defaultOutputDirectory) => new(
         SchemaVersion: 1,
@@ -235,7 +237,6 @@ public sealed record AppSettings(
         ConcurrentFragments: 4,
         RetryBudget: 10,
         PerTaskRateLimitKiBps: null,
-        YtDlpChannel: YtDlpChannelKind.Sabr,
         AppUpdateChannel: AppUpdateChannelKind.Stable,
         SkippedAppVersion: null,
         PotEnabled: true,

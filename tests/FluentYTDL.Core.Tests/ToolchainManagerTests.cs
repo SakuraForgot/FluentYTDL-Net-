@@ -145,10 +145,10 @@ public sealed class ToolchainManagerTests
     }
 
     [Fact]
-    public async Task YtDlpManifestChannel_IsReportedAndDetectedOnChannelSwitch()
+    public async Task YtDlpUpdateCheck_LooksOnlyAtTheAskedCore()
     {
         using var sb = new TestSandbox();
-        string ytDir = Path.Combine(sb.Paths.ToolsRoot, "yt-dlp");
+        string ytDir = Path.Combine(sb.Paths.ToolsRoot, "yt-dlp", "sabr");
         Directory.CreateDirectory(ytDir);
         byte[] stubExe = "MZ-stub-ytdlp"u8.ToArray();
         await File.WriteAllBytesAsync(Path.Combine(ytDir, "yt-dlp.exe"), stubExe);
@@ -224,13 +224,14 @@ public sealed class ToolchainManagerTests
                 new ProcessRunResult(0, false, ["2026.10.22"])),
         };
 
-        // Same version on "stable" vs installed "sabr" channel must still offer channel switch.
+        // The stable core has its own folder, so an installed SABR core does not count for it.
         ToolReleaseCheckResult stableCheck = await manager.CheckToolUpdateAsync(
             ExternalToolKind.YtDlp,
             YtDlpChannelKind.Stable,
             forceRefresh: true);
         Assert.Equal("stable", stableCheck.Channel);
         Assert.True(stableCheck.UpdateAvailable);
+        Assert.Null(stableCheck.CurrentVersion);
 
         // Matching SABR SHA-256 and channel does not report spurious update despite 2026.10.21 vs 2026.10.22 mismatch.
         ToolReleaseCheckResult sabrCheck = await manager.CheckToolUpdateAsync(
@@ -246,7 +247,7 @@ public sealed class ToolchainManagerTests
     public async Task CheckToolUpdateAsync_Sabr_SortsByBuildTime_UsesExeShaAndChecksumFallback_NeverHitsLatestOrMirror()
     {
         using var sb = new TestSandbox();
-        string ytDir = Path.Combine(sb.Paths.ToolsRoot, "yt-dlp");
+        string ytDir = Path.Combine(sb.Paths.ToolsRoot, "yt-dlp", "sabr");
         Directory.CreateDirectory(ytDir);
         byte[] oldExe = "MZ-old-sabr-binary"u8.ToArray();
         byte[] newExe = "MZ-new-sabr-binary"u8.ToArray();
@@ -669,7 +670,7 @@ public sealed class ToolchainManagerTests
         Assert.False(File.Exists(cancelDest + ".part"));
 
         // 5. SHA-256 verification failure rejects corrupted package and preserves existing binary.
-        string targetExe = Path.Combine(sb.Paths.ToolsRoot, "yt-dlp", "yt-dlp.exe");
+        string targetExe = Path.Combine(sb.Paths.ToolsRoot, "yt-dlp", "stable", "yt-dlp.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(targetExe)!);
         await File.WriteAllBytesAsync(targetExe, "MZ-original"u8.ToArray());
         var tm = new ToolchainManager(sb.Paths);
@@ -684,7 +685,7 @@ public sealed class ToolchainManagerTests
     public async Task ImportLocalTool_ActiveDownloadGate_DefersSwapForStandardTools_AndCommitsWhenIdle()
     {
         using var sb = new TestSandbox();
-        string ytDir = Path.Combine(sb.Paths.ToolsRoot, "yt-dlp");
+        string ytDir = Path.Combine(sb.Paths.ToolsRoot, "yt-dlp", "stable");
         Directory.CreateDirectory(ytDir);
         string liveExe = Path.Combine(ytDir, "yt-dlp.exe");
         byte[] oldBytes = "MZ-old-ytdlp-binary"u8.ToArray();
@@ -721,7 +722,7 @@ public sealed class ToolchainManagerTests
         Assert.Equal(oldBytes, await File.ReadAllBytesAsync(liveExe));
 
         IReadOnlyList<ToolStatusRecord> duringLease = await manager.InspectAllToolsAsync();
-        Assert.Equal("tool_pending_apply", duringLease.Single(t => t.Kind == ExternalToolKind.YtDlp).StatusCode);
+        Assert.Equal("tool_pending_apply", duringLease.Single(t => t.YtDlpCore == YtDlpChannelKind.Stable).StatusCode);
 
         activeLease.Dispose();
         Assert.NotNull(manager.PendingActivationTask);
@@ -731,7 +732,7 @@ public sealed class ToolchainManagerTests
         Assert.Equal(newBytes, await File.ReadAllBytesAsync(liveExe));
 
         IReadOnlyList<ToolStatusRecord> afterIdle = await manager.InspectAllToolsAsync();
-        ToolStatusRecord ytAfter = afterIdle.Single(t => t.Kind == ExternalToolKind.YtDlp);
+        ToolStatusRecord ytAfter = afterIdle.Single(t => t.YtDlpCore == YtDlpChannelKind.Stable);
         Assert.Null(ytAfter.StatusCode);
         Assert.Null(ytAfter.PendingVersion);
         Assert.Equal("2026.11.20", ytAfter.Version);

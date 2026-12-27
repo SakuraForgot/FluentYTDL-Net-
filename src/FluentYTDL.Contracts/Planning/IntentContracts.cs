@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using FluentYTDL.Contracts.Media;
+using FluentYTDL.Contracts.Settings;
 
 namespace FluentYTDL.Contracts.Planning;
 
@@ -422,6 +423,13 @@ public sealed record GlobalDefaultsConfig(
         new BlindPlaylistExpandSettings(BlindPlaylistExpandPolicy.AutoWithinThreshold, 50, 500));
 }
 
+/// <summary>The route settings as they were when the task was created. Later changes only reach new tasks.</summary>
+public sealed record TaskRoutePlan(
+    YtDlpChannelKind? GuestCore = null,
+    YtDlpChannelKind? AccountCore = null);
+
+/// <param name="ForceGuestMode">The identity the task uses: visitor, account, or not decided yet.</param>
+/// <param name="YtDlpCore">The core the task uses, once known. Reading, downloading and resuming all keep it.</param>
 public sealed record EffectiveIntent(
     DeliveryMode DeliveryMode,
     VideoSelectionOverride Video,
@@ -439,7 +447,9 @@ public sealed record EffectiveIntent(
     bool EmbedChapters,
     bool LoudnessNormalize,
     bool? ForceGuestMode = null,
-    string? AccountProfileId = null);
+    string? AccountProfileId = null,
+    TaskRoutePlan? Route = null,
+    YtDlpChannelKind? YtDlpCore = null);
 
 public sealed record RuntimeCapabilities(
     bool PotEnabled,

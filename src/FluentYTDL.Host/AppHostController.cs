@@ -22,6 +22,7 @@ using FluentYTDL.Core.Media;
 using FluentYTDL.Core.Observability;
 using FluentYTDL.Core.Planning;
 using FluentYTDL.Core.Processing;
+using FluentYTDL.Core.Routes;
 using FluentYTDL.Core.Routing;
 using FluentYTDL.Core.Runtime;
 using FluentYTDL.Core.Sabr;
@@ -143,6 +144,7 @@ internal sealed class AppHostController : IAsyncDisposable
             $"Initialized SQLite (recovered={recovered}, purgedExpired={purged}, appRoot={Paths.AppRoot})");
 
         _cachedTools = await Toolchain.InspectAllToolsAsync(ct).ConfigureAwait(false);
+        KeepUserPathCurrent();
 
         if (cfg.PotEnabled && !HeadlessMode)
         {
@@ -767,7 +769,7 @@ internal sealed class AppHostController : IAsyncDisposable
                 intent = intent with { ForceGuestMode = lockAsGuest };
             }
 
-            intent = await BindAccountAsync(item.Target.Platform, intent, effectiveMedia, ct).ConfigureAwait(false);
+            intent = await BindRouteAsync(item.Target.Platform, intent, effectiveMedia, ct).ConfigureAwait(false);
             var capKey = (item.Target.Platform, intent.ForceGuestMode == true, intent.AccountProfileId);
             if (!capsCache.TryGetValue(capKey, out RuntimeCapabilities? caps))
             {
@@ -824,7 +826,7 @@ internal sealed class AppHostController : IAsyncDisposable
             intent = intent with { ForceGuestMode = lockAsGuest };
         }
 
-        intent = await BindAccountAsync(target.Platform, intent, effectiveMedia, ct).ConfigureAwait(false);
+        intent = await BindRouteAsync(target.Platform, intent, effectiveMedia, ct).ConfigureAwait(false);
         RuntimeCapabilities caps = await BuildRuntimeCapabilitiesAsync(
             target.Platform,
             settings,
@@ -835,12 +837,14 @@ internal sealed class AppHostController : IAsyncDisposable
         return (intent, effectiveMedia, plan);
     }
 
-    /// <summary>Ties the task to the account that parsed it, so a later switch does not change it.</summary>
-    private async Task<EffectiveIntent> BindAccountAsync(PlatformKind platform, EffectiveIntent intent, CanonicalMedia? media, CancellationToken ct)
+    /// <summary>Ties the task to the account and core that parsed it, so later switches do not change it.</summary>
+    private async Task<EffectiveIntent> BindRouteAsync(PlatformKind platform, EffectiveIntent intent, CanonicalMedia? media, CancellationToken ct)
     {
         AccountPlatformKind accounts = platform == PlatformKind.Twitter ? AccountPlatformKind.X : AccountPlatformKind.YouTube;
         return intent with
         {
+            Route = DownloadRoutePolicy.FromSettings(Settings.GetSnapshot()),
+            YtDlpCore = media?.YtDlpCore,
             AccountProfileId = intent.ForceGuestMode == true
                 ? null
                 : await Auth.ResolveBindingAsync(accounts, media?.AccountScopeKey, ct).ConfigureAwait(false),
@@ -1150,7 +1154,7 @@ internal sealed class AppHostController : IAsyncDisposable
     private async Task<IpcResponseEnvelope> HandleImportLocalToolAsync(IpcRequestEnvelope req, CancellationToken ct)
     {
         ImportLocalToolRequest body = DeserializePayload(req, AppJsonContext.Default.ImportLocalToolRequest);
-        ToolStatusRecord updated = await Toolchain.ImportLocalToolAsync(body.ToolKind, body.FilePath, ct: ct).ConfigureAwait(false);
+        ToolStatusRecord updated = await Toolchain.ImportLocalToolAsync(body.ToolKind, body.FilePath, ct: ct, core: body.Channel).ConfigureAwait(false);
         await RefreshAndBroadcastToolchainAsync(body.ToolKind is ExternalToolKind.PotProvider or ExternalToolKind.Deno or ExternalToolKind.YtDlp, ct).ConfigureAwait(false);
         return Ok(req.RequestId, updated, AppJsonContext.Default.ToolStatusRecord);
     }
@@ -1186,11 +1190,21 @@ internal sealed class AppHostController : IAsyncDisposable
     private async Task RefreshAndBroadcastToolchainAsync(bool refreshPot, CancellationToken ct)
     {
         _cachedTools = await Toolchain.InspectAllToolsAsync(ct).ConfigureAwait(false);
+        KeepUserPathCurrent();
         BroadcastPush("toolchain.updated", _cachedTools, AppJsonContext.Default.IReadOnlyListToolStatusRecord);
         if (refreshPot)
         {
             _cachedPotStatus = await Pot.RunDiagnosticProbeAsync(ct).ConfigureAwait(false);
             BroadcastPush("pot.updated", _cachedPotStatus, AppJsonContext.Default.PotDiagnosticStatus);
+        }
+    }
+
+    /// <summary>The folder of the yt-dlp core on the user's PATH changes when a preferred core is installed.</summary>
+    private void KeepUserPathCurrent()
+    {
+        if (Settings.GetSnapshot().AddToolsToUserPath)
+        {
+            ShellIntegrationService.SetToolsInUserPath(Paths, enabled: true);
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FluentYTDL.Contracts.Settings;
 
 namespace FluentYTDL.Contracts.Toolchain;
 
@@ -24,6 +25,8 @@ public enum ExternalToolKind
     PotProvider,
 }
 
+/// <param name="Channel">What the installed files say they are: a yt-dlp core's name, or <c>local</c> for an imported file.</param>
+/// <param name="YtDlpCore">Which of the four yt-dlp cores this is; null for other tools.</param>
 public sealed record ToolStatusRecord(
     ExternalToolKind Kind,
     string ExecutablePath,
@@ -33,7 +36,8 @@ public sealed record ToolStatusRecord(
     string? Note,
     string? StatusCode = null,
     string? PendingVersion = null,
-    string? Channel = null);
+    string? Channel = null,
+    YtDlpChannelKind? YtDlpCore = null);
 
 public sealed record ToolReleaseCheckResult(
     ExternalToolKind Kind,
@@ -72,4 +76,5 @@ public sealed record ToolDownloadProgressPayload(
     long DownloadedBytes,
     long? TotalBytes,
     double? ProgressRatio,
-    double? SpeedBytesPerSec);
+    double? SpeedBytesPerSec,
+    YtDlpChannelKind? YtDlpCore = null);

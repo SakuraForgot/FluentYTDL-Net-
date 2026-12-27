@@ -800,7 +800,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       const req = payload as CheckToolUpdateRequest
       await wait(240)
       const kind = req.toolKind ?? 'yt_dlp'
-      const current = stateTools.find((t) => t.kind === kind)?.version ?? null
+      const current = stateTools.find((t) => t.kind === kind && (kind !== 'yt_dlp' || t.ytDlpCore === req.channel))?.version ?? null
       if (kind === 'yt_dlp') {
         const latestMap: Record<string, string> = { sabr: '2026.11.12', stable: '2026.10.24', nightly: '2026.11.18', master: '2026.11.19' }
         const latest = latestMap[req.channel] ?? '2026.11.12'
@@ -866,6 +866,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
           totalBytes,
           progressRatio: ratio,
           speedBytesPerSec: 12_800_000,
+          ytDlpCore: kind === 'yt_dlp' ? req.channel : null,
         } satisfies ToolDownloadProgressPayload)
       }
       push(TOOLCHAIN_PROGRESS_PUSH_TOPIC, {
@@ -875,6 +876,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         totalBytes,
         progressRatio: 1,
         speedBytesPerSec: null,
+        ytDlpCore: kind === 'yt_dlp' ? req.channel : null,
       } satisfies ToolDownloadProgressPayload)
       await wait(100)
       push(TOOLCHAIN_PROGRESS_PUSH_TOPIC, {
@@ -884,6 +886,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         totalBytes,
         progressRatio: 1,
         speedBytesPerSec: null,
+        ytDlpCore: kind === 'yt_dlp' ? req.channel : null,
       } satisfies ToolDownloadProgressPayload)
       await wait(100)
       if (cancelledRequests.has(requestId)) {
@@ -901,7 +904,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         ? (ytVerMap[req.channel] ?? '2026.11.12')
         : (companionVerMap[kind] ?? '1.0.0')
       stateTools = stateTools.map((t) => (
-        t.kind === kind
+        t.kind === kind && (kind !== 'yt_dlp' || t.ytDlpCore === req.channel)
           ? {
               ...t,
               exists: true,
@@ -917,13 +920,13 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         statePot = { ...statePot, serverRunning: true, denoReady: true, version: ver, statusCode: 'pot_healthy' }
         push('pot.updated', statePot)
       }
-      return stateTools.find((t) => t.kind === kind) as TRes
+      return stateTools.find((t) => t.kind === kind && (kind !== 'yt_dlp' || t.ytDlpCore === req.channel)) as TRes
     }
 
     case 'toolchain.import_local': {
       const req = payload as ImportLocalToolRequest
       stateTools = stateTools.map((t) => (
-        t.kind === req.toolKind
+        t.kind === req.toolKind && (req.toolKind !== 'yt_dlp' || t.ytDlpCore === req.channel)
           ? {
               ...t,
               executablePath: req.filePath,
@@ -940,7 +943,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         statePot = { ...statePot, serverRunning: true, denoReady: true, version: '2.0.3', statusCode: 'pot_healthy' }
         push('pot.updated', statePot)
       }
-      return stateTools.find((t) => t.kind === req.toolKind) as TRes
+      return stateTools.find((t) => t.kind === req.toolKind && (req.toolKind !== 'yt_dlp' || t.ytDlpCore === req.channel)) as TRes
     }
 
     case 'pot.probe':

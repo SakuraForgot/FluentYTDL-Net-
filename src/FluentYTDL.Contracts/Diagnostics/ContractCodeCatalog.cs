@@ -216,6 +216,7 @@ public static class ContractCodeCatalog
         "video_removed",
         "video_unavailable",
         "vr_eac_conversion_failed",
+        "ytdlp_core_unavailable",
         "ytdlp_outdated");
 
     /// <summary><c>DiagnosisResult.ExtraNoteCodes</c> values (companion signals added by DiagnosticsEngine).</summary>

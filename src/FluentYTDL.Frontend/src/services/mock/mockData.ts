@@ -15,7 +15,6 @@ import type {
   TraceLogEntry,
   VideoStreamFact,
 } from '../../contracts/generated'
-import { DEFAULT_YTDLP_CHANNEL } from '../../domain/sabrAdapter'
 
 /* Sample facts for the browser mock host (VITE_MOCK_HOST=1). Mirrors the interactive prototype. */
 
@@ -106,6 +105,7 @@ export const AURORA: CanonicalMedia = {
   accountScopeKey: 'main',
   resolvedAsGuest: false,
   hasMissingPotStreams: false,
+  ytDlpCore: 'stable',
 }
 
 export const EP_TITLES = ['Arrival in Svolvær', 'Reine at Blue Hour', 'Chasing the Corona', 'Storm over Hamnøy', 'Fishing Village Nights', 'Kvalvika Beach Hike', 'Midwinter Sun Returns', 'Northern Lights Field Guide', 'Henningsvær by Drone', 'Ice on Selfjord', 'Camping at −18 °C', 'Timelapse Gear Breakdown', 'The Green Ribbon', 'Cod Season', 'Polar Night Colours', 'Moon over Flakstad', 'Aurora Forecast Explained', 'Ferry to Bodø', 'Snowstorm Edit', 'Last Light at Uttakleiv', 'Editing HDR Footage', 'Q&A from the Cabin', 'Behind the Lens', 'Season Finale']
@@ -150,7 +150,8 @@ export function defaultSettings(): AppSettings {
     concurrentFragments: 4,
     retryBudget: 10,
     perTaskRateLimitKiBps: null,
-    ytDlpChannel: DEFAULT_YTDLP_CHANNEL,
+    guestCore: null,
+    accountCore: null,
     appUpdateChannel: 'stable',
     skippedAppVersion: null,
     potEnabled: true,
@@ -232,12 +233,15 @@ export function authStatus(platform: 'youtube' | 'x'): AccountAuthStatus {
 }
 
 export const TOOLS: ToolStatusRecord[] = [
-  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp.exe', exists: true, version: '2026.10.24', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: 'sabr' },
-  { kind: 'ffmpeg', executablePath: 'C:\\FluentYTDL\\tools\\ffmpeg.exe', exists: true, version: '7.1', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null },
-  { kind: 'ffprobe', executablePath: 'C:\\FluentYTDL\\tools\\ffprobe.exe', exists: true, version: '7.1', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null },
-  { kind: 'deno', executablePath: 'C:\\FluentYTDL\\tools\\deno.exe', exists: true, version: '2.9.7', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null },
-  { kind: 'atomic_parsley', executablePath: 'C:\\FluentYTDL\\tools\\AtomicParsley.exe', exists: true, version: '20240608.083822', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null },
-  { kind: 'pot_provider', executablePath: 'C:\\FluentYTDL\\tools\\pot-provider\\server\\src\\main.ts', exists: true, version: '2.0.2', compatible: true, note: null, statusCode: 'pot_healthy', pendingVersion: null, channel: null },
+  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\stable\\yt-dlp.exe', exists: true, version: '2026.10.24', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: 'stable', ytDlpCore: 'stable' },
+  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\nightly\\yt-dlp.exe', exists: false, version: null, compatible: false, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: 'nightly' },
+  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\master\\yt-dlp.exe', exists: false, version: null, compatible: false, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: 'master' },
+  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\sabr\\yt-dlp.exe', exists: true, version: '2026.10.24', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: 'sabr', ytDlpCore: 'sabr' },
+  { kind: 'ffmpeg', executablePath: 'C:\\FluentYTDL\\tools\\ffmpeg.exe', exists: true, version: '7.1', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null },
+  { kind: 'ffprobe', executablePath: 'C:\\FluentYTDL\\tools\\ffprobe.exe', exists: true, version: '7.1', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null },
+  { kind: 'deno', executablePath: 'C:\\FluentYTDL\\tools\\deno.exe', exists: true, version: '2.9.7', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null },
+  { kind: 'atomic_parsley', executablePath: 'C:\\FluentYTDL\\tools\\AtomicParsley.exe', exists: true, version: '20240608.083822', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null },
+  { kind: 'pot_provider', executablePath: 'C:\\FluentYTDL\\tools\\pot-provider\\server\\src\\main.ts', exists: true, version: '2.0.2', compatible: true, note: null, statusCode: 'pot_healthy', pendingVersion: null, channel: null, ytDlpCore: null },
 ]
 
 export const POT: PotDiagnosticStatus = {

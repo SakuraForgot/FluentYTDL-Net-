@@ -10,6 +10,7 @@ using FluentYTDL.Core.Auth;
 using FluentYTDL.Core.Diagnostics;
 using FluentYTDL.Core.Media;
 using FluentYTDL.Core.Observability;
+using FluentYTDL.Core.Routes;
 using FluentYTDL.Core.Routing;
 using FluentYTDL.Core.Runtime;
 using FluentYTDL.Core.Settings;
@@ -90,7 +91,8 @@ public sealed partial class ExtractionCoordinator
         string? flowId = null,
         bool? forceGuestMode = null,
         CancellationToken ct = default,
-        string? accountProfileId = null)
+        string? accountProfileId = null,
+        YtDlpCoreChoice? core = null)
     {
         AppSettings settings = _settings.GetSnapshot();
         AccountPlatformKind cookiePlatform = target.Platform == PlatformKind.Twitter
@@ -98,7 +100,8 @@ public sealed partial class ExtractionCoordinator
             : AccountPlatformKind.YouTube;
         ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct, accountProfileId).ConfigureAwait(false);
 
-        string cacheKey = BuildSingleCacheKey(target, authState.CacheIdentityKey, settings);
+        YtDlpCoreChoice coreChoice = core ?? DownloadRoutePolicy.ChooseCore(DownloadRoutePolicy.FromSettings(settings), authState.IsEffectiveGuest);
+        string cacheKey = BuildSingleCacheKey(target, authState.CacheIdentityKey, coreChoice, settings);
 
         if (!bypassCache && _sessionCache.TryGetValue(cacheKey, out CanonicalMedia? cached))
         {
@@ -107,7 +110,7 @@ public sealed partial class ExtractionCoordinator
 
         Lazy<Task<CanonicalMedia>> entry = _inFlight.GetOrAdd(
             cacheKey,
-            _ => new Lazy<Task<CanonicalMedia>>(() => ExecuteSingleCoreAsync(target, cacheKey, forceGuestMode, accountProfileId, flowId, ct)));
+            _ => new Lazy<Task<CanonicalMedia>>(() => ExecuteSingleCoreAsync(target, cacheKey, forceGuestMode, accountProfileId, core, flowId, ct)));
 
         try
         {
@@ -119,11 +122,11 @@ public sealed partial class ExtractionCoordinator
         }
     }
 
-    private static string BuildSingleCacheKey(ParsedUrlTarget target, string cacheIdentityKey, AppSettings settings) =>
-        $"{target.NormalizedUrl}|{target.TargetKind}|{cacheIdentityKey}|{settings.ProxyMode}:{settings.ProxyAddress}|{settings.PotEnabled}|{settings.CustomDiscoveryArgs}";
+    private static string BuildSingleCacheKey(ParsedUrlTarget target, string cacheIdentityKey, YtDlpCoreChoice core, AppSettings settings) =>
+        $"{target.NormalizedUrl}|{target.TargetKind}|{cacheIdentityKey}|{core.Core}|{settings.ProxyMode}:{settings.ProxyAddress}|{settings.PotEnabled}|{settings.CustomDiscoveryArgs}";
 
-    private static string BuildPlaylistCacheKey(ParsedUrlTarget target, string cacheIdentityKey, AppSettings settings) =>
-        $"{target.NormalizedUrl}|{target.TargetKind}|{cacheIdentityKey}|{settings.ProxyMode}:{settings.ProxyAddress}|{settings.PotEnabled}|{settings.CustomDiscoveryArgs}";
+    private static string BuildPlaylistCacheKey(ParsedUrlTarget target, string cacheIdentityKey, YtDlpCoreChoice core, AppSettings settings) =>
+        $"{target.NormalizedUrl}|{target.TargetKind}|{cacheIdentityKey}|{core.Core}|{settings.ProxyMode}:{settings.ProxyAddress}|{settings.PotEnabled}|{settings.CustomDiscoveryArgs}";
 
     private static ParsedUrlTarget NormalizeEffectivePlaylistTarget(ParsedUrlTarget target)
     {
@@ -215,7 +218,8 @@ public sealed partial class ExtractionCoordinator
             ? AccountPlatformKind.X
             : AccountPlatformKind.YouTube;
         ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode: null, ct).ConfigureAwait(false);
-        string playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, settings) + cacheScope;
+        YtDlpCoreChoice coreChoice = DownloadRoutePolicy.ChooseCore(DownloadRoutePolicy.FromSettings(settings), authState.IsEffectiveGuest);
+        string playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, coreChoice, settings) + cacheScope;
 
         if (!bypassCache && _playlistSessionCache.TryGetValue(playlistCacheKey, out CachedPlaylistSnapshot? cachedList))
         {
@@ -229,13 +233,15 @@ public sealed partial class ExtractionCoordinator
 
         settings = _settings.GetSnapshot();
         authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode: null, ct).ConfigureAwait(false);
-        playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, settings) + cacheScope;
+        coreChoice = DownloadRoutePolicy.ChooseCore(DownloadRoutePolicy.FromSettings(settings), authState.IsEffectiveGuest);
+        playlistCacheKey = BuildPlaylistCacheKey(effectiveTarget, authState.CacheIdentityKey, coreChoice, settings) + cacheScope;
         if (!bypassCache && _playlistSessionCache.TryGetValue(playlistCacheKey, out cachedList))
         {
             return await ReplayCachedPlaylistAsync(cachedList, onEntryDiscovered, onPlaylistMeta, ct).ConfigureAwait(false);
         }
 
         DiagnosticRuntimeContext diagCtx = BuildDiagnosticContext(authState, settings);
+        YtDlpChannelKind core = await EnsureCoreAsync(coreChoice, diagCtx, ct).ConfigureAwait(false);
 
         bool potReady = false;
         if (effectiveTarget.Platform == PlatformKind.Youtube && settings.PotEnabled)
@@ -277,6 +283,7 @@ public sealed partial class ExtractionCoordinator
             CaptureAndForwardAsync,
             CaptureMeta,
             maxEntries,
+            core,
             ct).ConfigureAwait(false);
 
         using CookieRunfileLease? renewedLease = res.ExitCode != 0 && count == 0
@@ -295,6 +302,7 @@ public sealed partial class ExtractionCoordinator
                 CaptureAndForwardAsync,
                 CaptureMeta,
                 maxEntries,
+                core,
                 ct).ConfigureAwait(false);
         }
 
@@ -366,6 +374,7 @@ public sealed partial class ExtractionCoordinator
                 CaptureAndForwardAsync,
                 CaptureMeta,
                 maxEntries,
+                core,
                 ct).ConfigureAwait(false);
 
             if (mixRes.ExitCode == 0 || mixCount > 0)
@@ -410,6 +419,7 @@ public sealed partial class ExtractionCoordinator
                 CaptureAndForwardAsync,
                 CaptureMeta,
                 maxEntries,
+                core,
                 ct).ConfigureAwait(false);
             if (retryRes.ExitCode == 0 || retryCount > 0)
             {
@@ -477,6 +487,7 @@ public sealed partial class ExtractionCoordinator
         string cacheKey,
         bool? forceGuestMode,
         string? accountProfileId,
+        YtDlpCoreChoice? requestedCore,
         string? flowId,
         CancellationToken ct)
     {
@@ -490,6 +501,8 @@ public sealed partial class ExtractionCoordinator
             : AccountPlatformKind.YouTube;
         ResolvedExecutionAuth authState = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct, accountProfileId).ConfigureAwait(false);
         DiagnosticRuntimeContext diagCtx = BuildDiagnosticContext(authState, settings);
+        YtDlpCoreChoice coreChoice = requestedCore ?? DownloadRoutePolicy.ChooseCore(DownloadRoutePolicy.FromSettings(settings), authState.IsEffectiveGuest);
+        YtDlpChannelKind core = await EnsureCoreAsync(coreChoice, diagCtx, ct).ConfigureAwait(false);
 
         bool potReady = false;
         if (target.Platform == PlatformKind.Youtube && settings.PotEnabled)
@@ -506,7 +519,7 @@ public sealed partial class ExtractionCoordinator
 
         bool sabrOnly = authState.EffectiveSabrOnly;
         (CanonicalMedia? media, bool sabrSeen, DiagnosisResult? diag) = await RunSingleExtractAttemptAsync(
-            target, settings, potReady, sabrOnly, cookieLease, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
+            target, settings, potReady, sabrOnly, cookieLease, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, core, ct).ConfigureAwait(false);
 
         // A run that came back signed out may still have media, but only what a visitor sees.
         bool sessionDead = AccountSessionManager.IsSessionDead(cookieLease) || diag?.Code == "cookie_expired";
@@ -517,7 +530,7 @@ public sealed partial class ExtractionCoordinator
         {
             cookieLease = renewedLease;
             (CanonicalMedia? newMedia, bool newSabrSeen, DiagnosisResult? newDiag) = await RunSingleExtractAttemptAsync(
-                target, settings, potReady, sabrOnly, cookieLease, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
+                target, settings, potReady, sabrOnly, cookieLease, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, core, ct).ConfigureAwait(false);
             if (newMedia is not null || media is null)
             {
                 (media, sabrSeen, diag) = (newMedia, newSabrSeen, newDiag);
@@ -541,7 +554,7 @@ public sealed partial class ExtractionCoordinator
                 flowId: flowId);
 
             (CanonicalMedia? retriedMedia, _, DiagnosisResult? retryDiag) = await RunSingleExtractAttemptAsync(
-                target, settings, potReady, accountSabrOnly: true, cookieLease, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, ct).ConfigureAwait(false);
+                target, settings, potReady, accountSabrOnly: true, cookieLease, authState.ScopeKey, authState.IsEffectiveGuest, diagCtx, core, ct).ConfigureAwait(false);
 
             bool retryImproved = YouTubeSabrModule.DidRetryImproveQuality(media, retriedMedia);
 
@@ -585,7 +598,7 @@ public sealed partial class ExtractionCoordinator
         {
             _sessionCache[cacheKey] = media;
             ResolvedExecutionAuth updatedAuth = await _auth.ResolveExecutionAuthAsync(cookiePlatform, forceGuestMode, ct, authState.SavedProfile?.ProfileId).ConfigureAwait(false);
-            string postCacheKey = BuildSingleCacheKey(target, updatedAuth.CacheIdentityKey, settings);
+            string postCacheKey = BuildSingleCacheKey(target, updatedAuth.CacheIdentityKey, coreChoice, settings);
             _sessionCache[postCacheKey] = media;
         }
 
@@ -626,6 +639,7 @@ public sealed partial class ExtractionCoordinator
         string accountScopeKey,
         bool resolvedAsGuest,
         DiagnosticRuntimeContext diagCtx,
+        YtDlpChannelKind core,
         CancellationToken ct)
     {
         IReadOnlyList<string> args = DiscoveryCommandBuilder.BuildArguments(
@@ -644,7 +658,7 @@ public sealed partial class ExtractionCoordinator
 
         _observability.Log(TraceLogLevel.Debug, "extract.cli", CustomArgsSanitizer.FormatRedactedCommandPreview("yt-dlp.exe", args));
         ProcessRunResult res = await EarlySessionRenewal.RunAsync(
-            (onLine, runCt) => RunYtDlpAsync(args, onLine, runCt),
+            (onLine, runCt) => RunYtDlpAsync(core, args, onLine, runCt),
             cookieLease is null || Sessions is null ? null : renewCt => Sessions.RecoverAsync(cookieLease, renewCt),
             ct).ConfigureAwait(false);
 
@@ -676,7 +690,7 @@ public sealed partial class ExtractionCoordinator
                         DateTimeOffset.UtcNow,
                         target.Platform,
                         sabrSeen,
-                        resolvedAsGuest);
+                        resolvedAsGuest) with { YtDlpCore = core };
                     _recordedGuestByFetchKey[BuildFetchGuestKey(mapped)] = resolvedAsGuest;
                     return (mapped, sabrSeen, null);
                 }
@@ -705,6 +719,7 @@ public sealed partial class ExtractionCoordinator
         Func<MediaSummary, Task> onEntry,
         Action<string?, string?>? onPlaylistMeta,
         int? maxEntries,
+        YtDlpChannelKind core,
         CancellationToken ct)
     {
         IReadOnlyList<string> args = DiscoveryCommandBuilder.BuildArguments(
@@ -730,7 +745,7 @@ public sealed partial class ExtractionCoordinator
         bool metaReported = false;
         object streamGate = new();
 
-        ProcessRunResult res = await RunYtDlpAsync(args, HandleLine, ct).ConfigureAwait(false);
+        ProcessRunResult res = await RunYtDlpAsync(core, args, HandleLine, ct).ConfigureAwait(false);
 
         if (res.Cancelled || ct.IsCancellationRequested)
         {
@@ -857,10 +872,15 @@ public sealed partial class ExtractionCoordinator
         return (count, res);
     }
 
-    private Task<ProcessRunResult> RunYtDlpAsync(IReadOnlyList<string> args, Action<string> onLine, CancellationToken ct) =>
+    private Task<ProcessRunResult> RunYtDlpAsync(YtDlpChannelKind core, IReadOnlyList<string> args, Action<string> onLine, CancellationToken ct) =>
         ProcessRunnerOverride is not null
-            ? ProcessRunnerOverride(_toolchain.GetYtDlpPath(), args, _paths.TempDir, _paths, onLine, ct)
-            : ManagedProcessRunner.RunStreamingAsync(_toolchain.GetYtDlpPath(), args, _paths.TempDir, _paths, onLine, ct: ct);
+            ? ProcessRunnerOverride(_toolchain.Cores.GetPath(core), args, _paths.TempDir, _paths, onLine, ct)
+            : ManagedProcessRunner.RunStreamingAsync(_toolchain.Cores.GetPath(core), args, _paths.TempDir, _paths, onLine, ct: ct);
+
+    private Task<YtDlpChannelKind> EnsureCoreAsync(YtDlpCoreChoice choice, DiagnosticRuntimeContext diagCtx, CancellationToken ct) =>
+        ProcessRunnerOverride is not null
+            ? Task.FromResult(choice.Core)
+            : RouteCore.EnsureAsync(_toolchain.Cores, choice, _diagnostics, "parse", diagCtx, ct);
 
     private static string? GetOptionalJsonString(JsonElement obj, string prop) =>
         obj.TryGetProperty(prop, out JsonElement val) && val.ValueKind == JsonValueKind.String

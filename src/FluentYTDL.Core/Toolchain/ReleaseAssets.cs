@@ -8,6 +8,7 @@ namespace FluentYTDL.Core.Toolchain;
 /// <summary>Picks the right file and its SHA-256 out of a GitHub release description.</summary>
 internal static partial class ReleaseAssets
 {
+    private const string YtDlpFolderAsset = "yt-dlp_win.zip";
     private const long MaxPotPluginAssetBytes = 16 * 1024 * 1024;
 
     public static string? FindMatchingAssetUrl(
@@ -46,7 +47,10 @@ internal static partial class ReleaseAssets
                     checksumAssetUrl = url;
                 }
 
-                if (matchedUrl is null && MatchesReleaseAsset(kind, name))
+                // The unpacked yt-dlp starts about a second faster than the single file; older releases only have the latter.
+                bool better = matchedUrl is null
+                    || (kind == ExternalToolKind.YtDlp && name.Equals(YtDlpFolderAsset, StringComparison.OrdinalIgnoreCase));
+                if (better && MatchesReleaseAsset(kind, name))
                 {
                     matchedUrl = url;
                     matchedAssetName = name;
@@ -219,7 +223,8 @@ internal static partial class ReleaseAssets
 
     private static bool MatchesReleaseAsset(ExternalToolKind kind, string assetName) => kind switch
     {
-        ExternalToolKind.YtDlp => string.Equals(assetName, "yt-dlp.exe", StringComparison.OrdinalIgnoreCase),
+        ExternalToolKind.YtDlp => string.Equals(assetName, YtDlpFolderAsset, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(assetName, "yt-dlp.exe", StringComparison.OrdinalIgnoreCase),
         ExternalToolKind.Deno => string.Equals(assetName, "deno-x86_64-pc-windows-msvc.zip", StringComparison.OrdinalIgnoreCase),
         ExternalToolKind.Ffmpeg => assetName.Contains("win64-gpl", StringComparison.OrdinalIgnoreCase)
             && assetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)

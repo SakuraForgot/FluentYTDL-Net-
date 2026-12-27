@@ -231,7 +231,7 @@ public sealed class SettingsService
                 AppSettings? loaded = JsonSerializer.Deserialize(json, AppJsonContext.Default.AppSettings);
                 if (loaded is not null)
                 {
-                    return Normalize(loaded);
+                    return Normalize(CarryOverYtDlpChannel(loaded, json));
                 }
             }
             catch
@@ -251,6 +251,21 @@ public sealed class SettingsService
         AppSettings defaults = Normalize(AppSettings.CreateDefault(_paths.ResolveDefaultDownloadDirectory()));
         SaveInternal(defaults);
         return defaults;
+    }
+
+    /// <summary>
+    /// Earlier versions had one yt-dlp channel for everything. A deliberate choice goes to both routes; the old
+    /// default (SABR) and the official stable build both become automatic.
+    /// </summary>
+    private static AppSettings CarryOverYtDlpChannel(AppSettings loaded, string json)
+    {
+        using JsonDocument doc = JsonDocument.Parse(json);
+        return doc.RootElement.TryGetProperty("ytDlpChannel", out JsonElement old)
+            && old.ValueKind == JsonValueKind.String
+            && Enum.TryParse(old.GetString(), ignoreCase: true, out YtDlpChannelKind channel)
+            && channel is YtDlpChannelKind.Nightly or YtDlpChannelKind.Master
+                ? loaded with { GuestCore = channel, AccountCore = channel }
+                : loaded;
     }
 
     private void SaveInternal(AppSettings settings)

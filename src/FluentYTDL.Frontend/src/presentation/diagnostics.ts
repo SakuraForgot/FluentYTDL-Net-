@@ -295,7 +295,7 @@ function formatRateLimitedHint(rel: ToolReleaseCheckResult): string {
 
 export function presentYtDlpDescription(
   tool: ToolStatusRecord | undefined,
-  rel: ToolReleaseCheckResult | null,
+  rel: ToolReleaseCheckResult | undefined,
 ): string {
   if (tool?.statusCode === 'tool_pending_apply' || Boolean(tool?.pendingVersion) || rel?.statusCode === 'tool_pending_apply') {
     return t('settings.components.potStatusPendingApply')
@@ -305,18 +305,18 @@ export function presentYtDlpDescription(
   if (rel?.rateLimited || rel?.statusCode === 'toolchain_rate_limited') {
     const base = tool?.exists
       ? t('settings.components.installedVersion', { version: ver })
-      : t('settings.components.missingStatus')
+      : t('settings.cores.missing')
     return `${base} · ${formatRateLimitedHint(rel)}`
   }
 
   if (!tool?.exists) {
     if (rel?.updateAvailable && rel.latestVersion) {
       return t('settings.components.updateAvailable', {
-        current: t('settings.components.missingStatus'),
+        current: t('settings.cores.missing'),
         latest: rel.latestVersion,
       })
     }
-    return t('settings.components.missingStatus')
+    return t('settings.cores.missing')
   }
 
   if (rel?.updateAvailable && rel.latestVersion) {

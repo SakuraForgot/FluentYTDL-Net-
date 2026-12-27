@@ -63,7 +63,7 @@ if ($LASTEXITCODE -ne 0) {
 $hasExe = $entries | Where-Object { $_ -match '(^|/)FluentYTDL\.exe$' }
 $hasUpdater = $entries | Where-Object { $_ -match '(^|/)FluentYTDL\.Updater\.exe$' }
 $hasWww = $entries | Where-Object { $_ -match '(^|/)wwwroot/index\.html$' }
-$hasYtDlp = $entries | Where-Object { $_ -match '(^|/)tools/yt-dlp/yt-dlp\.exe$' }
+$hasYtDlp = $entries | Where-Object { $_ -match '(^|/)tools/yt-dlp/([^/]+/)?yt-dlp\.exe$' }
 $hasStrayData = $entries | Where-Object { $_ -match '^(?:\./)?FluentYTDL/data(/|$)' }
 
 if (-not $hasExe -or -not $hasUpdater -or -not $hasWww -or -not $hasYtDlp) {

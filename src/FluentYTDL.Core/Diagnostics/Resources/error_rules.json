@@ -67,6 +67,17 @@
       ]
     },
     {
+      "code": "ytdlp_core_unavailable",
+      "category": "toolchain",
+      "severity": "recoverable",
+      "priority": 99,
+      "retry": { "policy": "never" },
+      "fix": "update_component",
+      "patterns": [
+        { "kind": "substr", "value": "yt-dlp core unavailable" }
+      ]
+    },
+    {
       "code": "nsig_extraction_failed",
       "category": "toolchain",
       "severity": "warning",

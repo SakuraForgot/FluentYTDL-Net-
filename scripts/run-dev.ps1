@@ -133,8 +133,9 @@ if ($CleanData -and (Test-Path $sandboxData)) {
 }
 
 $toolsSource = if ($env:FLUENTYTDL_TOOLS_SOURCE) { $env:FLUENTYTDL_TOOLS_SOURCE } else { 'D:\ALL Projects\YouTube\FluentYTDL\assets\bin' }
-$ytDlpInSandbox = Join-Path $sandboxTools 'yt-dlp\yt-dlp.exe'
-if (($ResetTools -or -not (Test-Path $ytDlpInSandbox)) -and (Test-Path $toolsSource)) {
+# Each yt-dlp core has its own folder; an older layout keeps one directly in tools\yt-dlp.
+$hasYtDlpInSandbox = [bool](Get-ChildItem -Path (Join-Path $sandboxTools 'yt-dlp\yt-dlp.exe'), (Join-Path $sandboxTools 'yt-dlp\*\yt-dlp.exe') -ErrorAction SilentlyContinue)
+if (($ResetTools -or -not $hasYtDlpInSandbox) -and (Test-Path $toolsSource)) {
     Write-Host "[run-dev] Syncing tools from $toolsSource -> $sandboxTools..."
     New-Item -ItemType Directory -Force -Path $sandboxTools | Out-Null
     & robocopy $toolsSource $sandboxTools /MIR /NFL /NDL /NJH /NJS /NP /MT:8 | Out-Null
@@ -143,7 +144,7 @@ if (($ResetTools -or -not (Test-Path $ytDlpInSandbox)) -and (Test-Path $toolsSou
     }
     $global:LASTEXITCODE = 0
 }
-elseif (-not (Test-Path $ytDlpInSandbox)) {
+elseif (-not $hasYtDlpInSandbox) {
     Write-Warning "[run-dev] No tools found at '$toolsSource'; launching without bundled tools (can repair or import in Settings)."
 }
 
