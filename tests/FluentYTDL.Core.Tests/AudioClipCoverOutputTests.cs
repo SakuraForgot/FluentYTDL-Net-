@@ -61,6 +61,19 @@ public sealed class AudioClipCoverOutputTests
     }
 
     [Fact]
+    public void NewInstall_AudioOnly_KeepsOriginalAudioAndStillWritesTags()
+    {
+        GlobalDefaultsConfig defaults = GlobalDefaultsConfig.CreateDefault("out") with { DeliveryMode = DeliveryMode.AudioOnly };
+
+        ExecutionPlan plan = PlanResolver.ResolvePlan(null, IntentCascade.Collapse(defaults), new RuntimeCapabilities(true, true, true, true));
+
+        Assert.True(plan.IsExecutable);
+        Assert.Equal("best", plan.CliSpec.AudioFormat);
+        Assert.DoesNotContain(plan.PostProcessSteps, s => s.Owner == ActionOwner.AppFfmpegLoudnorm);
+        Assert.Contains(plan.PostProcessSteps, s => s.Owner == ActionOwner.AppAtlNet);
+    }
+
+    [Fact]
     public void Loudnorm_UnknownSourceFacts_StillAvoidEncoderDefaults()
     {
         IReadOnlyList<string> args = LoudnormArguments.Build(

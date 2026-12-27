@@ -173,6 +173,21 @@ public sealed class PostProcessor
                             warnings,
                             ct).ConfigureAwait(false);
                     }
+                    else if (step.StepKey == "embed_cover_and_metadata"
+                        && primary.TargetExtension.Equals(".m4a", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Original audio downloaded without parsing first: the plan could not know it would be M4A.
+                        onStep?.Invoke(embedKind);
+                        primary = await WriteMp4WithAtomicParsleyAsync(
+                            primary,
+                            stagedCover?.StagedPath,
+                            plan.Cover.Embed,
+                            metadata,
+                            staging,
+                            warnings,
+                            ct).ConfigureAwait(false);
+                        ReplacePrimary(working, primary);
+                    }
 
                     break;
             }

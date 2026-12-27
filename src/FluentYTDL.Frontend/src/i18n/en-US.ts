@@ -305,7 +305,7 @@ const enUS = {
       pill: 'Audio format',
       title: 'Audio format',
       loudnorm: 'Normalize volume',
-      loudnormDesc: 'Keeps loudness consistent across files',
+      loudnormDesc: 'Re-encodes the audio, so it is no longer the original quality',
       withLoudnorm: '{label} · Normalized',
       desc: {
         best_original: 'Keep original stream without re-encoding',

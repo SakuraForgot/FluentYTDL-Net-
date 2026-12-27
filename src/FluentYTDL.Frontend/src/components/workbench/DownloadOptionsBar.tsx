@@ -729,11 +729,14 @@ export function DownloadOptionsBar({
               )}
 
               {value.deliver === 'audio' && (
-                <AppCheckbox
-                  checked={value.loudnorm}
-                  onChange={(checked) => patch((d) => { d.loudnorm = checked })}
-                  label={t('options.audioFmt.loudnorm')}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <AppCheckbox
+                    checked={value.loudnorm}
+                    onChange={(checked) => patch((d) => { d.loudnorm = checked })}
+                    label={t('options.audioFmt.loudnorm')}
+                  />
+                  <span className="text-[12px] text-[var(--text-2)]">{t('options.audioFmt.loudnormDesc')}</span>
+                </div>
               )}
             </div>
           )}

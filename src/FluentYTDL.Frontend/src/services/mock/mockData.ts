@@ -172,7 +172,7 @@ export function defaultSettings(): AppSettings {
       subtitleDefaults: { preferredLangs: ['zh-Hans', 'en'], sourcePolicy: 'manual_and_asr', maxLanguages: null, outputFormat: 'srt', embed: true, keepExternal: false },
       cover: { state: 'auto', outputFormat: 'jpg', embed: true, saveExternal: false },
       preferredContainer: 'auto',
-      audioExtractPreset: 'mp3_320',
+      audioExtractPreset: 'best_original',
       outputDirectory: MOCK_DOWNLOAD_DIR,
       filenameTemplate: '%(title)s [%(id)s].%(ext)s',
       rateLimitKiBps: null,

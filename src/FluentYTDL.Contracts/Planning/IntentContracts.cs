@@ -411,7 +411,7 @@ public sealed record GlobalDefaultsConfig(
             Embed: true,
             SaveExternal: false),
         ContainerKind.Auto,
-        AudioExtractPreset.Mp3320,
+        AudioExtractPreset.BestOriginal,
         outputDirectory,
         "%(title)s [%(id)s].%(ext)s",
         RateLimitKiBps: null,

@@ -305,7 +305,7 @@ const zhCN = {
       pill: '音频格式',
       title: '音频格式',
       loudnorm: '统一音量',
-      loudnormDesc: '让不同来源的音量一致',
+      loudnormDesc: '会重新编码，不再是原始音质',
       withLoudnorm: '{label} · 统一音量',
       desc: {
         best_original: '不转换，音质无损失',
