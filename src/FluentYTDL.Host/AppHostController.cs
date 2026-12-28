@@ -64,6 +64,7 @@ internal sealed class AppHostController : IAsyncDisposable
 
         Settings = new SettingsService(Paths);
         Database = new SqliteDatabase(Paths);
+        Notifications = new NotificationStore(Database);
         Observability = new ObservabilityService(Paths);
         RuleSet = ErrorRuleCatalog.LoadDefault(Paths);
         Diagnostics = new DiagnosticsEngine(RuleSet, SabrPolicy);
@@ -100,6 +101,8 @@ internal sealed class AppHostController : IAsyncDisposable
     public YouTubeSabrPolicy SabrPolicy { get; }
     public SettingsService Settings { get; }
     public SqliteDatabase Database { get; }
+
+    private NotificationStore Notifications { get; }
     public ObservabilityService Observability { get; }
     public ErrorRuleSet RuleSet { get; }
     public DiagnosticsEngine Diagnostics { get; }
@@ -501,7 +504,7 @@ internal sealed class AppHostController : IAsyncDisposable
 
         TaskPageResult tasks = Downloads.OverlayActiveTaskSnapshots(
             await Database.QueryTasksPageAsync(limit: 500, ct: ct).ConfigureAwait(false));
-        IReadOnlyList<NotificationRecord> notifications = await Database.ListNotificationsAsync(limit: 80, ct: ct).ConfigureAwait(false);
+        IReadOnlyList<NotificationRecord> notifications = await Notifications.ListAsync(ct: ct).ConfigureAwait(false);
         IReadOnlyList<TraceLogEntry> logs = Observability.GetRecentEntries(300);
 
         bool maximized = await RunOnUiAsync(callerForm, () => Task.FromResult(callerForm.WindowState == FormWindowState.Maximized)).ConfigureAwait(false);
@@ -1258,8 +1261,8 @@ internal sealed class AppHostController : IAsyncDisposable
 
     private async Task<IpcResponseEnvelope> HandleMarkNotificationsReadAsync(IpcRequestEnvelope req, CancellationToken ct)
     {
-        await Database.MarkAllNotificationsReadAsync(ct).ConfigureAwait(false);
-        IReadOnlyList<NotificationRecord> list = await Database.ListNotificationsAsync(limit: 80, ct: ct).ConfigureAwait(false);
+        await Notifications.MarkAllReadAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<NotificationRecord> list = await Notifications.ListAsync(ct: ct).ConfigureAwait(false);
         BroadcastPush("notifications.updated", list, AppJsonContext.Default.IReadOnlyListNotificationRecord);
         return Ok(req.RequestId, list, AppJsonContext.Default.IReadOnlyListNotificationRecord);
     }
@@ -1444,8 +1447,8 @@ internal sealed class AppHostController : IAsyncDisposable
     {
         try
         {
-            await Database.AddNotificationAsync(severity, code, parameters, _disposeCts.Token).ConfigureAwait(false);
-            IReadOnlyList<NotificationRecord> list = await Database.ListNotificationsAsync(80, _disposeCts.Token).ConfigureAwait(false);
+            await Notifications.AddAsync(severity, code, parameters, _disposeCts.Token).ConfigureAwait(false);
+            IReadOnlyList<NotificationRecord> list = await Notifications.ListAsync(ct: _disposeCts.Token).ConfigureAwait(false);
             BroadcastPush("notifications.updated", list, AppJsonContext.Default.IReadOnlyListNotificationRecord);
         }
         catch

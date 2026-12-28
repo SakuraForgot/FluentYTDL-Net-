@@ -492,86 +492,6 @@ public sealed class SqliteDatabase
         return (true, deleted, failed);
     }
 
-    public async Task<long> AddNotificationAsync(
-        string severity,
-        string messageCode,
-        IReadOnlyDictionary<string, string>? parameters = null,
-        CancellationToken ct = default)
-    {
-        string paramJson = parameters is null
-            ? "{}"
-            : JsonSerializer.Serialize(parameters, typeof(IReadOnlyDictionary<string, string>), AppJsonContext.Default);
-        string ts = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-
-        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            await using SqliteConnection conn = await OpenConnectionAsync(ct).ConfigureAwait(false);
-            await using SqliteCommand cmd = conn.CreateCommand();
-            cmd.CommandText = """
-                INSERT INTO notifications (severity, message_code, parameters_json, is_read, created_at_utc)
-                VALUES ($sev, $code, $params, 0, $ts);
-                SELECT last_insert_rowid();
-                """;
-            cmd.Parameters.AddWithValue("$sev", severity);
-            cmd.Parameters.AddWithValue("$code", messageCode);
-            cmd.Parameters.AddWithValue("$params", paramJson);
-            cmd.Parameters.AddWithValue("$ts", ts);
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            return Convert.ToInt64(scalar, CultureInfo.InvariantCulture);
-        }
-        finally
-        {
-            _writeLock.Release();
-        }
-    }
-
-    public async Task<IReadOnlyList<NotificationRecord>> ListNotificationsAsync(int limit = 100, CancellationToken ct = default)
-    {
-        await using SqliteConnection conn = await OpenConnectionAsync(ct).ConfigureAwait(false);
-        await using SqliteCommand cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT id, severity, message_code, parameters_json, is_read, created_at_utc FROM notifications ORDER BY id DESC LIMIT $lim;";
-        cmd.Parameters.AddWithValue("$lim", Math.Clamp(limit, 1, 500));
-
-        List<NotificationRecord> list = [];
-        await using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        while (await reader.ReadAsync(ct).ConfigureAwait(false))
-        {
-            string paramJson = reader.GetString(3);
-            IReadOnlyDictionary<string, string> dict =
-                (IReadOnlyDictionary<string, string>?)JsonSerializer.Deserialize(
-                    paramJson,
-                    typeof(IReadOnlyDictionary<string, string>),
-                    AppJsonContext.Default)
-                ?? new Dictionary<string, string>();
-            list.Add(new NotificationRecord(
-                reader.GetInt64(0),
-                reader.GetString(1),
-                reader.GetString(2),
-                dict,
-                reader.GetInt64(4) != 0,
-                DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture)));
-        }
-
-        return list;
-    }
-
-    public async Task MarkAllNotificationsReadAsync(CancellationToken ct = default)
-    {
-        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            await using SqliteConnection conn = await OpenConnectionAsync(ct).ConfigureAwait(false);
-            await using SqliteCommand cmd = conn.CreateCommand();
-            cmd.CommandText = "UPDATE notifications SET is_read = 1 WHERE is_read = 0;";
-            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _writeLock.Release();
-        }
-    }
-
     private const string AccountColumns =
         "profile_id, platform, label, dpapi_file_name, sabr_only, is_active, created_at_utc, updated_at_utc, "
         + "display_name, handle, avatar_data_uri, external_id_hash, source, browser_profile_name, login_generation, "
@@ -760,6 +680,22 @@ public sealed class SqliteDatabase
         }
 
         return results;
+    }
+
+    /// <summary>For the stores of single tables: only one write at a time.</summary>
+    internal async Task<T> WriteAsync<T>(Func<SqliteCommand, Task<T>> write, CancellationToken ct)
+    {
+        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await using SqliteConnection conn = await OpenConnectionAsync(ct).ConfigureAwait(false);
+            await using SqliteCommand cmd = conn.CreateCommand();
+            return await write(cmd).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
     }
 
     internal async Task<SqliteConnection> OpenConnectionAsync(CancellationToken ct)

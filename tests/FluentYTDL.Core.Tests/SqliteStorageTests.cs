@@ -99,14 +99,14 @@ public sealed class SqliteStorageTests
         var db = new SqliteDatabase(sb.Paths);
         await db.InitializeAsync();
 
-        await db.AddNotificationAsync("warning", "rate_limited_429", new Dictionary<string, string> { ["task"] = "v1" });
-        IReadOnlyList<NotificationRecord> notes = await db.ListNotificationsAsync();
+        await new NotificationStore(db).AddAsync("warning", "rate_limited_429", new Dictionary<string, string> { ["task"] = "v1" });
+        IReadOnlyList<NotificationRecord> notes = await new NotificationStore(db).ListAsync();
         Assert.Single(notes);
         Assert.False(notes[0].IsRead);
         Assert.Equal("v1", notes[0].Parameters["task"]);
 
-        await db.MarkAllNotificationsReadAsync();
-        Assert.True((await db.ListNotificationsAsync())[0].IsRead);
+        await new NotificationStore(db).MarkAllReadAsync();
+        Assert.True((await new NotificationStore(db).ListAsync())[0].IsRead);
 
         await db.UpsertAccountProfileAsync(new AccountProfileRecord(
             "yt_main", AccountPlatformKind.YouTube, "Main", "yt_main.dpapi", SabrOnly: true, IsActive: true,
