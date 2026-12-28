@@ -21,7 +21,7 @@ public sealed class AutoRetryTests
     {
         RouteRig rig = await RouteRig.CreateAsync();
         List<TimeSpan> waits = [];
-        rig.Engine.RetryDelay = (wait, _) =>
+        rig.Engine.Retry.Delay = (wait, _) =>
         {
             waits.Add(wait);
             return Task.CompletedTask;
@@ -131,7 +131,7 @@ public sealed class AutoRetryTests
     public async Task CancelWhileWaiting_Works()
     {
         await using RouteRig rig = await RouteRig.CreateAsync();
-        rig.Engine.RetryDelay = (_, ct) => Task.Delay(Timeout.Infinite, ct);
+        rig.Engine.Retry.Delay = (_, ct) => Task.Delay(Timeout.Infinite, ct);
         rig.Load = _ => TimedOut;
         var waiting = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         rig.Engine.TaskUpdated += r =>

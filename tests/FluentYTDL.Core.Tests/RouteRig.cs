@@ -79,7 +79,7 @@ internal sealed class RouteRig : IAsyncDisposable
         rig.Engine = new DownloadEngine(
             sb.Paths, settings, db, auth, toolchain, pot, rig.Extractor, new PostProcessor(sb.Paths, toolchain, new MediaInspector(sb.Paths, toolchain)), diagnostics, obs, gate)
         {
-            RetryDelay = (_, _) => Task.CompletedTask,
+            Retry = { Delay = (_, _) => Task.CompletedTask },
             DownloadRunnerOverride = (exe, args, _, _, _, _) =>
             {
                 RouteRun run = Describe(exe, args);
