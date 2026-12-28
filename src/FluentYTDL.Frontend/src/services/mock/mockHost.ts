@@ -63,6 +63,7 @@ import {
   type ToolStatusRecord,
   type TraceLogEntry,
   type ChangeDownloadPresetRequest,
+  type DeleteNotificationsRequest,
   type SettingsBackupRequest,
   type UpdateSettingsRequest,
   type UpdateSettingsResponse,
@@ -1034,6 +1035,13 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
 
     case 'notifications.mark_all_read': {
       stateNotifs = stateNotifs.map((n) => ({ ...n, isRead: true }))
+      push('notifications.updated', stateNotifs)
+      return stateNotifs as TRes
+    }
+
+    case 'notifications.delete': {
+      const { id } = payload as DeleteNotificationsRequest
+      stateNotifs = id === null ? [] : stateNotifs.filter((n) => n.id !== id)
       push('notifications.updated', stateNotifs)
       return stateNotifs as TRes
     }

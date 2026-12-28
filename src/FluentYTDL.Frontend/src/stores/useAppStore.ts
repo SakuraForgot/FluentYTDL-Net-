@@ -13,6 +13,7 @@ import {
   type ExternalUrlNotificationPayload,
   type GatekeeperStatusDto,
   type GlobalDefaultsConfig,
+  type DeleteNotificationsRequest,
   type NotificationRecord,
   type PotDiagnosticStatus,
   type SystemAppearancePayload,
@@ -35,14 +36,7 @@ export type SettingsSection = 'general' | 'download' | 'subs' | 'account' | 'net
 export const TAB_ORDER: readonly NavTab[] = ['workbench', 'tasks', 'inspector', 'settings']
 export const SECTION_ORDER: readonly SettingsSection[] = ['general', 'download', 'subs', 'account', 'network', 'components', 'diag', 'dev']
 
-const NOTIF_CLEARED_KEY = 'fytdl.notifClearedId'
 const RATE_LIMIT_COOLDOWN_SEC = 300
-
-function readStoredClearedId(): number {
-  if (typeof localStorage === 'undefined') return 0
-  const n = Number(localStorage.getItem(NOTIF_CLEARED_KEY) || '0')
-  return Number.isFinite(n) ? n : 0
-}
 
 export function resolveEffectiveLang(settings: AppSettings | null): UiLang {
   const mode = settings?.language ?? 'auto'
@@ -93,7 +87,6 @@ export interface AppState {
   coreDownload: ToolDownloadProgressPayload | null
   potStatus: PotDiagnosticStatus | null
   notifications: NotificationRecord[]
-  dismissedNotifBeforeId: number
   logs: TraceLogEntry[]
 
   desktopShortcutExists: boolean
@@ -136,7 +129,8 @@ export interface AppState {
   resumeGatekeeper: () => Promise<void>
   dismissRateLimitBanner: () => void
   markAllNotificationsRead: () => Promise<void>
-  clearNotifications: () => Promise<void>
+  /** Without an id: all of them. */
+  deleteNotifications: (id?: number) => Promise<void>
   /** Sends a command that changes the settings, and shows the result. */
   runSettingsCommand: (command: string, payload: unknown) => Promise<UpdateSettingsResponse>
   refreshTools: () => Promise<void>
@@ -234,7 +228,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   coreDownload: null,
   potStatus: null,
   notifications: [],
-  dismissedNotifBeforeId: readStoredClearedId(),
   logs: [],
 
   desktopShortcutExists: false,
@@ -519,14 +512,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ notifications })
   },
 
-  clearNotifications: async () => {
-    const st = get()
-    const maxId = st.notifications.reduce((acc, n) => Math.max(acc, n.id), st.dismissedNotifBeforeId)
-    set({ dismissedNotifBeforeId: maxId })
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(NOTIF_CLEARED_KEY, String(maxId))
-    }
-    await st.markAllNotificationsRead()
+  deleteNotifications: async (id) => {
+    const notifications = await invokeCommand<DeleteNotificationsRequest, NotificationRecord[]>('notifications.delete', { id: id ?? null })
+    set({ notifications })
   },
 
   refreshTools: async () => {

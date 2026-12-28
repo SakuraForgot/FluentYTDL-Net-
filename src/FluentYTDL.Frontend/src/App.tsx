@@ -29,9 +29,8 @@ export default function App() {
   const ready = useAppStore((s) => s.ready)
   const windowRoute = useAppStore((s) => s.windowRoute)
   const notifications = useAppStore((s) => s.notifications)
-  const dismissedBeforeId = useAppStore((s) => s.dismissedNotifBeforeId)
   const markAllNotificationsRead = useAppStore((s) => s.markAllNotificationsRead)
-  const clearNotifications = useAppStore((s) => s.clearNotifications)
+  const deleteNotifications = useAppStore((s) => s.deleteNotifications)
   const material = useSkinStore((s) => s.material)
   const navLayout = useSkinStore((s) => s.navLayout)
   const workbenchMode = useWorkbenchStore((s) => s.mode)
@@ -57,8 +56,7 @@ export default function App() {
 
   const isBottomDock = !detachedRoute && material === 'liquid_glass' && navLayout === 'bottom_dock'
   const hasStickyDownloadBar = !detachedRoute && stageTab === 'workbench' && (workbenchMode === 'single' || workbenchMode === 'list')
-  const visibleNotifCount = notifications.filter((n) => n.id > dismissedBeforeId).length
-  const unreadNotifCount = notifications.filter((n) => n.id > dismissedBeforeId && !n.isRead).length
+  const unreadNotifCount = notifications.filter((n) => !n.isRead).length
 
   const stage = useMemo(() => {
     switch (stageTab) {
@@ -115,8 +113,8 @@ export default function App() {
                   <AppButton
                     size="sm"
                     variant="subtle"
-                    disabled={visibleNotifCount === 0}
-                    onClick={() => void clearNotifications()}
+                    disabled={notifications.length === 0}
+                    onClick={() => void deleteNotifications()}
                   >
                     {t('notifications.clearAll')}
                   </AppButton>

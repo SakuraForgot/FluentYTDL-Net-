@@ -1,5 +1,4 @@
-import { useMemo } from 'react'
-import { AlertTriangle, Bell, CheckCircle2, Info, XCircle } from 'lucide-react'
+import { AlertTriangle, Bell, CheckCircle2, Info, X, XCircle } from 'lucide-react'
 import { useAppStore } from '@/stores/useAppStore'
 import { useSkinStore } from '@/stores/useSkinStore'
 import { useI18n } from '@/i18n'
@@ -23,19 +22,15 @@ export function NotificationItemsList({
 }) {
   const { t } = useI18n()
   const notifications = useAppStore((s) => s.notifications)
-  const dismissedBeforeId = useAppStore((s) => s.dismissedNotifBeforeId)
+  const deleteNotifications = useAppStore((s) => s.deleteNotifications)
 
-  const visibleNotifications = useMemo(
-    () => notifications.filter((n) => n.id > dismissedBeforeId),
-    [notifications, dismissedBeforeId],
-  )
 
   return (
     <div className={`${maxHeightClass} space-y-2 overflow-y-auto pr-0.5`}>
-      {visibleNotifications.length === 0 ? (
+      {notifications.length === 0 ? (
         <div className="py-8 text-center text-[14px] opacity-65">{t('notifications.empty')}</div>
       ) : (
-        visibleNotifications.map((item) => {
+        notifications.map((item) => {
           const ui = presentNotification(item)
           const Icon =
             item.severity === 'error'
@@ -55,29 +50,37 @@ export function NotificationItemsList({
                   : 'text-sky-500 bg-sky-500/12'
 
           return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelect?.(Boolean(ui.taskId) || ui.messageCode === 'quality_shelved')}
-              className="flex w-full cursor-pointer items-start gap-3 app-inset border border-current/10 bg-current/[0.04] p-3 text-left transition-colors hover:bg-current/[0.08]"
-            >
-              <span className={`grid size-8 shrink-0 place-items-center app-inset ${iconTone}`}>
-                <Icon className="size-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[14px] font-semibold">{ui.title}</span>
-                  <span className="shrink-0 text-[12px] opacity-55 tabular-nums">
-                    {ui.timeText}
-                  </span>
+            <div key={item.id} className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onSelect?.(Boolean(ui.taskId) || ui.messageCode === 'quality_shelved')}
+                className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 app-inset border border-current/10 bg-current/[0.04] p-3 text-left transition-colors hover:bg-current/[0.08]"
+              >
+                <span className={`grid size-8 shrink-0 place-items-center app-inset ${iconTone}`}>
+                  <Icon className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[14px] font-semibold">{ui.title}</span>
+                    <span className="shrink-0 text-[12px] opacity-55 tabular-nums">
+                      {ui.timeText}
+                    </span>
+                  </div>
+                  {ui.body && (
+                    <p className="mt-0.5 line-clamp-3 [overflow-wrap:anywhere] text-[12px] opacity-70">
+                      {ui.body}
+                    </p>
+                  )}
                 </div>
-                {ui.body && (
-                  <p className="mt-0.5 line-clamp-3 [overflow-wrap:anywhere] text-[12px] opacity-70">
-                    {ui.body}
-                  </p>
-                )}
-              </div>
-            </button>
+              </button>
+              <AppButton
+                size="sm"
+                variant="subtle"
+                aria-label={t('notifications.deleteOne', { title: ui.title })}
+                icon={<X className="size-4" />}
+                onClick={() => void deleteNotifications(item.id)}
+              />
+            </div>
           )
         })
       )}
@@ -89,21 +92,13 @@ export function NotificationFlyout() {
   const { t } = useI18n()
   const material = useSkinStore((s) => s.material)
   const notifications = useAppStore((s) => s.notifications)
-  const dismissedBeforeId = useAppStore((s) => s.dismissedNotifBeforeId)
   const open = useAppStore((s) => s.notificationDrawerOpen)
   const setOpen = useAppStore((s) => s.setNotificationDrawerOpen)
   const markAllNotificationsRead = useAppStore((s) => s.markAllNotificationsRead)
-  const clearNotifications = useAppStore((s) => s.clearNotifications)
+  const deleteNotifications = useAppStore((s) => s.deleteNotifications)
   const navigateTo = useAppStore((s) => s.navigateTo)
 
-  const visibleNotifications = useMemo(
-    () => notifications.filter((n) => n.id > dismissedBeforeId),
-    [notifications, dismissedBeforeId],
-  )
-  const unreadCount = useMemo(
-    () => visibleNotifications.filter((n) => !n.isRead).length,
-    [visibleNotifications],
-  )
+  const unreadCount = notifications.filter((n) => !n.isRead).length
 
   return (
     <AppPopover open={open} onOpenChange={setOpen} from="top">
@@ -147,8 +142,8 @@ export function NotificationFlyout() {
             <AppButton
               size="sm"
               variant="subtle"
-              disabled={visibleNotifications.length === 0}
-              onClick={() => void clearNotifications()}
+              disabled={notifications.length === 0}
+              onClick={() => void deleteNotifications()}
             >
               {t('notifications.clearAll')}
             </AppButton>

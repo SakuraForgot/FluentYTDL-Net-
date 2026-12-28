@@ -661,6 +661,7 @@ const zhCN = {
     clearAll: '清空',
     empty: '没有新通知',
     groupToday: '今天',
+    deleteOne: '删除通知“{title}”',
     groupEarlier: '更早',
   },
 
@@ -708,7 +709,7 @@ const zhCN = {
     },
     presets: {
       title: '预设',
-      desc: '下载设置可以存成几套，在这里或“下载”页切换。下面改的是正在用的这一套',
+      desc: '保存位置、文件名、画质和字幕等下载设置可以存成几套，在这里或“下载”页切换。修改时改的是正在用的这一套',
       first: '默认',
       more: '预设的更多操作',
       addDesc: '从“{name}”复制一套，之后各改各的',

@@ -1359,6 +1359,10 @@ export interface ArtifactManifestEntry {
   readonly recordedAtUtc: string;
 }
 
+export interface DeleteNotificationsRequest {
+  readonly id: number | null;
+}
+
 export interface NotificationRecord {
   readonly id: number;
   readonly severity: string;

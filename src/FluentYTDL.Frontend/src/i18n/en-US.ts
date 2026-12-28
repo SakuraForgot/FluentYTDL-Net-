@@ -661,6 +661,7 @@ const enUS = {
     clearAll: 'Clear',
     empty: 'No new notifications',
     groupToday: 'Today',
+    deleteOne: 'Delete the notification “{title}”',
     groupEarlier: 'Earlier',
   },
 
@@ -708,7 +709,7 @@ const enUS = {
     },
     presets: {
       title: 'Preset',
-      desc: 'Keep several sets of download settings and switch here or on the Download page. Changes below apply to the one in use',
+      desc: 'Keep several sets of folder, file name, quality and subtitle settings and switch here or on the Download page. Changes apply to the one in use',
       first: 'Default',
       more: 'More preset actions',
       addDesc: 'Starts as a copy of “{name}”',

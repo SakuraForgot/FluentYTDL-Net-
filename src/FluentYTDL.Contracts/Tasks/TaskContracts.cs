@@ -177,6 +177,9 @@ public sealed record NotificationRecord(
     bool IsRead,
     DateTimeOffset CreatedAtUtc);
 
+/// <param name="Id">Null deletes all notifications.</param>
+public sealed record DeleteNotificationsRequest(long? Id = null);
+
 [JsonConverter(typeof(JsonStringEnumConverter<AccountPlatformKind>))]
 public enum AccountPlatformKind
 {

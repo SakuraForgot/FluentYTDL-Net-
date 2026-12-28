@@ -433,7 +433,9 @@ internal sealed class AppHostController : IAsyncDisposable
                 "media.export_report" => await HandleMediaExportReportAsync(req, ct).ConfigureAwait(false),
                 "diagnostics.export_bug_bundle" => await HandleExportBugBundleAsync(req, ct).ConfigureAwait(false),
                 "diagnostics.open_logs_dir" => HandleOpenLogsDir(req),
-                "notifications.mark_all_read" => await HandleMarkNotificationsReadAsync(req, ct).ConfigureAwait(false),
+                "notifications.mark_all_read" => await HandleNotificationsChangeAsync(req, Notifications.MarkAllReadAsync(ct), ct).ConfigureAwait(false),
+                "notifications.delete" => await HandleNotificationsChangeAsync(
+                    req, Notifications.DeleteAsync(DeserializePayload(req, AppJsonContext.Default.DeleteNotificationsRequest).Id, ct), ct).ConfigureAwait(false),
                 "legacy.import" => await HandleLegacyImportAsync(req, ct).ConfigureAwait(false),
                 "dialog.pick_fs" => await HandlePickFileSystemAsync(req, callerForm).ConfigureAwait(false),
                 "window.open_detached" => HandleOpenDetachedWindow(req),
@@ -1259,9 +1261,9 @@ internal sealed class AppHostController : IAsyncDisposable
         return Ok(req.RequestId, new ExportPathResponse(exportedPath), AppJsonContext.Default.ExportPathResponse);
     }
 
-    private async Task<IpcResponseEnvelope> HandleMarkNotificationsReadAsync(IpcRequestEnvelope req, CancellationToken ct)
+    private async Task<IpcResponseEnvelope> HandleNotificationsChangeAsync(IpcRequestEnvelope req, Task change, CancellationToken ct)
     {
-        await Notifications.MarkAllReadAsync(ct).ConfigureAwait(false);
+        await change.ConfigureAwait(false);
         IReadOnlyList<NotificationRecord> list = await Notifications.ListAsync(ct: ct).ConfigureAwait(false);
         BroadcastPush("notifications.updated", list, AppJsonContext.Default.IReadOnlyListNotificationRecord);
         return Ok(req.RequestId, list, AppJsonContext.Default.IReadOnlyListNotificationRecord);

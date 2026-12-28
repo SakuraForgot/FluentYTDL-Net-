@@ -53,6 +53,7 @@ public static class TypeScriptContractEmitter
         typeof(TaskPageResult),
         typeof(ArtifactManifestEntry),
         typeof(NotificationRecord),
+        typeof(DeleteNotificationsRequest),
         typeof(AccountProfileRecord),
         typeof(DiagnosisResult),
         typeof(TraceLogEntry),

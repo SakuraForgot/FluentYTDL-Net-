@@ -128,6 +128,7 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(IReadOnlyList<TraceLogEntry>))]
 [JsonSerializable(typeof(List<TraceLogEntry>))]
 [JsonSerializable(typeof(IReadOnlyList<NotificationRecord>))]
+[JsonSerializable(typeof(DeleteNotificationsRequest))]
 [JsonSerializable(typeof(List<NotificationRecord>))]
 [JsonSerializable(typeof(IReadOnlyList<TaskRecord>))]
 [JsonSerializable(typeof(IReadOnlyList<MediaSummary>))]

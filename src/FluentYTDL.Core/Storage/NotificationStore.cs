@@ -6,7 +6,7 @@ using Microsoft.Data.Sqlite;
 
 namespace FluentYTDL.Core.Storage;
 
-/// <summary>The messages behind the bell: adding, listing and marking them as read.</summary>
+/// <summary>The messages behind the bell: adding, listing, marking as read and deleting.</summary>
 public sealed class NotificationStore(SqliteDatabase db)
 {
     public Task<long> AddAsync(
@@ -60,6 +60,15 @@ public sealed class NotificationStore(SqliteDatabase db)
         db.WriteAsync(cmd =>
         {
             cmd.CommandText = "UPDATE notifications SET is_read = 1 WHERE is_read = 0;";
+            return cmd.ExecuteNonQueryAsync(ct);
+        }, ct);
+
+    /// <param name="id">Null deletes all of them.</param>
+    public Task DeleteAsync(long? id, CancellationToken ct = default) =>
+        db.WriteAsync(cmd =>
+        {
+            cmd.CommandText = "DELETE FROM notifications WHERE $id IS NULL OR id = $id;";
+            cmd.Parameters.AddWithValue("$id", (object?)id ?? DBNull.Value);
             return cmd.ExecuteNonQueryAsync(ct);
         }, ct);
 }

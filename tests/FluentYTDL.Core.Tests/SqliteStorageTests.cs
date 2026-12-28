@@ -93,6 +93,25 @@ public sealed class SqliteStorageTests
     }
 
     [Fact]
+    public async Task Notifications_CanBeDeletedOneByOneOrAllAtOnce()
+    {
+        using var sb = new TestSandbox();
+        var db = new SqliteDatabase(sb.Paths);
+        await db.InitializeAsync();
+        var store = new NotificationStore(db);
+        long first = await store.AddAsync("info", "a");
+        long second = await store.AddAsync("info", "b");
+        await store.AddAsync("info", "c");
+
+        await store.DeleteAsync(second);
+        Assert.Equal(["c", "a"], (await store.ListAsync()).Select(n => n.MessageCode));
+
+        await store.DeleteAsync(null);
+        Assert.Empty(await store.ListAsync());
+        Assert.True(await store.AddAsync("info", "d") > first);
+    }
+
+    [Fact]
     public async Task Notifications_AndAccountProfiles_RoundTripCorrectly()
     {
         using var sb = new TestSandbox();
