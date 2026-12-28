@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using FluentYTDL.Contracts.Media;
+using FluentYTDL.Contracts.Planning;
 using FluentYTDL.Core.Media;
 using FluentYTDL.Core.Processing;
 using Xunit;
@@ -172,4 +173,15 @@ public sealed class MediaTagTests
         found.Remove("synopsis");
         Assert.Equal([MediaTag.Title, MediaTag.Description], TagReadback.FindMismatches(written, found));
     }
+
+    /// <summary>"Me at the zoo" has one ready-made MP4: nothing is merged, though the plan expected MKV.</summary>
+    [Theory]
+    [InlineData(".MP4", ActionOwner.AppAtomicParsley)]
+    [InlineData(".m4a", ActionOwner.AppAtomicParsley)]
+    [InlineData(".mkv", ActionOwner.AppFfmpegMetadata)]
+    [InlineData(".webm", ActionOwner.AppFfmpegMetadata)]
+    [InlineData(".opus", ActionOwner.AppAtlNet)]
+    [InlineData(".srt", null)]
+    public void TagsAreWrittenTheWayTheActualFileNeeds(string extension, ActionOwner? writer) =>
+        Assert.Equal(writer, MediaTagWriter.WriterFor(extension));
 }

@@ -23,20 +23,13 @@ public sealed class PostProcessor
 {
     public const int MinValidCoverBytes = 5 * 1024;
     private static readonly UTF8Encoding Utf8Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-    private static readonly HashSet<string> PureAudioExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".mp3", ".flac", ".opus", ".ogg", ".oga", ".wav", ".aac"
-    };
-
     private readonly AppPaths _paths;
     private readonly ToolchainManager _toolchain;
     private readonly MediaInspector _inspector;
     private readonly HttpClient? _injectedHttpClient;
     private readonly SettingsService? _settings;
     private readonly DownloadedFileCheck _fileCheck;
-    private readonly Mp4TagWriter _mp4Tags;
-    private readonly MatroskaTagWriter _matroskaTags;
-    private readonly AudioTagWriter _audioTags;
+    private readonly MediaTagWriter _tags;
 
     public PostProcessor(
         AppPaths paths,
@@ -51,10 +44,7 @@ public sealed class PostProcessor
         _injectedHttpClient = httpClient;
         _settings = settings;
         _fileCheck = new DownloadedFileCheck(paths, toolchain);
-        TaggedFileVerifier verifier = new(paths, toolchain);
-        _mp4Tags = new Mp4TagWriter(paths, toolchain, verifier);
-        _matroskaTags = new MatroskaTagWriter(paths, toolchain, verifier);
-        _audioTags = new AudioTagWriter(verifier);
+        _tags = new MediaTagWriter(paths, toolchain);
     }
 
     /// <exception cref="InvalidDataException">The downloaded file is incomplete or cannot be read.</exception>
@@ -137,26 +127,10 @@ public sealed class PostProcessor
                     ReplacePrimary(working, primary);
                     break;
 
-                case ActionOwner.AppAtomicParsley:
-                    if (plan.DeliveryMode != DeliveryMode.CoverOnly && plan.DeliveryMode != DeliveryMode.SubtitleOnly)
-                    {
-                        onStep?.Invoke(embedKind);
-                        primary = await _mp4Tags.WriteAsync(
-                            primary,
-                            stagedCover?.StagedPath,
-                            plan.Cover.Embed,
-                            metadata,
-                            staging,
-                            warnings,
-                            ct).ConfigureAwait(false);
-                        ReplacePrimary(working, primary);
-                    }
-
-                    break;
-
-                case ActionOwner.AppFfmpegMetadata:
+                case ActionOwner.AppAtomicParsley or ActionOwner.AppFfmpegMetadata or ActionOwner.AppAtlNet
+                    when plan.DeliveryMode is not (DeliveryMode.CoverOnly or DeliveryMode.SubtitleOnly):
                     onStep?.Invoke(embedKind);
-                    primary = await _matroskaTags.WriteAsync(
+                    primary = await _tags.WriteAsync(
                         primary,
                         stagedCover?.StagedPath,
                         plan.Cover.Embed,
@@ -165,37 +139,6 @@ public sealed class PostProcessor
                         warnings,
                         ct).ConfigureAwait(false);
                     ReplacePrimary(working, primary);
-                    break;
-
-                case ActionOwner.AppAtlNet:
-                    if (PureAudioExtensions.Contains(primary.TargetExtension))
-                    {
-                        onStep?.Invoke(embedKind);
-                        primary = await _audioTags.WriteAsync(
-                            primary,
-                            plan.Cover.Embed ? stagedCover?.StagedPath : null,
-                            metadata,
-                            staging,
-                            warnings,
-                            ct).ConfigureAwait(false);
-                        ReplacePrimary(working, primary);
-                    }
-                    else if (step.StepKey == "embed_cover_and_metadata"
-                        && primary.TargetExtension.Equals(".m4a", StringComparison.OrdinalIgnoreCase))
-                    {
-                        // Original audio downloaded without parsing first: the plan could not know it would be M4A.
-                        onStep?.Invoke(embedKind);
-                        primary = await _mp4Tags.WriteAsync(
-                            primary,
-                            stagedCover?.StagedPath,
-                            plan.Cover.Embed,
-                            metadata,
-                            staging,
-                            warnings,
-                            ct).ConfigureAwait(false);
-                        ReplacePrimary(working, primary);
-                    }
-
                     break;
             }
         }

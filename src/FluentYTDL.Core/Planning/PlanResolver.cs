@@ -3,6 +3,7 @@ using FluentYTDL.Contracts.Media;
 using FluentYTDL.Contracts.Planning;
 using FluentYTDL.Contracts.Routing;
 using FluentYTDL.Core.Media;
+using FluentYTDL.Core.Processing;
 using FluentYTDL.Core.Sabr;
 
 namespace FluentYTDL.Core.Planning;
@@ -1233,13 +1234,7 @@ public static class PlanResolver
 
         if (embedMetadata || cover.Embed)
         {
-            ActionOwner metaOwner = resolvedExt switch
-            {
-                "mp4" or "m4a" or "mov" or "m4v" => ActionOwner.AppAtomicParsley,
-                "mkv" or "webm" => ActionOwner.AppFfmpegMetadata,
-                _ => ActionOwner.AppAtlNet,
-            };
-
+            ActionOwner metaOwner = MediaTagWriter.WriterFor("." + resolvedExt) ?? ActionOwner.AppAtlNet;
             steps.Add(new PostProcessStepPlan("embed_cover_and_metadata", metaOwner, resolvedExt));
         }
 
