@@ -18,7 +18,7 @@ import type {
 
 /* Sample facts for the browser mock host (VITE_MOCK_HOST=1). Mirrors the interactive prototype. */
 
-export const MOCK_DOWNLOAD_DIR = 'C:\\Users\\Sakura\\Downloads'
+export const MOCK_DOWNLOAD_DIR = 'C:\\Users\\Me\\Downloads'
 
 export const SAMPLE_URLS = {
   single: 'https://www.youtube.com/watch?v=Qx7pLm2Lf0A',

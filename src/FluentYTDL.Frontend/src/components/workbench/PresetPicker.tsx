@@ -17,6 +17,7 @@ export function PresetPicker() {
       options={presets.map((p) => ({ value: p.id, label: presetName(p) }))}
       value={active}
       onChange={(id) => void changePreset({ action: 'use', id, name: null })}
+      className="w-[150px]! min-w-[150px]!"
     />
   )
 }

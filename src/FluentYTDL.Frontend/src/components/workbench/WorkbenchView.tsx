@@ -293,7 +293,7 @@ export function WorkbenchView() {
                 {presetSummary}
               </AppButton>
             </div>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="ml-auto flex shrink-0 items-center gap-3">
               <AppButton
                 size="md"
                 variant="clear"

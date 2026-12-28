@@ -60,7 +60,10 @@ export function AppInput({
         readOnly={readOnly}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') onEnter?.()
+          if (e.key !== 'Enter' || !onEnter) return
+          // Or the same key press also activates the button that gets the focus when a dialog closes.
+          e.preventDefault()
+          onEnter()
         }}
         className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--text-1)] outline-none placeholder:text-[var(--text-3)]"
       />
