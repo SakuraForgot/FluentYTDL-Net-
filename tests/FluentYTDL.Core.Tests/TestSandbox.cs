@@ -9,7 +9,7 @@ internal sealed class TestSandbox : IDisposable
         string repoRoot = LocateRepoRoot();
         RootDir = Path.Combine(repoRoot, "out", "test-runs", "sandbox", $"t-{Guid.NewGuid():N}");
         Directory.CreateDirectory(RootDir);
-        Paths = new AppPaths(RootDir);
+        Paths = new AppPaths(RootDir) { DownloadDirOverride = Path.Combine(RootDir, "downloads") };
         Paths.EnsureCreated();
     }
 

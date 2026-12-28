@@ -106,8 +106,16 @@ public sealed class AppPaths
         return Convert.ToHexString(hash.AsSpan(0, 4)).ToLowerInvariant();
     }
 
+    /// <summary>Set by tests, so that their files do not end up in the real Downloads folder.</summary>
+    internal string? DownloadDirOverride { get; init; }
+
     public string ResolveDefaultDownloadDirectory()
     {
+        if (DownloadDirOverride is not null)
+        {
+            return DownloadDirOverride;
+        }
+
         if (OperatingSystem.IsWindows())
         {
             string? known = TryGetKnownDownloadsFolder();
