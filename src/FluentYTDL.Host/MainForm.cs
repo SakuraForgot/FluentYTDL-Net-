@@ -527,6 +527,13 @@ internal sealed class MainForm : ModernChromeForm
                         return;
                     }
 
+                    if (request.Command == DroppedFile.Command)
+                    {
+                        IpcResponseEnvelope dropped = DroppedFile.Answer(request, e.AdditionalObjects);
+                        PostWireMessage("ipc:response", JsonSerializer.SerializeToElement(dropped, AppJsonContext.Default.IpcResponseEnvelope));
+                        return;
+                    }
+
                     _ = Task.Run(async () =>
                     {
                         IpcResponseEnvelope resp = await _controller.HandleIpcRequestAsync(request, this).ConfigureAwait(false);

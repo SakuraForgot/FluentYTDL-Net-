@@ -1,4 +1,5 @@
 import type {
+  DroppedFileResponse,
   HostPushEnvelope,
   IpcRequestEnvelope,
   IpcResponseEnvelope,
@@ -9,6 +10,7 @@ import { cancelMockRequest, invokeMockCommand, registerMockPushSink } from './mo
 
 type WebViewBridge = {
   postMessage: (msg: unknown) => void
+  postMessageWithAdditionalObjects?: (msg: unknown, objects: ArrayLike<unknown>) => void
   addEventListener: (event: 'message', listener: (ev: MessageEvent) => void) => void
   removeEventListener: (event: 'message', listener: (ev: MessageEvent) => void) => void
 }
@@ -52,8 +54,10 @@ function getWebView(): WebViewBridge | null {
   return typeof window !== 'undefined' ? (window.chrome?.webview ?? null) : null
 }
 
-function postWireMessage(wv: WebViewBridge, type: string, payload: unknown): void {
-  wv.postMessage(JSON.stringify({ type, payload }))
+function postWireMessage(wv: WebViewBridge, type: string, payload: unknown, files?: readonly File[]): void {
+  const message = JSON.stringify({ type, payload })
+  if (files && wv.postMessageWithAdditionalObjects) wv.postMessageWithAdditionalObjects(message, files)
+  else wv.postMessage(message)
 }
 
 export function isWebViewHost(): boolean {
@@ -161,7 +165,7 @@ export function onHostPush<T = unknown>(topic: string, handler: (payload: T, seq
 export function invokeCommandWithHandle<TReq = unknown, TRes = unknown>(
   command: string,
   payload?: TReq,
-  options?: { timeoutMs?: number; workspaceId?: string; idempotencyKey?: string },
+  options?: { timeoutMs?: number; workspaceId?: string; idempotencyKey?: string; files?: readonly File[] },
 ): { requestId: string; promise: Promise<TRes> } {
   ensureHostBridgeInitialized()
   requestCounter += 1
@@ -205,7 +209,7 @@ export function invokeCommandWithHandle<TReq = unknown, TRes = unknown>(
       payload: payload ?? null,
     }
 
-    postWireMessage(wv, 'ipc:request', envelope)
+    postWireMessage(wv, 'ipc:request', envelope, options?.files)
   })
 
   return { requestId, promise }
@@ -214,9 +218,15 @@ export function invokeCommandWithHandle<TReq = unknown, TRes = unknown>(
 export function invokeCommand<TReq = unknown, TRes = unknown>(
   command: string,
   payload?: TReq,
-  options?: { timeoutMs?: number; workspaceId?: string; idempotencyKey?: string },
+  options?: { timeoutMs?: number; workspaceId?: string; idempotencyKey?: string; files?: readonly File[] },
 ): Promise<TRes> {
   return invokeCommandWithHandle<TReq, TRes>(command, payload, options).promise
+}
+
+/** Where a file dropped on the page is stored; the page itself only sees its name. */
+export async function droppedFilePath(file: File): Promise<string | null> {
+  const res = await invokeCommand<undefined, DroppedFileResponse>('window.dropped_file', undefined, { files: [file] })
+  return res.path
 }
 
 export function cancelRequest(requestId: string): void {

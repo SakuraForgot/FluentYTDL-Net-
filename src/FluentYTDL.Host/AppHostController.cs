@@ -1312,7 +1312,16 @@ internal sealed class AppHostController : IAsyncDisposable
     private IpcResponseEnvelope HandleOpenDetachedWindow(IpcRequestEnvelope req)
     {
         OpenDetachedWindowRequest body = DeserializePayload(req, AppJsonContext.Default.OpenDetachedWindowRequest);
-        OpenOrFocusDetachedWindow(body.Route);
+        if (body.Route == "tasks")
+        {
+            PrimaryWindow?.BeginInvoke(PrimaryWindow.RestoreFromTrayAndFocus);
+            BroadcastPush("window.show_tasks", body, AppJsonContext.Default.OpenDetachedWindowRequest);
+        }
+        else
+        {
+            OpenOrFocusDetachedWindow(body.Route);
+        }
+
         return Ok(req.RequestId, new ExportPathResponse(body.Route), AppJsonContext.Default.ExportPathResponse);
     }
 

@@ -111,6 +111,7 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(ImportLegacyDataRequest))]
 [JsonSerializable(typeof(LegacyImportResult))]
 [JsonSerializable(typeof(OpenDetachedWindowRequest))]
+[JsonSerializable(typeof(DroppedFileResponse))]
 [JsonSerializable(typeof(WindowStatePayload))]
 [JsonSerializable(typeof(TitlebarSlotRect))]
 [JsonSerializable(typeof(TitlebarRectsPayload))]

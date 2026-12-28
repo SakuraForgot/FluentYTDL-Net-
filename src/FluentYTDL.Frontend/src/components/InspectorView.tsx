@@ -14,9 +14,10 @@ import { presentInspectionConflict, presentRpcError } from '@/presentation/diagn
 import { enumLabel, languageName } from '@/presentation/enums'
 import { formatBytes, formatClock, formatMbps } from '@/presentation/format'
 import { taskPrimaryArtifact } from '@/presentation/tasks'
-import { invokeCommand } from '@/services/hostBridge'
+import { droppedFilePath, invokeCommand } from '@/services/hostBridge'
 import { useAppStore } from '@/stores/useAppStore'
 import { useTasksStore } from '@/stores/useTasksStore'
+import { OpenDetachedButton } from '@/components/shell/OpenDetachedButton'
 import {
   AppAccordion,
   AppButton,
@@ -51,7 +52,7 @@ function hdrLabel(transfer: string | null | undefined): string {
   return transfer.toUpperCase()
 }
 
-export function InspectorView() {
+export function InspectorView({ detached = false }: { detached?: boolean }) {
   const { t } = useI18n()
   const pendingInspectFile = useAppStore((s) => s.pendingInspectFile)
   const setPendingInspectFile = useAppStore((s) => s.setPendingInspectFile)
@@ -120,17 +121,14 @@ export function InspectorView() {
     }
   }
 
-  function onDrop(e: DragEvent<HTMLDivElement>) {
+  async function onDrop(e: DragEvent<HTMLElement>) {
     e.preventDefault()
     setDragOver(false)
-    const file = e.dataTransfer.files?.[0] as (File & { path?: string }) | undefined
-    if (file?.path) {
-      void inspectPath(file.path)
-      return
-    }
-    if (file?.name) {
-      setErrorText(t('inspector.dropPathUnavailable'))
-    }
+    const file = e.dataTransfer.files[0]
+    if (!file) return
+    const path = await droppedFilePath(file).catch(() => null)
+    if (path) await inspectPath(path)
+    else setErrorText(t('inspector.dropPathUnavailable'))
   }
 
   const completedChoices = tasks
@@ -173,8 +171,19 @@ export function InspectorView() {
   ]
 
   return (
-    <section className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-6">
-      <h1 className="app-title">{t('inspector.title')}</h1>
+    <section
+      className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-6"
+      onDragOver={(e) => {
+        e.preventDefault()
+        setDragOver(true)
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => void onDrop(e)}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="app-title">{t('inspector.title')}</h1>
+        {!detached && <OpenDetachedButton route="inspector" />}
+      </div>
 
       {errorText && (
         <AppInfoBar
@@ -195,15 +204,7 @@ export function InspectorView() {
           </div>
         </div>
       ) : !report ? (
-        <div
-          className="flex min-h-[320px] flex-1 flex-col"
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDragOver(true)
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={onDrop}
-        >
+        <div className="flex min-h-[320px] flex-1 flex-col">
           <AppCard
             className={`flex flex-col items-center gap-4 border-dashed! border-[var(--border-strong)]! flex-1 justify-center p-14 text-center transition-all ${
               dragOver ? 'ring-2 ring-[var(--accent)]' : ''

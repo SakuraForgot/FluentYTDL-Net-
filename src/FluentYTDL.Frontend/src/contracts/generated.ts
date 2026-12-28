@@ -456,6 +456,10 @@ export interface DeleteAccountProfileRequest {
   readonly profileId: string;
 }
 
+export interface DroppedFileResponse {
+  readonly path: string | null;
+}
+
 export interface EnqueueBatchItem {
   readonly target: ParsedUrlTarget;
   readonly media: CanonicalMedia | null;

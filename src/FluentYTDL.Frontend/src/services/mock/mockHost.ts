@@ -38,6 +38,7 @@ import {
   type ParseInputRequest,
   type PickFileSystemRequest,
   type PickFileSystemResponse,
+  type DroppedFileResponse,
   type FindKnownVideosRequest,
   type FindKnownVideosResponse,
   type PlaylistStreamBatchPayload,
@@ -1030,6 +1031,10 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       if (req.mode === 'folder') return { cancelled: false, selectedPath: `${MOCK_DOWNLOAD_DIR}\\FluentYTDL` } satisfies PickFileSystemResponse as TRes
       if (req.mode === 'save_file') return { cancelled: false, selectedPath: `${MOCK_DOWNLOAD_DIR}\\${req.defaultFileName ?? 'export.zip'}` } satisfies PickFileSystemResponse as TRes
       return { cancelled: false, selectedPath: `${MOCK_DOWNLOAD_DIR}\\Aurora over Lofoten — 4K HDR Timelapse.mkv` } satisfies PickFileSystemResponse as TRes
+    }
+
+    case 'window.dropped_file': {
+      return { path: `${MOCK_DOWNLOAD_DIR}\\Aurora over Lofoten — 4K HDR Timelapse.mkv` } satisfies DroppedFileResponse as TRes
     }
 
     case 'window.open_detached': {

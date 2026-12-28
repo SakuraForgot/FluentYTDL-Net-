@@ -255,7 +255,11 @@ public sealed record LegacyImportResult(
     int SkippedTaskCount,
     AppSettings Settings);
 
+/// <param name="Route">"notifications" or "inspector" opens its own window; "tasks" shows the task list in the main window.</param>
 public sealed record OpenDetachedWindowRequest(string Route);
+
+/// <param name="Path">Null when the dropped thing is not a file on this computer.</param>
+public sealed record DroppedFileResponse(string? Path);
 
 public sealed record WindowStatePayload(bool IsMaximized, bool IsActive);
 

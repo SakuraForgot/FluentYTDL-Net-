@@ -111,6 +111,7 @@ public static class TypeScriptContractEmitter
         typeof(ImportLegacyDataRequest),
         typeof(LegacyImportResult),
         typeof(OpenDetachedWindowRequest),
+        typeof(DroppedFileResponse),
         typeof(WindowStatePayload),
         typeof(TitlebarSlotRect),
         typeof(TitlebarRectsPayload),

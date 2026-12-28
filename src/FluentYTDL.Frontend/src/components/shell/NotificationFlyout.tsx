@@ -4,6 +4,7 @@ import { useAppStore } from '@/stores/useAppStore'
 import { useSkinStore } from '@/stores/useSkinStore'
 import { useI18n } from '@/i18n'
 import { presentNotification } from '@/presentation/notifications'
+import { OpenDetachedButton } from '@/components/shell/OpenDetachedButton'
 import {
   AppButton,
   AppPopover,
@@ -13,10 +14,11 @@ import {
 } from '@/components/facade'
 
 export function NotificationItemsList({
-  onSelectTask,
+  onSelect,
   maxHeightClass = 'max-h-[380px]',
 }: {
-  onSelectTask?: (taskId: string | null, messageCode: string) => void
+  /** Told whether the notification is about something in the task list. */
+  onSelect?: (aboutTasks: boolean) => void
   maxHeightClass?: string
 }) {
   const { t } = useI18n()
@@ -56,7 +58,7 @@ export function NotificationItemsList({
             <button
               key={item.id}
               type="button"
-              onClick={() => onSelectTask?.(ui.taskId ?? null, ui.messageCode)}
+              onClick={() => onSelect?.(Boolean(ui.taskId) || ui.messageCode === 'quality_shelved')}
               className="flex w-full cursor-pointer items-start gap-3 app-inset border border-current/10 bg-current/[0.04] p-3 text-left transition-colors hover:bg-current/[0.08]"
             >
               <span className={`grid size-8 shrink-0 place-items-center app-inset ${iconTone}`}>
@@ -154,14 +156,15 @@ export function NotificationFlyout() {
         </div>
 
         <NotificationItemsList
-          onSelectTask={(taskId, messageCode) => {
+          onSelect={(aboutTasks) => {
             setOpen(false)
-            if (taskId || messageCode === 'quality_shelved') navigateTo('tasks')
+            if (aboutTasks) navigateTo('tasks')
           }}
         />
 
-        <div className="mt-3 border-t border-current/10 pt-2.5">
-          <AppPopoverClose className="w-full">{t('common.close')}</AppPopoverClose>
+        <div className="mt-3 flex items-center gap-2 border-t border-current/10 pt-2.5">
+          <OpenDetachedButton route="notifications" onOpened={() => setOpen(false)} />
+          <AppPopoverClose className="flex-1">{t('common.close')}</AppPopoverClose>
         </div>
       </AppPopoverContent>
     </AppPopover>

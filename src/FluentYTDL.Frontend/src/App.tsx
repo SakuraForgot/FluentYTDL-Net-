@@ -10,6 +10,7 @@ import { FirstRunWizard } from '@/components/shell/FirstRunWizard'
 import { GlobalBanners } from '@/components/shell/GlobalBanners'
 import { NotificationItemsList } from '@/components/shell/NotificationFlyout'
 import { SignInScrim } from '@/components/shell/SignInScrim'
+import { showTasksInMainWindow } from '@/components/shell/OpenDetachedButton'
 import { PrimaryNavigation } from '@/components/shell/PrimaryNavigation'
 import { StudioBackdrop } from '@/components/shell/StudioBackdrop'
 import { TitleBar } from '@/components/shell/TitleBar'
@@ -31,7 +32,6 @@ export default function App() {
   const dismissedBeforeId = useAppStore((s) => s.dismissedNotifBeforeId)
   const markAllNotificationsRead = useAppStore((s) => s.markAllNotificationsRead)
   const clearNotifications = useAppStore((s) => s.clearNotifications)
-  const navigateTo = useAppStore((s) => s.navigateTo)
   const material = useSkinStore((s) => s.material)
   const navLayout = useSkinStore((s) => s.navLayout)
   const workbenchMode = useWorkbenchStore((s) => s.mode)
@@ -125,8 +125,8 @@ export default function App() {
               <AppCard className="p-3">
                 <NotificationItemsList
                   maxHeightClass="max-h-none"
-                  onSelectTask={(taskId) => {
-                    if (taskId) navigateTo('tasks')
+                  onSelect={(aboutTasks) => {
+                    if (aboutTasks) void showTasksInMainWindow()
                   }}
                 />
               </AppCard>
@@ -141,7 +141,7 @@ export default function App() {
             }`}
           >
             <div className="mx-auto max-w-[1120px]">
-              <InspectorView />
+              <InspectorView detached />
             </div>
           </main>
         ) : (

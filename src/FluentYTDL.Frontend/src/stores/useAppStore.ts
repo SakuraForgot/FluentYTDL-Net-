@@ -370,6 +370,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         syncRateLimitWatcher(next)
       })
 
+      onHostPush('window.show_tasks', () => get().navigateTo('tasks'))
       onHostPush<ToolStatusRecord[]>('toolchain.updated', (list) => {
         set({ tools: [...list], coreDownload: null })
       })
