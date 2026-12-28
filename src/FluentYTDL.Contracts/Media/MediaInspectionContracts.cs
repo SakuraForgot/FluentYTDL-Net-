@@ -15,7 +15,11 @@ public sealed record MediaStreamInspectionRecord(
     int? SampleRate,
     int? Channels,
     string? Language,
-    bool AttachedPic);
+    bool AttachedPic,
+    double? FrameRate = null,
+    int? BitDepth = null,
+    int? DolbyVisionProfile = null,
+    int? MaxLuminanceNits = null);
 
 public sealed record MediaInspectionReport(
     string FilePath,

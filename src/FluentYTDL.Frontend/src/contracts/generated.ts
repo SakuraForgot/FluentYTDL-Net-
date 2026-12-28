@@ -899,6 +899,10 @@ export interface MediaStreamInspectionRecord {
   readonly channels: number | null;
   readonly language: string | null;
   readonly attachedPic: boolean;
+  readonly frameRate: number | null;
+  readonly bitDepth: number | null;
+  readonly dolbyVisionProfile: number | null;
+  readonly maxLuminanceNits: number | null;
 }
 
 export interface MediaSummary {

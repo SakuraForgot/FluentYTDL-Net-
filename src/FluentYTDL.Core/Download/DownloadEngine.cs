@@ -1071,6 +1071,7 @@ public sealed class DownloadEngine : IAsyncDisposable
 
         try
         {
+            _observability.Log(TraceLogLevel.Info, "download.disk_space", DiskSpace.Describe(work.Intent.OutputDirectory), taskId: work.InitialRecord.Id, runId: runId);
             StagingTransaction staging = StagingTransaction.OpenOrCreate(work.InitialRecord.Id, work.Intent.OutputDirectory, reuseExisting: work.IsResume);
             lock (exec.StateLock)
             {

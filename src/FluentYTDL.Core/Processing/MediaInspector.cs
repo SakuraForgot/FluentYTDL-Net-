@@ -118,10 +118,12 @@ public sealed class MediaInspector
                     && ap.TryGetInt32(out int apVal)
                     && apVal == 1;
 
+                PictureDetails picture = PictureDetails.Read(s);
                 streams.Add(new MediaStreamInspectionRecord(
                     idx, codecType, codecName, profile, width, height, shortEdge,
                     pixFmt, colorSpace, colorTransfer, colorPrimaries,
-                    sampleRate, channels, lang, attachedPic));
+                    sampleRate, channels, lang, attachedPic,
+                    picture.FrameRate, picture.BitDepth, picture.DolbyVisionProfile, picture.MaxLuminanceNits));
             }
         }
 

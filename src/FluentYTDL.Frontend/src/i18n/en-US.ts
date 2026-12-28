@@ -622,6 +622,10 @@ const enUS = {
     exportSuccess: 'Report exported to: {path}',
     streamsTitle: 'Media streams',
     tagsTitle: 'Embedded tags ({count})',
+    frameRate: '{rate} fps',
+    bitDepth: '{bits}-bit',
+    dolbyVision: 'Dolby Vision (profile {profile})',
+    maxLuminance: 'up to {nits} nits',
     colIndex: '#',
     colType: 'Type',
     colCodec: 'Codec',
@@ -766,6 +770,7 @@ const enUS = {
       skipKnownDesc: 'Only new videos are added when you download the same playlist or channel again. Tick a video in the list to download it again; single links are never skipped',
       concTitle: 'Simultaneous downloads',
       concDesc: 'Number of downloads running at the same time',
+      concWarning: 'With 4 at once YouTube often limits you, which slows or pauses downloads. Use 3 or fewer for large batches',
     },
     subs: {
       audioGroup: 'Audio tracks',

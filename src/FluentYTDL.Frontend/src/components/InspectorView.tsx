@@ -32,6 +32,7 @@ import {
   showToast,
   type TableColumn,
 } from '@/components/facade'
+import { pictureFacts } from '@/presentation/pictureFacts'
 
 type StreamRow = MediaStreamInspectionRecord & { key: string }
 
@@ -43,13 +44,6 @@ function dirname(path: string): string {
   const parts = path.split(/[\\/]/)
   parts.pop()
   return parts.join('\\') || path
-}
-
-function hdrLabel(transfer: string | null | undefined): string {
-  if (!transfer) return ''
-  if (transfer === 'smpte2084') return enumLabel('DynamicRangeKind', 'hdr10')
-  if (transfer === 'arib-std-b67') return enumLabel('DynamicRangeKind', 'hlg')
-  return transfer.toUpperCase()
 }
 
 export function InspectorView({ detached = false }: { detached?: boolean }) {
@@ -161,7 +155,7 @@ export function InspectorView({ detached = false }: { detached?: boolean }) {
       render: (r) =>
         r.codecType === 'audio' && r.sampleRate
           ? t('inspector.audioChannelRate', { rate: r.sampleRate, ch: r.channels ?? 2 })
-          : hdrLabel(r.colorTransfer) || r.pixelFormat || '—',
+          : pictureFacts(r) || '—',
     },
     {
       key: 'lang',
@@ -299,7 +293,7 @@ export function InspectorView({ detached = false }: { detached?: boolean }) {
                   {[
                     primaryVideo.codecName.toUpperCase(),
                     primaryVideo.width && primaryVideo.height ? `${primaryVideo.width}×${primaryVideo.height}` : '',
-                    hdrLabel(primaryVideo.colorTransfer),
+                    pictureFacts(primaryVideo),
                   ]
                     .filter(Boolean)
                     .join(' · ')}

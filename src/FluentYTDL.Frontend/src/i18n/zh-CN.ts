@@ -622,6 +622,10 @@ const zhCN = {
     exportSuccess: '已导出报告到：{path}',
     streamsTitle: '媒体流明细',
     tagsTitle: '内嵌标签（{count}）',
+    frameRate: '{rate} 帧/秒',
+    bitDepth: '{bits} 位色深',
+    dolbyVision: '杜比视界（档次 {profile}）',
+    maxLuminance: '最高 {nits} 尼特',
     colIndex: '#',
     colType: '类型',
     colCodec: '编码',
@@ -766,6 +770,7 @@ const zhCN = {
       skipKnownDesc: '再次下载同一个列表或频道时只下新的。想重新下载，在列表里手动勾选即可；单个视频链接不受影响',
       concTitle: '同时下载',
       concDesc: '同时进行的下载数量',
+      concWarning: '开到 4 个容易被 YouTube 限流，会变慢或暂停。大量下载时建议不超过 3 个',
     },
     subs: {
       audioGroup: '音轨',

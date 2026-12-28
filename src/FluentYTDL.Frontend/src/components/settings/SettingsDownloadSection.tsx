@@ -23,6 +23,7 @@ import {
   type SelectOption,
 } from '@/components/facade'
 import { DownloadOptionsBar } from '../workbench/DownloadOptionsBar'
+import { concurrencyWarning } from '@/presentation/concurrency'
 import { SettingsPresets } from './SettingsPresets'
 import { useSettingsContext } from './settingsContext'
 
@@ -406,7 +407,7 @@ export function SettingsDownloadSection() {
         <AppSettingCard
           icon={<Download className="size-4" />}
           title={t('settings.download.concTitle')}
-          description={t('settings.download.concDesc')}
+          description={concurrencyWarning(settings.maxConcurrentDownloads) ?? t('settings.download.concDesc')}
           saved={savedCard === 'conc'}
           error={cardErrors.conc}
         >

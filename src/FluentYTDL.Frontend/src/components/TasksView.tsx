@@ -31,6 +31,7 @@ import type {
 } from '@/contracts/generated'
 import { useI18n } from '@/i18n'
 import { taskStreamBadge } from '@/presentation/badges'
+import { concurrencyWarning } from '@/presentation/concurrency'
 import { presentDiagnosis, presentRpcError } from '@/presentation/diagnostics'
 import { formatClock } from '@/presentation/format'
 import {
@@ -174,6 +175,8 @@ export function TasksView() {
     if (!settings) return
     try {
       await saveSettings({ ...settings, maxConcurrentDownloads: val })
+      const warning = concurrencyWarning(val)
+      if (warning) showToast(warning, 'caution')
     } catch (err) {
       showToast(presentRpcError(err), 'critical')
     }
