@@ -317,8 +317,8 @@ public static class ErrorRuleCatalog
             "backoff" => RetryPolicyKind.Backoff,
             _ => RetryPolicyKind.AfterFix,
         };
-        int maxAttempts = raw.TryGetProperty("maxAttempts", out JsonElement mEl) && mEl.TryGetInt32(out int m) ? m : 0;
-        int baseSec = raw.TryGetProperty("baseSec", out JsonElement bEl) && bEl.TryGetInt32(out int b) ? b : 0;
+        int maxAttempts = raw.TryGetProperty("max", out JsonElement mEl) && mEl.TryGetInt32(out int m) ? m : 0;
+        int baseSec = raw.TryGetProperty("base_sec", out JsonElement bEl) && bEl.TryGetInt32(out int b) ? b : 0;
         return new RetryPolicyInfo(kind, maxAttempts, baseSec);
     }
 

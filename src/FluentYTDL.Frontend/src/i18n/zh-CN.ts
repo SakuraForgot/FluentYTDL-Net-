@@ -807,7 +807,7 @@ const zhCN = {
       fragTitle: '单个下载的连接数',
       fragDesc: '数值越大越快，但更容易被限制',
       retryTitle: '自动重试次数',
-      retryDesc: '遇到临时网络波动时的最大重试次数',
+      retryDesc: '遇到临时网络问题时最多重试几次，设为 0 就不自动重试',
     },
     cores: {
       routesGroup: '下载路线',
@@ -1613,6 +1613,7 @@ const zhCN = {
     resolving_facts: '正在获取视频流信息',
     switching_route: '换另一种身份重新解析',
     unhandled_exception: '执行时发生异常',
+    waiting_auto_retry: '网络出了点问题，稍后自动重试',
     waiting_precise_clip_slot: '正在排队等待精确剪切',
   },
 

@@ -53,6 +53,9 @@ public sealed class RouteAttempts
         return false;
     }
 
+    /// <summary>The current route is about to be tried once more, so what went wrong on it does not count any longer.</summary>
+    public void TryCurrentAgain() => _failures.RemoveAll(f => ReferenceEquals(f.Step, Current));
+
     /// <summary>Goes back to a route that did better than the ones tried after it.</summary>
     public void SettleOn(RouteStep step)
     {

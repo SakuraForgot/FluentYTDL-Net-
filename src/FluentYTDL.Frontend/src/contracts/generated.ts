@@ -1642,6 +1642,7 @@ export const TASK_STATUS_DETAIL_CODES = [
   'resolving_facts',
   'switching_route',
   'unhandled_exception',
+  'waiting_auto_retry',
   'waiting_precise_clip_slot',
 ] as const;
 export type TaskStatusDetailCode = (typeof TASK_STATUS_DETAIL_CODES)[number];

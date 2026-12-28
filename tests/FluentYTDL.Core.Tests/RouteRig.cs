@@ -42,6 +42,7 @@ internal sealed class RouteRig : IAsyncDisposable
     public Func<RouteRun, string> Load { get; set; } = _ => "ERROR: [youtube] x: This video has been removed";
     public Func<RouteRun, string>? Reply { get; set; }
     public IReadOnlyList<string> LastArgs { get; private set; } = [];
+    public IReadOnlyList<string> LoadArgs { get; private set; } = [];
     public string Json { get; set; } = """
         {"id":"WhWc3b3KhnY","title":"Video","formats":[{"format_id":"18","ext":"mp4","vcodec":"avc1","acodec":"mp4a.40.2","width":1920,"height":1080,"protocol":"https"}]}
         """;
@@ -78,9 +79,11 @@ internal sealed class RouteRig : IAsyncDisposable
         rig.Engine = new DownloadEngine(
             sb.Paths, settings, db, auth, toolchain, pot, rig.Extractor, new PostProcessor(sb.Paths, toolchain, new MediaInspector(sb.Paths, toolchain)), diagnostics, obs, gate)
         {
+            RetryDelay = (_, _) => Task.CompletedTask,
             DownloadRunnerOverride = (exe, args, _, _, _, _) =>
             {
                 RouteRun run = Describe(exe, args);
+                rig.LoadArgs = args;
                 rig.Note($"load {(run.Guest ? "guest" : "account")}:{run.Core}");
                 return Task.FromResult(new ProcessRunResult(1, false, [rig.Load(run)]));
             },

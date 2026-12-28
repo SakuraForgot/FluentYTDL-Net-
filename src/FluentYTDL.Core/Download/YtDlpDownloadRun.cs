@@ -33,11 +33,13 @@ internal enum YtDlpDownloadOutcome
 
 /// <param name="Auth">The identity of the last run.</param>
 /// <param name="PartsSkipped">yt-dlp left out parts of the video it could not get.</param>
+/// <param name="Failure">Set when the run failed and no other route is left.</param>
 internal sealed record YtDlpDownloadResult(
     YtDlpDownloadOutcome Outcome,
     IReadOnlyList<StagedArtifactCandidate> Candidates,
     ResolvedExecutionAuth Auth,
-    bool PartsSkipped = false);
+    bool PartsSkipped = false,
+    ExtractionException? Failure = null);
 
 internal delegate Task<ProcessRunResult> YtDlpRunner(
     string executablePath,
@@ -219,26 +221,16 @@ internal sealed class YtDlpDownloadRun(
 
                     diag = attempts.Explain();
                     string logPath = observability.PersistFailureTaskLog(work.InitialRecord.Id, runId, rawLog);
-                    TaskStatusKind failStatus = diag.Severity == DiagnosticSeverityKind.Recoverable
-                        ? TaskStatusKind.AttentionNeeded
-                        : TaskStatusKind.Failed;
-                    observability.Log(
-                        failStatus == TaskStatusKind.AttentionNeeded ? TraceLogLevel.Warning : TraceLogLevel.Error,
-                        "download.failed",
-                        $"[exit={res.ExitCode}][{diag.Code}] {ObservabilityService.ExtractCompactErrorSummary(rawLog)}",
-                        taskId: work.InitialRecord.Id,
-                        runId: runId);
                     lock (exec.StateLock)
                     {
-                        exec.CurrentRecord = exec.CurrentRecord with
-                        {
-                            DiagnosisJson = JsonSerializer.Serialize(diag, AppJsonContext.Default.DiagnosisResult),
-                            FailureLogPath = logPath,
-                        };
+                        exec.CurrentRecord = exec.CurrentRecord with { FailureLogPath = logPath };
                     }
 
-                    await state.PersistAsync(exec, failStatus, diag.Code).ConfigureAwait(false);
-                    return new YtDlpDownloadResult(YtDlpDownloadOutcome.Failed, candidates, authState);
+                    return new YtDlpDownloadResult(
+                        YtDlpDownloadOutcome.Failed,
+                        candidates,
+                        authState,
+                        Failure: new ExtractionException(diag, $"[exit={res.ExitCode}] {ObservabilityService.ExtractCompactErrorSummary(rawLog)}"));
                 }
             }
 

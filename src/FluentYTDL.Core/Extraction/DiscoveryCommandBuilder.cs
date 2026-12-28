@@ -61,7 +61,7 @@ public static class DiscoveryCommandBuilder
             args.Add(AppPaths.StripExtendedLengthPrefix(ffmpegDir));
         }
 
-        ApplyProxyArgs(args, settings);
+        ApplyNetworkArgs(args, settings);
 
         if (!string.IsNullOrWhiteSpace(cookieRunfilePath))
         {
@@ -101,6 +101,13 @@ public static class DiscoveryCommandBuilder
         args.AddRange(extraArgs);
         args.Add(target.NormalizedUrl);
         return args;
+    }
+
+    /// <summary>What every yt-dlp run needs to know about the network.</summary>
+    public static void ApplyNetworkArgs(List<string> args, AppSettings settings)
+    {
+        args.AddRange(["--socket-timeout", "15"]);
+        ApplyProxyArgs(args, settings);
     }
 
     public static void ApplyProxyArgs(List<string> args, AppSettings settings)

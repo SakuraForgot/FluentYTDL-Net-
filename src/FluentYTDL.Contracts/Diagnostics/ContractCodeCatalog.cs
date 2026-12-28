@@ -320,6 +320,7 @@ public static class ContractCodeCatalog
         "resolving_facts",
         "switching_route",
         "unhandled_exception",
+        "waiting_auto_retry",
         "waiting_precise_clip_slot");
 
     /// <summary>

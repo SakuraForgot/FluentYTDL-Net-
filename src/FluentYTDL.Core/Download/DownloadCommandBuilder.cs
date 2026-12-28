@@ -85,6 +85,8 @@ public static partial class DownloadCommandBuilder
             "0",
             "--retries",
             settings.RetryBudget.ToString(CultureInfo.InvariantCulture),
+            "--fragment-retries",
+            settings.RetryBudget.ToString(CultureInfo.InvariantCulture),
             "--concurrent-fragments",
             Math.Clamp(settings.ConcurrentFragments, 1, 16).ToString(CultureInfo.InvariantCulture),
             "--paths",
@@ -102,7 +104,7 @@ public static partial class DownloadCommandBuilder
             args.Add(AppPaths.StripExtendedLengthPrefix(ffmpegDir));
         }
 
-        DiscoveryCommandBuilder.ApplyProxyArgs(args, settings);
+        DiscoveryCommandBuilder.ApplyNetworkArgs(args, settings);
 
         if (!string.IsNullOrWhiteSpace(cookieRunfilePath))
         {

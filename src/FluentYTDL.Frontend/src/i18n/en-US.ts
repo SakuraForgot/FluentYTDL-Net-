@@ -807,7 +807,7 @@ const enUS = {
       fragTitle: 'Connections per download',
       fragDesc: 'Higher values can be faster but are more likely to be rate-limited',
       retryTitle: 'Automatic retries',
-      retryDesc: 'Maximum retries on temporary network errors',
+      retryDesc: 'How often to try again after a temporary network problem; 0 turns it off',
     },
     cores: {
       routesGroup: 'Download route',
@@ -1611,6 +1611,7 @@ const enUS = {
     resolving_facts: 'Checking available streams',
     switching_route: 'Trying the other identity',
     unhandled_exception: 'Unexpected error',
+    waiting_auto_retry: 'Network problem, trying again shortly',
     waiting_precise_clip_slot: 'Waiting for frame-accurate clip slot',
   },
 

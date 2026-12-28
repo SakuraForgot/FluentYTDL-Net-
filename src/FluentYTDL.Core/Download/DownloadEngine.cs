@@ -111,6 +111,9 @@ public sealed class DownloadEngine : IAsyncDisposable
 
     internal YtDlpRunner? DownloadRunnerOverride { get; set; }
 
+    /// <summary>How automatic retries wait; tests do not.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> RetryDelay { get; set; } = Task.Delay;
+
     public int ActiveCount => _activeTasks.Count;
 
     public int MaxConcurrency => _concurrencyLimiter.CurrentMax;
@@ -950,36 +953,32 @@ public sealed class DownloadEngine : IAsyncDisposable
             ct.ThrowIfCancellationRequested();
 
             RouteAttempts attempts = await Routes.PlanTaskAsync(work.Target, work.Intent, ct).ConfigureAwait(false);
-            while (await RunTaskAsync(work, exec, attempts, runId, shutdownToken, ct).ConfigureAwait(false) is { } startOver)
+            AutoRetryBudget retries = new(_settings.GetSnapshot().RetryBudget);
+            QueuedDownloadWork? next = work;
+            while (next is not null)
             {
-                work = startOver;
+                work = next;
+                try
+                {
+                    next = await RunTaskAsync(work, exec, attempts, runId, shutdownToken, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (DiagnoseFailure(ex) is { } diagnosis && retries.Next(diagnosis) is { } wait)
+                {
+                    next = await WaitForRetryAsync(work, exec, attempts, diagnosis, wait, runId, ct).ConfigureAwait(false);
+                }
             }
         }
-        catch (ExtractionException ex)
+        catch (Exception ex) when (DiagnoseFailure(ex) is { } diagnosis)
         {
-            TaskStatusKind status = ex.Diagnosis.Severity == DiagnosticSeverityKind.Recoverable
+            TaskStatusKind status = diagnosis.Severity == DiagnosticSeverityKind.Recoverable
                 ? TaskStatusKind.AttentionNeeded
                 : TaskStatusKind.Failed;
             _observability.Log(
                 status == TaskStatusKind.AttentionNeeded ? TraceLogLevel.Warning : TraceLogLevel.Error,
-                "download.extract_failed",
-                $"[{ex.Diagnosis.Code}] {ex.Message}",
+                "download.failed",
+                $"[{diagnosis.Code}] {ex.Message}",
                 taskId: work.InitialRecord.Id,
                 runId: runId);
-            lock (exec.StateLock)
-            {
-                exec.CurrentRecord = exec.CurrentRecord with
-                {
-                    DiagnosisJson = JsonSerializer.Serialize(ex.Diagnosis, AppJsonContext.Default.DiagnosisResult),
-                };
-            }
-
-            await _state.PersistAsync(exec, status, ex.Diagnosis.Code).ConfigureAwait(false);
-        }
-        catch (InvalidDataException ex)
-        {
-            DiagnosisResult diagnosis = _diagnostics.Diagnose(0, DownloadedFileCheck.IncompleteMessage, phase: "postprocess");
-            _observability.Log(TraceLogLevel.Warning, "download.incomplete", ex.Message, taskId: work.InitialRecord.Id, runId: runId);
             lock (exec.StateLock)
             {
                 exec.CurrentRecord = exec.CurrentRecord with
@@ -988,7 +987,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 };
             }
 
-            await _state.PersistAsync(exec, TaskStatusKind.AttentionNeeded, diagnosis.Code).ConfigureAwait(false);
+            await _state.PersistAsync(exec, status, diagnosis.Code).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -1136,9 +1135,9 @@ public sealed class DownloadEngine : IAsyncDisposable
                     return StartOver(work, exec, attempts);
                 }
 
-                if (run.Outcome == YtDlpDownloadOutcome.Failed)
+                if (run.Failure is not null)
                 {
-                    return null;
+                    throw run.Failure;
                 }
 
                 candidates = run.Candidates;
@@ -1288,6 +1287,59 @@ public sealed class DownloadEngine : IAsyncDisposable
                 _preciseClipMutex.Release();
             }
         }
+    }
+
+    /// <returns>Why a task failed, or null for errors in the program itself.</returns>
+    private DiagnosisResult? DiagnoseFailure(Exception failure) => failure switch
+    {
+        ExtractionException ex => ex.Diagnosis,
+        InvalidDataException => _diagnostics.Diagnose(0, DownloadedFileCheck.IncompleteMessage, phase: "postprocess"),
+        _ => null,
+    };
+
+    /// <summary>Waits, then keeps what was downloaded so far unless that is what is broken.</summary>
+    private async Task<QueuedDownloadWork> WaitForRetryAsync(
+        QueuedDownloadWork work,
+        ActiveTaskExecution exec,
+        RouteAttempts attempts,
+        DiagnosisResult diagnosis,
+        TimeSpan wait,
+        string runId,
+        CancellationToken ct)
+    {
+        _observability.Log(
+            TraceLogLevel.Warning,
+            "download.auto_retry",
+            $"[{diagnosis.Code}] Trying again in {wait.TotalSeconds:0} s.",
+            taskId: work.InitialRecord.Id,
+            runId: runId);
+        await _state.PersistAsync(exec, TaskStatusKind.Queued, "waiting_auto_retry").ConfigureAwait(false);
+        await RetryDelay(wait, ct).ConfigureAwait(false);
+        attempts.TryCurrentAgain();
+
+        if (diagnosis.Code == "file_incomplete")
+        {
+            return StartOver(work, exec, attempts);
+        }
+
+        StagingTransaction? staging;
+        TaskRecord current;
+        lock (exec.StateLock)
+        {
+            staging = exec.Staging;
+            exec.Staging = null;
+            exec.Tracker = null;
+            current = exec.CurrentRecord;
+        }
+
+        if (staging is null)
+        {
+            return work;
+        }
+
+        staging.PreserveForResume();
+        staging.Dispose();
+        return work with { InitialRecord = current, IsResume = true };
     }
 
     /// <summary>Throws away everything the failed route read and downloaded.</summary>
