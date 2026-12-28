@@ -62,6 +62,8 @@ import {
   type ToolReleaseCheckResult,
   type ToolStatusRecord,
   type TraceLogEntry,
+  type ChangeDownloadPresetRequest,
+  type SettingsBackupRequest,
   type UpdateSettingsRequest,
   type UpdateSettingsResponse,
   type ValidateCustomArgsRequest,
@@ -83,12 +85,14 @@ import {
   mockStreams,
   TOOLS,
 } from './mockData'
+import { changePresets, syncPresets } from './mockPresets'
 import { cascade, resolvePlan } from './mockPlanner'
 
 type PushCallback = (topic: string, data: unknown) => void
 
 let pushCb: PushCallback | null = null
 let stateSettings: AppSettings = defaultSettings()
+stateSettings = { ...stateSettings, presets: [{ id: 'preset-1', name: '', config: stateSettings.defaultPreset }], activePresetId: 'preset-1' }
 let stateYtAuth: AccountAuthStatus = authStatus('youtube')
 let stateXAuth: AccountAuthStatus = authStatus('x')
 let stateGatekeeper: GatekeeperStatusDto = { pausedByRateLimit: false, reasonCode: null, trippedAtUtc: null }
@@ -699,14 +703,28 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       return { accepted: true, updatedTask: task, deletedFiles: 0, errorMessage: null } satisfies TaskControlResponse as TRes
     }
 
+    case 'settings.backup':
+      return { outputPath: (payload as SettingsBackupRequest).path } as TRes
+
+    case 'settings.change_preset':
+    case 'settings.restore':
     case 'settings.update': {
-      const req = payload as UpdateSettingsRequest
-      stateSettings = {
+      const req: UpdateSettingsRequest =
+        command === 'settings.update'
+          ? (payload as UpdateSettingsRequest)
+          : {
+              settings:
+                command === 'settings.restore' ? stateSettings : changePresets(stateSettings, payload as ChangeDownloadPresetRequest),
+              desktopShortcutEnabled: null,
+              startMenuShortcutEnabled: null,
+              toolsInUserPath: null,
+            }
+      stateSettings = syncPresets({
         ...req.settings,
         desktopShortcutEnabled: req.desktopShortcutEnabled ?? req.settings.desktopShortcutEnabled,
         startMenuShortcutEnabled: req.startMenuShortcutEnabled ?? req.settings.startMenuShortcutEnabled,
         addToolsToUserPath: req.toolsInUserPath ?? req.settings.addToolsToUserPath,
-      }
+      })
       push('settings.updated', stateSettings)
       const res: UpdateSettingsResponse = {
         settings: stateSettings,

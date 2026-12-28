@@ -159,6 +159,8 @@ export function defaultSettings(): AppSettings {
     skipKnownVideos: true,
     numberListItems: false,
     omittedMetadata: null,
+    presets: null,
+    activePresetId: null,
     switchRouteOnFailure: true,
     appUpdateChannel: 'stable',
     skippedAppVersion: null,

@@ -39,6 +39,7 @@ import {
   AppThumbnail,
   showToast,
 } from '@/components/facade'
+import { PresetPicker } from './PresetPicker'
 import { DownloadOptionsBar } from './DownloadOptionsBar'
 import { ListSizePrompt } from './ListSizePrompt'
 import { LoadingView } from './LoadingView'
@@ -279,16 +280,19 @@ export function WorkbenchView() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <AppButton
-              size="md"
-              variant="subtle"
-              title={t('workbench.tunePresetBtn')}
-              icon={<SlidersHorizontal className="size-4" />}
-              onClick={() => setPresetDrawerOpen(true)}
-              className="-ml-3"
-            >
-              {presetSummary}
-            </AppButton>
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
+              <PresetPicker />
+              <AppButton
+                size="md"
+                variant="subtle"
+                title={t('workbench.tunePresetBtn')}
+                icon={<SlidersHorizontal className="size-4" />}
+                onClick={() => setPresetDrawerOpen(true)}
+                className="first:-ml-3"
+              >
+                {presetSummary}
+              </AppButton>
+            </div>
             <div className="flex shrink-0 items-center gap-3">
               <AppButton
                 size="md"

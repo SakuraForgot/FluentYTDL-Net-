@@ -137,6 +137,8 @@ export interface AppState {
   dismissRateLimitBanner: () => void
   markAllNotificationsRead: () => Promise<void>
   clearNotifications: () => Promise<void>
+  /** Sends a command that changes the settings, and shows the result. */
+  runSettingsCommand: (command: string, payload: unknown) => Promise<UpdateSettingsResponse>
   refreshTools: () => Promise<void>
   updateAuthStatus: (platform: AccountPlatformKind, status: AccountAuthStatus) => void
   openInspectorForFile: (path: string) => void
@@ -449,14 +451,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   saveSettings: async (nextSettings, shellToggles) => {
-    const prevDefaults = get().settings?.defaultPreset ?? null
     const req: UpdateSettingsRequest = {
       settings: nextSettings,
       desktopShortcutEnabled: shellToggles?.desktopShortcutEnabled ?? null,
       startMenuShortcutEnabled: shellToggles?.startMenuShortcutEnabled ?? null,
       toolsInUserPath: shellToggles?.toolsInUserPath ?? null,
     }
-    const res = await invokeCommand<UpdateSettingsRequest, UpdateSettingsResponse>('settings.update', req)
+    return get().runSettingsCommand('settings.update', req)
+  },
+
+  runSettingsCommand: async (command, payload) => {
+    const prevDefaults = get().settings?.defaultPreset ?? null
+    const res = await invokeCommand<unknown, UpdateSettingsResponse>(command, payload)
     await changeAppearance(
       { theme: res.settings.theme, systemPrefersDark: get().systemPrefersDark, material: res.settings.uiMaterial },
       () => {

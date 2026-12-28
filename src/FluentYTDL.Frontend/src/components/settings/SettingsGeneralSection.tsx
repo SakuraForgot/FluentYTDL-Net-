@@ -36,6 +36,7 @@ import {
   AppTabs,
   type SelectOption,
 } from '@/components/facade'
+import { SettingsBackupCard } from './SettingsBackupCard'
 import { useSettingsContext } from './settingsContext'
 
 export function SettingsGeneralSection() {
@@ -333,6 +334,7 @@ export function SettingsGeneralSection() {
       </AppSettingGroup>
 
       <AppSettingGroup title={t('settings.general.systemGroup')}>
+        <SettingsBackupCard />
 
         <AppSettingCard
           icon={<Monitor className="size-4" />}

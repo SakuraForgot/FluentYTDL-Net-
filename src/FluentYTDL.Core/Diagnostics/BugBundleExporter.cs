@@ -38,6 +38,7 @@ public static class BugBundleExporter
         [
             (paths.AppRoot, "<APP>"),
             (settings.DefaultPreset.OutputDirectory, "<DOWNLOADS>"),
+            .. (settings.Presets ?? []).Select(p => ((string?)p.Config.OutputDirectory, "<DOWNLOADS>")),
             (ReadTaskOutputDirectory(focusTask), "<DOWNLOADS>"),
             .. (focusTask?.Artifacts ?? []).Select(a => (Path.GetDirectoryName(a.FullPath), "<DOWNLOADS>")),
         ]);

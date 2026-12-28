@@ -248,7 +248,10 @@ public sealed record AppSettings(
     bool SkipKnownVideos = true,
     bool NumberListItems = false,
     // Null: everything is written.
-    IReadOnlyList<OptionalMetadataKind>? OmittedMetadata = null)
+    IReadOnlyList<OptionalMetadataKind>? OmittedMetadata = null,
+    // Null only in files from before presets had names.
+    IReadOnlyList<DownloadPreset>? Presets = null,
+    string? ActivePresetId = null)
 {
     public static AppSettings CreateDefault(string defaultOutputDirectory) => new(
         SchemaVersion: 1,

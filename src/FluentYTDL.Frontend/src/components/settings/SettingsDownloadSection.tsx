@@ -23,6 +23,7 @@ import {
   type SelectOption,
 } from '@/components/facade'
 import { DownloadOptionsBar } from '../workbench/DownloadOptionsBar'
+import { SettingsPresets } from './SettingsPresets'
 import { useSettingsContext } from './settingsContext'
 
 const FNAME_PRESETS = [
@@ -128,6 +129,10 @@ export function SettingsDownloadSection() {
 
   return (
     <div className="flex flex-col gap-8">
+      <AppSettingGroup>
+        <SettingsPresets />
+      </AppSettingGroup>
+
       <AppSettingGroup title={t('settings.download.saveGroup')}>
 
         <AppSettingCard

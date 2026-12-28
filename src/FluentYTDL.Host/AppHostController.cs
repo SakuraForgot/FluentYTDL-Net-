@@ -406,6 +406,9 @@ internal sealed class AppHostController : IAsyncDisposable
                 "tasks.query" => await HandleQueryTasksAsync(req, ct).ConfigureAwait(false),
                 "tasks.control" => await HandleTaskControlAsync(req, ct).ConfigureAwait(false),
                 "settings.update" => HandleUpdateSettings(req),
+                "settings.change_preset" => HandleChangePreset(req),
+                "settings.backup" => HandleBackupSettings(req),
+                "settings.restore" => HandleRestoreSettings(req),
                 "settings.validate_custom_args" => HandleValidateCustomArgs(req),
                 "auth.open_interactive" => await HandleOpenInteractiveAuthAsync(req, callerForm, ct).ConfigureAwait(false),
                 "auth.import_cookies" => await HandleImportCookiesAsync(req, ct).ConfigureAwait(false),
@@ -975,8 +978,35 @@ internal sealed class AppHostController : IAsyncDisposable
             incoming = incoming with { AddToolsToUserPath = body.ToolsInUserPath.Value };
         }
 
+        return SaveSettings(req, _ => incoming);
+    }
+
+    private IpcResponseEnvelope HandleChangePreset(IpcRequestEnvelope req)
+    {
+        ChangeDownloadPresetRequest body = DeserializePayload(req, AppJsonContext.Default.ChangeDownloadPresetRequest);
+        return SaveSettings(req, s => DownloadPresets.Change(s, body));
+    }
+
+    private IpcResponseEnvelope HandleBackupSettings(IpcRequestEnvelope req)
+    {
+        SettingsBackupRequest body = DeserializePayload(req, AppJsonContext.Default.SettingsBackupRequest);
+        File.WriteAllText(body.Path, SettingsBackup.Write(Settings.GetSnapshot()));
+        return Ok(req.RequestId, new ExportPathResponse(body.Path), AppJsonContext.Default.ExportPathResponse);
+    }
+
+    private IpcResponseEnvelope HandleRestoreSettings(IpcRequestEnvelope req)
+    {
+        SettingsBackupRequest body = DeserializePayload(req, AppJsonContext.Default.SettingsBackupRequest);
+        return SettingsBackup.Read(File.ReadAllText(body.Path), Settings.GetSnapshot()) is { } restored
+            ? SaveSettings(req, _ => restored)
+            : Fail(req.RequestId, ContractCodeCatalog.IpcErrors.SettingsBackupInvalid);
+    }
+
+    /// <summary>Saves changed settings and puts them into effect everywhere.</summary>
+    private IpcResponseEnvelope SaveSettings(IpcRequestEnvelope req, Func<AppSettings, AppSettings> change)
+    {
         AppSettings prev = Settings.GetSnapshot();
-        AppSettings saved = Settings.Save(incoming);
+        AppSettings saved = Settings.Update(change);
         Downloads.SetMaxConcurrency(saved.MaxConcurrentDownloads);
         if (prev.ProxyMode != saved.ProxyMode
             || !string.Equals(prev.ProxyAddress?.Trim(), saved.ProxyAddress?.Trim(), StringComparison.Ordinal))

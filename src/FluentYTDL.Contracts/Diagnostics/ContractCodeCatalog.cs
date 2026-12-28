@@ -25,6 +25,7 @@ public static class ContractCodeCatalog
         public const string RequestCancelled = "request_cancelled";
         public const string CommandFailed = "ipc_command_failed";
         public const string InvalidUrl = "invalid_url";
+        public const string SettingsBackupInvalid = "settings_backup_invalid";
 
         public const string PotDependencyInstallFailed = "pot_dependency_install_failed";
         public const string PotDependencyInstallTimeout = "pot_dependency_install_timeout";
@@ -378,6 +379,7 @@ public static class ContractCodeCatalog
         IpcErrors.PotVersionMismatch,
         IpcErrors.PotYtDlpMissing,
         IpcErrors.RequestCancelled,
+        IpcErrors.SettingsBackupInvalid,
         IpcErrors.Timeout,
         IpcErrors.UnknownCommand,
         IpcErrors.WebViewHostUnavailable);
@@ -387,6 +389,7 @@ public static class ContractCodeCatalog
     {
         [IpcErrors.CommandFailed] = ["message"],
         [IpcErrors.InvalidUrl] = [],
+        [IpcErrors.SettingsBackupInvalid] = [],
         [IpcErrors.PotDependencyInstallFailed] = ["message"],
         [IpcErrors.PotDependencyInstallTimeout] = ["message"],
         [IpcErrors.PotHashMismatch] = ["message"],

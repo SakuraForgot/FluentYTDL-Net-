@@ -93,6 +93,8 @@ export type AppUpdateChannelKind = 'stable' | 'pre';
 
 export type ClipboardActionMode = 'prompt' | 'quick_download' | 'inspect';
 
+export type DownloadPresetAction = 'use' | 'add' | 'rename' | 'remove';
+
 export type GlassTempoKind = 'default' | 'quick';
 
 export type NavLayoutKind = 'bottom_dock' | 'left_rail';
@@ -1295,6 +1297,14 @@ export interface AppSettings {
   readonly skipKnownVideos: boolean;
   readonly numberListItems: boolean;
   readonly omittedMetadata: readonly (OptionalMetadataKind)[] | null;
+  readonly presets: readonly (DownloadPreset)[] | null;
+  readonly activePresetId: string | null;
+}
+
+export interface ChangeDownloadPresetRequest {
+  readonly action: DownloadPresetAction;
+  readonly id: string | null;
+  readonly name: string | null;
 }
 
 export interface CustomArgsValidationResult {
@@ -1304,6 +1314,16 @@ export interface CustomArgsValidationResult {
   readonly downloadWarnings: readonly (string)[];
   readonly redactedDiscoveryPreview: string;
   readonly redactedDownloadPreview: string;
+}
+
+export interface DownloadPreset {
+  readonly id: string;
+  readonly name: string;
+  readonly config: GlobalDefaultsConfig;
+}
+
+export interface SettingsBackupRequest {
+  readonly path: string;
 }
 
 export interface AccountProfileRecord {
@@ -1714,6 +1734,7 @@ export const IPC_ERROR_CODES = [
   'pot_version_mismatch',
   'pot_ytdlp_missing',
   'request_cancelled',
+  'settings_backup_invalid',
   'unknown_command',
   'webview_host_unavailable',
 ] as const;
@@ -1826,6 +1847,7 @@ export const IPC_ERROR_PARAMETERS: Readonly<Record<string, readonly string[]>> =
   'pot_version_mismatch': ['message'],
   'pot_ytdlp_missing': ['message'],
   'request_cancelled': [],
+  'settings_backup_invalid': [],
   'unknown_command': ['command'],
   'webview_host_unavailable': [],
 };

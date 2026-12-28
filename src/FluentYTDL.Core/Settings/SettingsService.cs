@@ -204,7 +204,7 @@ public sealed class SettingsService
             }
         };
 
-        return s with
+        return DownloadPresets.Sync(s with
         {
             SchemaVersion = 1,
             FailedTaskRetentionDays = Math.Clamp(s.FailedTaskRetentionDays, 1, 365),
@@ -217,7 +217,7 @@ public sealed class SettingsService
             CustomDiscoveryArgs = (s.CustomDiscoveryArgs ?? string.Empty).Trim(),
             CustomDownloadArgs = (s.CustomDownloadArgs ?? string.Empty).Trim(),
             DefaultPreset = preset,
-        };
+        });
     }
 
     private AppSettings LoadOrCreateInternal()
