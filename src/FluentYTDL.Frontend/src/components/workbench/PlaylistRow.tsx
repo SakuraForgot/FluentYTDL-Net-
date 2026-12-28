@@ -7,6 +7,7 @@ import { estimateBlind, estimatePlanSize, selectedAudio, selectedVideo } from '@
 import { useI18n } from '@/i18n'
 import { enumLabel, tierCapLabel } from '@/presentation/enums'
 import { formatApproxBytes, formatClock } from '@/presentation/format'
+import { useKnownVideosStore } from '@/stores/useKnownVideosStore'
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
 
 export const PlaylistRow = memo(function PlaylistRow({
@@ -25,6 +26,7 @@ export const PlaylistRow = memo(function PlaylistRow({
   plan: ExecutionPlan | undefined
 }) {
   const { t } = useI18n()
+  const known = useKnownVideosStore((s) => s.ids.has(item.mediaId))
   const { togglePlaylistSelect, inspectPlaylistItem } = useWorkbenchStore.getState()
 
   const cfg = override ?? batchConfig
@@ -66,6 +68,9 @@ export const PlaylistRow = memo(function PlaylistRow({
         </div>
         <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[var(--text-2)] tabular-nums">
           <span>{facts.join(' · ')}</span>
+          {known && (
+            <AppQualityBadge badge={{ key: 'known', text: t('workbench.rowKnownBadge'), tone: 'gray' }} compact />
+          )}
           {override && (
             <AppQualityBadge badge={{ key: 'custom', text: t('workbench.rowCustomBadge'), tone: 'purple' }} compact />
           )}

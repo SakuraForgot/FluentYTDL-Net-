@@ -83,6 +83,8 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(EnqueueBatchResponse))]
 [JsonSerializable(typeof(ExpandForDownloadRequest))]
 [JsonSerializable(typeof(ExpandForDownloadResponse))]
+[JsonSerializable(typeof(FindKnownVideosRequest))]
+[JsonSerializable(typeof(FindKnownVideosResponse))]
 [JsonSerializable(typeof(QueryTasksRequest))]
 [JsonSerializable(typeof(TaskControlRequest))]
 [JsonSerializable(typeof(TaskControlResponse))]

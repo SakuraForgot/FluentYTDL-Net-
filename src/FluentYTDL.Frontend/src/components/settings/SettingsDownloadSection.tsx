@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, FileText, Film, Folder, Gauge, ListChecks, SlidersHorizontal, Sparkles, TriangleAlert } from 'lucide-react'
+import { CopyCheck, Download, FileText, Film, Folder, Gauge, ListChecks, SlidersHorizontal, Sparkles, TriangleAlert } from 'lucide-react'
 import type {
   BlindPlaylistExpandPolicy,
   PickFileSystemRequest,
@@ -338,6 +338,20 @@ export function SettingsDownloadSection() {
                 },
               }))
             }
+          />
+        </AppSettingCard>
+
+        <AppSettingCard
+          icon={<CopyCheck className="size-4" />}
+          title={t('settings.download.skipKnownTitle')}
+          description={t('settings.download.skipKnownDesc')}
+          saved={savedCard === 'skipKnown'}
+          error={cardErrors.skipKnown}
+        >
+          <AppSwitch
+            checked={settings.skipKnownVideos}
+            size="sm"
+            onChange={(val) => void commitCard('skipKnown', (d) => ({ ...d, skipKnownVideos: val }))}
           />
         </AppSettingCard>
 

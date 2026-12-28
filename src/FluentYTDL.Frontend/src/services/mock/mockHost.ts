@@ -38,6 +38,8 @@ import {
   type ParseInputRequest,
   type PickFileSystemRequest,
   type PickFileSystemResponse,
+  type FindKnownVideosRequest,
+  type FindKnownVideosResponse,
   type PlaylistStreamBatchPayload,
   type PlaylistStreamSummary,
   type PotDiagnosticStatus,
@@ -550,13 +552,18 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       return { streamId: req.streamId, totalItems: sent, cancelled: false } satisfies PlaylistStreamSummary as TRes
     }
 
+    case 'tasks.find_known': {
+      const req = payload as FindKnownVideosRequest
+      return { urls: req.urls.filter((_, i) => i % 4 === 1), deselect: stateSettings.skipKnownVideos } satisfies FindKnownVideosResponse as TRes
+    }
+
     case 'extract.expand_for_download': {
       const req = payload as ExpandForDownloadRequest
       const { policy, autoThreshold, hardMaxItems } = stateSettings.defaultPreset.blindPlaylistExpand
       const isList = (x: ParsedUrlTarget) => ['yt_playlist', 'yt_channel', 'yt_custom_path', 'yt_search'].includes(x.targetKind)
       const wantsToPick = req.forPicking || policy === 'always_inspect_list'
       if (wantsToPick && !req.forPicking && req.targets.length === 1 && isList(req.targets[0])) {
-        return { decision: 'pick', items: [], truncated: false, maxItems: hardMaxItems } satisfies ExpandForDownloadResponse as TRes
+        return { decision: 'pick', items: [], truncated: false, maxItems: hardMaxItems, skippedCount: 0 } satisfies ExpandForDownloadResponse as TRes
       }
       await wait(900)
       let listCount = 0
@@ -571,7 +578,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       const decision = wantsToPick && listCount > 0
         ? 'pick'
         : policy === 'auto_within_threshold' && listCount > autoThreshold ? 'confirm' : 'enqueue'
-      return { decision, items, truncated: false, maxItems: hardMaxItems } satisfies ExpandForDownloadResponse as TRes
+      return { decision, items, truncated: false, maxItems: hardMaxItems, skippedCount: listCount > 0 ? 3 : 0 } satisfies ExpandForDownloadResponse as TRes
     }
 
     case 'cover.probe': {

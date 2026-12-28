@@ -228,7 +228,8 @@ public sealed record AppSettings(
     YtDlpChannelKind? AccountCore = null,
     RouteIdentityKind FirstRoute = RouteIdentityKind.Guest,
     bool SwitchRouteOnFailure = true,
-    RestrictedQualityAction RestrictedQuality = RestrictedQualityAction.Shelve)
+    RestrictedQualityAction RestrictedQuality = RestrictedQualityAction.Shelve,
+    bool SkipKnownVideos = true)
 {
     public static AppSettings CreateDefault(string defaultOutputDirectory) => new(
         SchemaVersion: 1,

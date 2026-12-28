@@ -483,6 +483,7 @@ export interface EnqueueSingleRequest {
 export interface ExpandForDownloadRequest {
   readonly targets: readonly (ParsedUrlTarget)[];
   readonly forPicking: boolean;
+  readonly deliveryMode: DeliveryMode;
 }
 
 export interface ExpandForDownloadResponse {
@@ -490,6 +491,7 @@ export interface ExpandForDownloadResponse {
   readonly items: readonly (EnqueueBatchItem)[];
   readonly truncated: boolean;
   readonly maxItems: number;
+  readonly skippedCount: number;
 }
 
 export interface ExportBugBundleRequest {
@@ -523,6 +525,16 @@ export interface ExtractSingleResponse {
   readonly media: CanonicalMedia;
   readonly intent: EffectiveIntent;
   readonly plan: ExecutionPlan;
+}
+
+export interface FindKnownVideosRequest {
+  readonly urls: readonly (string)[];
+  readonly deliveryMode: DeliveryMode;
+}
+
+export interface FindKnownVideosResponse {
+  readonly urls: readonly (string)[];
+  readonly deselect: boolean;
 }
 
 export interface GatekeeperSnapshot {
@@ -1274,6 +1286,7 @@ export interface AppSettings {
   readonly firstRoute: RouteIdentityKind;
   readonly switchRouteOnFailure: boolean;
   readonly restrictedQuality: RestrictedQualityAction;
+  readonly skipKnownVideos: boolean;
 }
 
 export interface CustomArgsValidationResult {

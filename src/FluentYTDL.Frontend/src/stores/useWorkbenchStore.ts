@@ -34,6 +34,7 @@ import {
   configsEqual,
   configToLayer,
   createDefaultConfig,
+  deliverToMode,
   fitConfigToMedia,
   toBaseline,
   type ConfigMode,
@@ -45,6 +46,7 @@ import { showToast } from '../components/facade'
 import { t } from '../i18n'
 import { presentDiagnosisOrRejectionCode, presentRouteFailures, presentRpcError } from '../presentation/diagnostics'
 import { registerPresetDefaultsSync, useAppStore } from './useAppStore'
+import { useKnownVideosStore } from './useKnownVideosStore'
 import { useTasksStore } from './useTasksStore'
 
 export type WorkbenchMode = 'empty' | 'loading' | 'single' | 'list'
@@ -266,6 +268,7 @@ function flushPendingStreamItems(): void {
     playlistItems: st.playlistItems.concat(chunk),
     playlistSelectedIds: nextSel,
   })
+  void useKnownVideosStore.getState().check(chunk)
 }
 
 function ensureStreamListener(): void {
@@ -473,6 +476,7 @@ export function startBatchList(items: readonly EnqueueBatchItem[]): void {
     playlistSelectedIds: new Set(summaries.map((s) => s.mediaId)),
     mode: 'list',
   })
+  void useKnownVideosStore.getState().check(summaries)
 }
 
 export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
@@ -666,7 +670,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
       // A list among the links is replaced by its videos: every row has to become its own task.
       set({ mode: 'loading', loadingUrl: null })
       try {
-        const res = await expandForDownload(accepted, true)
+        const res = await expandForDownload(accepted, deliverToMode(get().presetConfig.deliver), true)
         startBatchList(res.items)
         if (res.truncated) showToast(t('workbench.listTruncated', { max: res.maxItems }), 'caution')
       } catch (err) {

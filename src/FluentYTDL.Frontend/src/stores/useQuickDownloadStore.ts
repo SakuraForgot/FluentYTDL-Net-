@@ -10,7 +10,7 @@ import type {
   ParseInputRequest,
   TaskRecord,
 } from '@/contracts/generated'
-import { configToLayer } from '@/domain/mediaConfig'
+import { configToLayer, deliverToMode } from '@/domain/mediaConfig'
 import { t } from '@/i18n'
 import { presentRpcError } from '@/presentation/diagnostics'
 import { invokeCommand } from '@/services/hostBridge'
@@ -30,6 +30,7 @@ export interface LargeListPrompt {
   items: readonly EnqueueBatchItem[]
   truncated: boolean
   maxItems: number
+  skippedCount: number
 }
 
 interface QuickDownloadState {
@@ -86,8 +87,7 @@ async function enqueueAndReport(
   text: string,
   source: QuickDownloadSource,
   items: readonly EnqueueBatchItem[],
-  truncated: boolean,
-  maxItems: number,
+  { truncated, maxItems, skippedCount }: { truncated: boolean; maxItems: number; skippedCount: number },
 ): Promise<void> {
   const count = await enqueue(items)
   clearInput(text)
@@ -98,7 +98,12 @@ async function enqueueAndReport(
     useAppStore.getState().navigateTo('tasks')
   }
   const added = count === 1 ? t('workbench.enqueuedPresetSingleToast') : t('workbench.enqueuedPresetBatchToast', { count })
-  showToast(truncated ? `${added} ${t('workbench.listTruncated', { max: maxItems })}` : added, truncated ? 'caution' : 'success')
+  const notes = [
+    added,
+    skippedCount > 0 ? t('workbench.knownSkipped', { count: skippedCount }) : null,
+    truncated ? t('workbench.listTruncated', { max: maxItems }) : null,
+  ]
+  showToast(notes.filter(Boolean).join(' '), truncated ? 'caution' : 'success')
 }
 
 async function process(text: string, source: QuickDownloadSource): Promise<void> {
@@ -112,13 +117,13 @@ async function process(text: string, source: QuickDownloadSource): Promise<void>
     return
   }
 
-  const res = await expandForDownload(accepted)
+  const res = await expandForDownload(accepted, deliverToMode(useWorkbenchStore.getState().presetConfig.deliver))
   if (res.decision === 'pick') {
     openPicker(text, accepted.length > 1 ? res.items : null)
     return
   }
   if (res.items.length === 0) {
-    showToast(t('workbench.listEmptyToast'), 'info')
+    showToast(res.skippedCount > 0 ? t('workbench.allKnownToast', { count: res.skippedCount }) : t('workbench.listEmptyToast'), 'info')
     return
   }
   if (res.decision === 'confirm') {
@@ -130,11 +135,12 @@ async function process(text: string, source: QuickDownloadSource): Promise<void>
       items: res.items,
       truncated: res.truncated,
       maxItems: res.maxItems,
+      skippedCount: res.skippedCount,
     }
     useQuickDownloadStore.setState((s) => ({ prompts: [...s.prompts.filter((p) => p.text !== text), prompt] }))
     return
   }
-  await enqueueAndReport(text, source, res.items, res.truncated, res.maxItems)
+  await enqueueAndReport(text, source, res.items, res)
 }
 
 /** One link opens its own list page; several links open as one combined list. */
@@ -177,7 +183,7 @@ export const useQuickDownloadStore = create<QuickDownloadState>((_set, get) => (
     get().dismiss(prompt.id)
     await track(async () => {
       try {
-        await enqueueAndReport(prompt.text, prompt.source, prompt.items, prompt.truncated, prompt.maxItems)
+        await enqueueAndReport(prompt.text, prompt.source, prompt.items, prompt)
       } catch (err) {
         useQuickDownloadStore.setState((s) => ({ prompts: [prompt, ...s.prompts] }))
         throw err

@@ -56,6 +56,24 @@ public sealed class DownloadListExpanderTests
     }
 
     [Fact]
+    public async Task KnownVideosOfAList_AreSkipped_ButNotASingleLink()
+    {
+        DownloadListExpander.KnownVideoFinder known = (videos, _) => Task.FromResult<IReadOnlySet<string>>(
+            videos.Take(10).Select(v => v.NormalizedUrl).Append(UrlTargetParser.ParseSingle(Video).NormalizedUrl).ToHashSet());
+
+        ExpandForDownloadResponse res = await DownloadListExpander.ExpandAsync(
+            new ExpandForDownloadRequest([UrlTargetParser.ParseSingle(Video), UrlTargetParser.ParseSingle(ListA)]),
+            new BlindPlaylistExpandSettings(BlindPlaylistExpandPolicy.AutoWithinThreshold, 50, 500),
+            Reader(55),
+            known);
+
+        // 45 new ones stay below the limit for asking.
+        Assert.Equal(ListExpandDecision.Enqueue, res.Decision);
+        Assert.Equal(10, res.SkippedCount);
+        Assert.Equal(["zzzzzzzzzzz", .. Enumerable.Range(11, 45).Select(i => Id(i))], res.Items.Select(i => i.Target.VideoId!));
+    }
+
+    [Fact]
     public async Task EnqueueAll_IgnoresThreshold_ButNeverReadsPastTheHardLimit()
     {
         int read = 0;
@@ -150,6 +168,6 @@ public sealed class DownloadListExpanderTests
             new ExpandForDownloadRequest([UrlTargetParser.ParseSingle(ListA)]),
             new BlindPlaylistExpandSettings(BlindPlaylistExpandPolicy.AutoWithinThreshold, 50, 500),
             Reader(20, n => { if (n == 3) { cts.Cancel(); } }),
-            cts.Token));
+            ct: cts.Token));
     }
 }

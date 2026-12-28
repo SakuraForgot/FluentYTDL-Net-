@@ -80,6 +80,7 @@ public sealed class SqliteDatabase
 
                 CREATE INDEX IF NOT EXISTS idx_tasks_updated_id ON tasks (updated_at_ms DESC, id DESC);
                 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks (status);
+                CREATE INDEX IF NOT EXISTS idx_tasks_video ON tasks (COALESCE(video_id, normalized_url));
 
                 CREATE TABLE IF NOT EXISTS task_artifacts (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -761,7 +762,7 @@ public sealed class SqliteDatabase
         return results;
     }
 
-    private async Task<SqliteConnection> OpenConnectionAsync(CancellationToken ct)
+    internal async Task<SqliteConnection> OpenConnectionAsync(CancellationToken ct)
     {
         var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync(ct).ConfigureAwait(false);

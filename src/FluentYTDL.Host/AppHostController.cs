@@ -397,6 +397,7 @@ internal sealed class AppHostController : IAsyncDisposable
                 "extract.single" => await HandleExtractSingleAsync(req, ct).ConfigureAwait(false),
                 "extract.preview" => await HandleVideoPreviewAsync(req, ct).ConfigureAwait(false),
                 "extract.playlist_stream" => await HandlePlaylistStreamAsync(req, ct).ConfigureAwait(false),
+                "tasks.find_known" => await HandleFindKnownVideosAsync(req, ct).ConfigureAwait(false),
                 "extract.expand_for_download" => await HandleExpandForDownloadAsync(req, ct).ConfigureAwait(false),
                 "cover.probe" => await HandleProbeThumbnailsAsync(req, ct).ConfigureAwait(false),
                 "plan.resolve" => await HandleResolvePlanAsync(req, ct).ConfigureAwait(false),
@@ -700,8 +701,19 @@ internal sealed class AppHostController : IAsyncDisposable
             Settings.GetSnapshot().DefaultPreset.BlindPlaylistExpand,
             (target, maxEntries, onEntry, token) =>
                 Downloads.Routes.StreamListAsync(target, onEntry, flowId, maxEntries: maxEntries, ct: token),
+            Settings.GetSnapshot().SkipKnownVideos ? (videos, token) => new KnownVideos(Database).FindAsync(videos, body.DeliveryMode, token) : null,
             ct).ConfigureAwait(false);
         return Ok(req.RequestId, result, AppJsonContext.Default.ExpandForDownloadResponse);
+    }
+
+    private async Task<IpcResponseEnvelope> HandleFindKnownVideosAsync(IpcRequestEnvelope req, CancellationToken ct)
+    {
+        FindKnownVideosRequest body = DeserializePayload(req, AppJsonContext.Default.FindKnownVideosRequest);
+        ILookup<string, string> asked = body.Urls.ToLookup(url => UrlTargetParser.ParseSingle(url).NormalizedUrl);
+        IReadOnlySet<string> known = await new KnownVideos(Database)
+            .FindAsync([.. body.Urls.Select(UrlTargetParser.ParseSingle)], body.DeliveryMode, ct).ConfigureAwait(false);
+        var response = new FindKnownVideosResponse([.. known.SelectMany(url => asked[url])], Settings.GetSnapshot().SkipKnownVideos);
+        return Ok(req.RequestId, response, AppJsonContext.Default.FindKnownVideosResponse);
     }
 
     private async Task<IpcResponseEnvelope> HandleProbeThumbnailsAsync(IpcRequestEnvelope req, CancellationToken ct)

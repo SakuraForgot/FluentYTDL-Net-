@@ -16,10 +16,15 @@ public static class DownloadListExpander
     public delegate Task ListReader(
         ParsedUrlTarget target, int maxEntries, Func<MediaSummary, Task> onEntry, CancellationToken ct);
 
+    /// <summary>Which of these videos were downloaded before or are on their way.</summary>
+    public delegate Task<IReadOnlySet<string>> KnownVideoFinder(IReadOnlyCollection<ParsedUrlTarget> videos, CancellationToken ct);
+
+    /// <param name="findKnown">Set when videos of a list that were downloaded before are to be skipped. A link to a single video never is.</param>
     public static async Task<ExpandForDownloadResponse> ExpandAsync(
         ExpandForDownloadRequest request,
         BlindPlaylistExpandSettings settings,
         ListReader readList,
+        KnownVideoFinder? findKnown = null,
         CancellationToken ct = default)
     {
         List<ParsedUrlTarget> targets = [.. request.Targets.Where(t => t.Accepted)];
@@ -56,12 +61,20 @@ public static class DownloadListExpander
             truncated |= await ReadListAsync(target).ConfigureAwait(false);
         }
 
+        int skipped = 0;
+        if (findKnown is not null && hasList && !wantsToPick)
+        {
+            IReadOnlySet<string> known = await findKnown([.. items.Where(i => i.Summary is not null).Select(i => i.Target)], ct).ConfigureAwait(false);
+            skipped = items.RemoveAll(i => i.Summary is not null && known.Contains(i.Target.NormalizedUrl));
+            listItemCount -= skipped;
+        }
+
         ListExpandDecision decision =
             hasList && wantsToPick ? ListExpandDecision.Pick
             : settings.Policy == BlindPlaylistExpandPolicy.AutoWithinThreshold && listItemCount > settings.AutoThreshold
                 ? ListExpandDecision.Confirm
                 : ListExpandDecision.Enqueue;
-        return new ExpandForDownloadResponse(decision, items, truncated, settings.HardMaxItems);
+        return new ExpandForDownloadResponse(decision, items, truncated, settings.HardMaxItems, skipped);
 
         // Returns true when the list holds more videos than may still be added.
         async Task<bool> ReadListAsync(ParsedUrlTarget list)
