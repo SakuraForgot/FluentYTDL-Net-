@@ -10,10 +10,10 @@ using Xunit;
 namespace FluentYTDL.Core.Tests;
 
 /// <summary>
-/// Guards four output defects: loudness normalization lowering audio quality, clips of one video
-/// sharing a file name, MKV covers always being labelled as JPEG, and MKV covers exposing local paths.
+/// Guards three output defects: loudness normalization lowering audio quality, MKV covers
+/// always being labelled as JPEG, and MKV covers exposing local paths.
 /// </summary>
-public sealed class AudioClipCoverOutputTests
+public sealed class AudioCoverOutputTests
 {
     [Theory]
     [InlineData(AudioExtractPreset.Mp3320, ".mp3", "libmp3lame", "-b:a", "320k")]
@@ -93,28 +93,6 @@ public sealed class AudioClipCoverOutputTests
     }
 
     [Theory]
-    [InlineData("%(title)s [%(id)s].%(ext)s", "%(title)s [%(id)s] [clip 00-00-10-00-01-05].%(ext)s")]
-    [InlineData("%(uploader)s/%(title)s.%(ext)s", "%(uploader)s/%(title)s [clip 00-00-10-00-01-05].%(ext)s")]
-    [InlineData("%(title)s", "%(title)s [clip 00-00-10-00-01-05]")]
-    public void ClipFilename_AppendsRangeBeforeExtension(string template, string expected) =>
-        Assert.Equal(expected, ClipFilename.Apply(template, Clip(10, 65)));
-
-    [Fact]
-    public void ClipFilename_LeavesFullDownloadsAlone() =>
-        Assert.Equal("%(title)s.%(ext)s", ClipFilename.Apply("%(title)s.%(ext)s", new ClipPlan(false, null, null, null, null, false, false)));
-
-    [Fact]
-    public void BuildArguments_TwoClipsOfOneVideo_GetDifferentNames()
-    {
-        string first = OutputTemplateFor(10, 65);
-        string second = OutputTemplateFor(3600, 3725);
-
-        Assert.Contains("[clip 00-00-10-00-01-05]", first, StringComparison.Ordinal);
-        Assert.Contains("[clip 01-00-00-01-02-05]", second, StringComparison.Ordinal);
-        Assert.NotEqual(first, second);
-    }
-
-    [Theory]
     [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 }, "image/png", "cover.png")]
     [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50 }, "image/webp", "cover.webp")]
     [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0 }, "image/jpeg", "cover.jpg")]
@@ -131,30 +109,6 @@ public sealed class AudioClipCoverOutputTests
         Assert.Contains($"filename={name}", args);
     }
 
-    private static string OutputTemplateFor(double start, double end)
-    {
-        using var sb = new TestSandbox();
-        AppSettings settings = AppSettings.CreateDefault(Path.Combine(sb.RootDir, "out"));
-        EffectiveIntent intent = IntentCascade.Collapse(settings.DefaultPreset) with
-        {
-            ClipSection = new ClipSectionExplicit(start, end, ClipPrecisionMode.Coarse),
-        };
-        ExecutionPlan plan = PlanResolver.ResolvePlan(null, intent, new RuntimeCapabilities(true, false, false, true));
-        using StagingTransaction staging = StagingTransaction.Create("t_clip", intent.OutputDirectory);
-        IReadOnlyList<string> args = DownloadCommandBuilder.BuildDownloadArguments(
-            UrlTargetParser.ParseSingle("https://www.youtube.com/watch?v=WhWc3b3KhnY"),
-            plan,
-            settings,
-            sb.Paths,
-            new ToolchainManager(sb.Paths),
-            staging,
-            "http://127.0.0.1:4416",
-            potReady: false,
-            accountSabrOnly: false,
-            cookieRunfilePath: null);
-        return ValueAfter(args, "-o");
-    }
-
     private static ExecutionPlan ResolveAudioPlan(AudioExtractPreset preset)
     {
         GlobalDefaultsConfig defaults = GlobalDefaultsConfig.CreateDefault("out") with
@@ -165,9 +119,6 @@ public sealed class AudioClipCoverOutputTests
         };
         return PlanResolver.ResolvePlan(null, IntentCascade.Collapse(defaults), new RuntimeCapabilities(true, false, false, true));
     }
-
-    private static ClipPlan Clip(double start, double end) =>
-        new(true, start, end, ClipPrecisionMode.Coarse, null, false, false);
 
     private static string ValueAfter(IReadOnlyList<string> args, string flag)
     {

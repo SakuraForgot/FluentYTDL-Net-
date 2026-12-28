@@ -20,7 +20,6 @@ public sealed record YouTubeSabrPolicy(
     bool StripPrefixedOutputLines = true,
     bool EnableWebSafariClientFallback = true,
     bool EnableAutoHealRetry = true,
-    bool PreferNonSabrProtocolOnClips = true,
     bool PromoteSabrDiagnosticSymptom = true,
     string ForkOwner = "SakuraForgot",
     string ForkRepository = "yt-dlp-sabr-fix",
@@ -37,7 +36,6 @@ public sealed record YouTubeSabrPolicy(
         StripPrefixedOutputLines: false,
         EnableWebSafariClientFallback: false,
         EnableAutoHealRetry: false,
-        PreferNonSabrProtocolOnClips: false,
         PromoteSabrDiagnosticSymptom: false);
 }
 
@@ -167,24 +165,6 @@ public static partial class YouTubeSabrModule
         }
 
         return retriedMedia.MaxNominalVideoTier > initialMedia.MaxNominalVideoTier;
-    }
-
-    /// <summary>
-    /// Tie-breaker score preferring non-<c>sabr</c> streams during seekable clip downloads when
-    /// the experimental SABR workaround is active.
-    /// </summary>
-    public static int GetClipProtocolSortBonus(
-        bool preferSeekableProtocol,
-        string? protocol,
-        YouTubeSabrPolicy? policy = null)
-    {
-        YouTubeSabrPolicy effective = policy ?? YouTubeSabrPolicy.ExperimentalDefault;
-        if (!effective.Enabled || !effective.PreferNonSabrProtocolOnClips || !preferSeekableProtocol)
-        {
-            return 0;
-        }
-
-        return !IsSabrProtocol(protocol, effective) ? 1 : 0;
     }
 
     /// <summary>Returns whether yt-dlp reported, for this video, that YouTube only offers SABR streams.</summary>

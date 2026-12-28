@@ -17,6 +17,10 @@ public sealed class KnownVideosTests
 
     private static readonly EffectiveIntent Whole = IntentCascade.Collapse(GlobalDefaultsConfig.CreateDefault("C:\\dl"));
 
+    /// <summary>A saved task from when a part of a video could be downloaded.</summary>
+    private static readonly string OldClip = JsonSerializer.Serialize(Whole, AppJsonContext.Default.EffectiveIntent)
+        .Replace("{\"deliveryMode\"", "{\"clipSection\":{\"state\":\"explicit\",\"startSeconds\":1,\"endSeconds\":2},\"deliveryMode\"", StringComparison.Ordinal);
+
     private static TaskRecord Row(ParsedUrlTarget video, TaskStatusKind status, EffectiveIntent? intent) => new(
         Guid.NewGuid().ToString("N"), video.OriginalInput, video.NormalizedUrl, "youtube", video.VideoId, "T", null, null, status, null,
         1, null, null, null, null, intent is null ? "{}" : JsonSerializer.Serialize(intent, AppJsonContext.Default.EffectiveIntent), null, null, null, 0, 0, null, []);
@@ -35,7 +39,7 @@ public sealed class KnownVideosTests
             Row(videos[2], TaskStatusKind.Failed, Whole),
             Row(videos[3], TaskStatusKind.Cancelled, Whole),
             Row(videos[4], TaskStatusKind.Completed, Whole with { DeliveryMode = DeliveryMode.AudioOnly }),
-            Row(videos[5], TaskStatusKind.Completed, Whole with { ClipSection = new ClipSectionExplicit(1, 2) }),
+            Row(videos[5], TaskStatusKind.Completed, Whole) with { EffectiveIntentJson = OldClip },
             Row(videos[6], TaskStatusKind.PostProcessing, Whole),
             Row(videos[7], TaskStatusKind.Completed, null),
             Row(videos[449], TaskStatusKind.Completed, Whole),

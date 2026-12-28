@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using FluentYTDL.Contracts.Planning;
 using FluentYTDL.Contracts.Routing;
 using FluentYTDL.Contracts.Settings;
@@ -32,7 +31,7 @@ public sealed record DownloadProgressUpdate(
 /// into an exact, zero-leak <c>yt-dlp</c> argument list, plus progress-template parser.
 /// Never passes nonexistent flags (<c>--keep-subs</c>, <c>-S lang:</c>) and strips YouTube-only options on X.
 /// </summary>
-public static partial class DownloadCommandBuilder
+public static class DownloadCommandBuilder
 {
     public const string ProgressTemplatePrefix = "[FluentYTDL]";
     public const string ProgressTemplateFormat =
@@ -62,7 +61,6 @@ public static partial class DownloadCommandBuilder
             : !string.IsNullOrWhiteSpace(settings.DefaultPreset.FilenameTemplate)
                 ? settings.DefaultPreset.FilenameTemplate
                 : "%(title)s [%(id)s].%(ext)s";
-        effectiveTemplate = ClipFilename.Apply(effectiveTemplate, plan.Clip);
 
         List<string> args =
         [
@@ -215,16 +213,6 @@ public static partial class DownloadCommandBuilder
             args.Add("--embed-chapters");
         }
 
-        if (!string.IsNullOrWhiteSpace(spec.DownloadSections))
-        {
-            args.Add("--download-sections");
-            args.Add(spec.DownloadSections);
-            if (spec.ForceKeyframesAtCuts)
-            {
-                args.Add("--force-keyframes-at-cuts");
-            }
-        }
-
         if (!string.IsNullOrWhiteSpace(spec.RateLimitArg))
         {
             args.Add("-r");
@@ -239,7 +227,7 @@ public static partial class DownloadCommandBuilder
         return args;
     }
 
-    public static DownloadProgressUpdate? TryParseProgressLine(string line, double? expectedClipDurationSeconds = null)
+    public static DownloadProgressUpdate? TryParseProgressLine(string line)
     {
         if (string.IsNullOrWhiteSpace(line))
         {
@@ -308,20 +296,6 @@ public static partial class DownloadCommandBuilder
                 TotalBytesIsEstimate: total.HasValue && totalExact is not > 0);
         }
 
-        if (expectedClipDurationSeconds is > 0)
-        {
-            Match m = FfmpegTimeRegex().Match(trimmed);
-            if (m.Success
-                && int.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture, out int hh)
-                && int.TryParse(m.Groups[2].Value, CultureInfo.InvariantCulture, out int mm)
-                && double.TryParse(m.Groups[3].Value, CultureInfo.InvariantCulture, out double ss))
-            {
-                double elapsedSec = hh * 3600.0 + mm * 60.0 + ss;
-                double ratio = Math.Clamp(elapsedSec / expectedClipDurationSeconds.Value, 0.0, 1.0);
-                return new DownloadProgressUpdate("clipping", ratio, null, null, null, null);
-            }
-        }
-
         return null;
     }
 
@@ -352,7 +326,7 @@ public static partial class DownloadCommandBuilder
             "EmbedThumbnail" or "FFmpegThumbnail" => TaskPostProcessKind.EmbeddingThumbnail,
             "ThumbnailsConvertor" or "FFmpegThumbnailsConvertor" => TaskPostProcessKind.ConvertingThumbnail,
             "Metadata" or "MetadataParser" or "FFmpegMetadata" => TaskPostProcessKind.EmbeddingMetadata,
-            "ModifyChapters" => TaskPostProcessKind.ClippingPrecise,
+            "ModifyChapters" => TaskPostProcessKind.EmbeddingMetadata,
             "MoveFiles" => TaskPostProcessKind.MovingFiles,
             _ => null,
         };
@@ -363,7 +337,4 @@ public static partial class DownloadCommandBuilder
 
     private static double? TryParseDouble(string s) =>
         double.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : null;
-
-    [GeneratedRegex(@"time=(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)")]
-    private static partial Regex FfmpegTimeRegex();
 }

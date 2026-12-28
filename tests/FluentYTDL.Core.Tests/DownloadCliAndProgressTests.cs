@@ -96,7 +96,7 @@ public sealed class DownloadCliAndProgressTests
     }
 
     [Fact]
-    public void TryParseProgressLine_ParsesYtdlpTemplateAndFfmpegClipTime()
+    public void TryParseProgressLine_ParsesYtdlpTemplate()
     {
         DownloadProgressUpdate? dl = DownloadCommandBuilder.TryParseProgressLine(
             "1: [FluentYTDL]downloading;5242880;10485760;NA;1048576.0;5.2");
@@ -106,13 +106,6 @@ public sealed class DownloadCliAndProgressTests
         Assert.Equal(5242880, dl.DownloadedBytes);
         Assert.Equal(10485760, dl.TotalBytes);
         Assert.Equal(5, dl.EtaSeconds);
-
-        DownloadProgressUpdate? clip = DownloadCommandBuilder.TryParseProgressLine(
-            "frame=  120 fps= 60 q=23.0 size=  1024kB time=00:00:15.00 bitrate= 559.2kbits/s speed=2.0x",
-            expectedClipDurationSeconds: 30.0);
-        Assert.NotNull(clip);
-        Assert.Equal("clipping", clip!.Stage);
-        Assert.Equal(0.5, clip.Ratio, 3);
     }
 
     [Fact]

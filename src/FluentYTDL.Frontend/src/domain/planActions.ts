@@ -19,9 +19,6 @@ export function resolvePlanNoteAction(
     case 'subtitles_external':
       next.subMode = 'file'
       return { nextConfig: next }
-    case 'clip_off':
-      next.clip.on = false
-      return { nextConfig: next }
     case 'audio_original':
       next.audioFmt = 'best_original'
       return { nextConfig: next }

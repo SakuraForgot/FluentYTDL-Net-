@@ -23,7 +23,6 @@ export function cascade(defaults: GlobalDefaultsConfig, layers: readonly (Intent
     audio: defaults.audio,
     subtitles: defaults.subtitles,
     cover: defaults.cover,
-    clipSection: { state: 'disabled' },
     preferredContainer: defaults.preferredContainer,
     audioExtractPreset: defaults.audioExtractPreset,
     outputDirectory: defaults.outputDirectory,
@@ -47,7 +46,6 @@ export function cascade(defaults: GlobalDefaultsConfig, layers: readonly (Intent
       audio: l.audio.state === 'inherit' ? e.audio : l.audio,
       subtitles: l.subtitles.state === 'inherit' ? e.subtitles : l.subtitles,
       cover: l.cover.state === 'inherit' ? e.cover : l.cover,
-      clipSection: l.clipSection.state === 'inherit' ? e.clipSection : l.clipSection,
       preferredContainer: l.preferredContainer.state === 'explicit' ? l.preferredContainer.value : e.preferredContainer,
       audioExtractPreset: l.audioExtract.state === 'explicit' ? l.audioExtract.preset : e.audioExtractPreset,
       outputDirectory: l.outputDirectory.state === 'explicit' ? l.outputDirectory.value : e.outputDirectory,
@@ -139,7 +137,6 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
   const subs = !blind ? pickSubs(media, intent) : []
   const subsOn = intent.subtitles.state === 'auto' || intent.subtitles.state === 'explicit'
   const embedSubs = subsOn && (intent.subtitles.state === 'auto' || intent.subtitles.state === 'explicit') && intent.subtitles.embed
-  const clipOn = intent.clipSection.state === 'explicit'
 
   let ext: string = 'mkv'
   let overridden = false
@@ -163,7 +160,7 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
     if (auds.length > 1 && ext !== 'mkv') {
       diagnostics.push(diag('container_upgraded_audio_multistream', 'info', { from: ext, to: 'mkv' }))
       ext = 'mkv'; overridden = true; reasonCode = 'audio_multistream'
-    } else if (embedSubs && subs.length > 1 && ext !== 'mkv' && !clipOn) {
+    } else if (embedSubs && subs.length > 1 && ext !== 'mkv') {
       diagnostics.push(diag('container_upgraded_subtitle_multi_lang', 'info', { from: ext, to: 'mkv' }, 'subtitles_external'))
       ext = 'mkv'; overridden = true; reasonCode = 'subtitle_multi_lang'
     } else if (requested === 'auto' && lossless === 'mkv' && video && auds[0]) {
@@ -182,7 +179,6 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
       diagnostics.push(diag('codec_webm_aac_incompatible', 'warning', { container: 'WebM' }, 'container_auto'))
     }
   }
-  if (clipOn && subsOn && mode !== 'subtitle_only') diagnostics.push(diag('clip_disables_subtitles', 'warning', {}, 'clip_off'))
   if (subsOn && mode === 'subtitle_only' && subs.length === 0 && !blind) diagnostics.push(diag('subtitle_delivery_target_unset', 'blocked'))
   if (subsOn && mode !== 'subtitle_only' && subs.length === 0 && !blind && intent.subtitles.state === 'auto' && intent.subtitles.preferredLangs.length === 0) {
     diagnostics.push(diag('subtitle_delivery_target_unset', 'warning', {}, 'subtitles_off'))
@@ -211,7 +207,6 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
     audio: { enabled: auds.length > 0, selectedFormatIds: auds.map((x) => x.formatId), strategy: intent.audio.state === 'auto' ? intent.audio.strategy : 'original_first', useMultistreams: auds.length > 1, audioRankingPreview: [] },
     subtitles: { enabled: subsOn, resolutionMode: !subsOn ? 'disabled' : subs.length ? 'exact_tracks' : 'no_match', selectedTrackIds: subs.map((s) => s.trackId), subLangsArgs: subs.map((s) => s.extractorLangKey), missedLanguagePrefs: [], outputFormat: intent.subtitles.state === 'auto' || intent.subtitles.state === 'explicit' ? intent.subtitles.outputFormat : 'srt', embed: !!embedSubs, keepExternal: intent.subtitles.state === 'auto' || intent.subtitles.state === 'explicit' ? intent.subtitles.keepExternal : false },
     cover: { enabled: coverOn, selectedCandidateId: pickedCover?.candidateId ?? null, candidateUrl: pickedCover?.url ?? null, outputFormat: coverFmt, embed: !!coverEmbed, saveExternal: !!coverExt, fetchSelectedCandidateDirectly: mode === 'cover_only' && !!pickedCover },
-    clip: { enabled: clipOn, startSeconds: intent.clipSection.state === 'explicit' ? intent.clipSection.startSeconds : null, endSeconds: intent.clipSection.state === 'explicit' ? intent.clipSection.endSeconds : null, mode: intent.clipSection.state === 'explicit' ? intent.clipSection.mode : null, downloadSectionsArg: null, forceKeyframesAtCuts: intent.clipSection.state === 'explicit' && intent.clipSection.mode === 'precise', requiresGlobalPreciseSlot: false },
     qualityCheck: { targetNominalTier: tierCap, maxAvailableNominalTier: media?.maxNominalVideoTier ?? null, minAcceptableFloorTier: intent.minAcceptableNominalTier, passedFloor: true, restriction: media?.sabrRestrictedSuspected ? 'sabr_forced' : null },
     cliSpec: {
       skipDownload: mode === 'subtitle_only' || mode === 'cover_only',
@@ -225,15 +220,13 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
       writeSub: subsOn,
       writeAutoSub: intent.subtitles.state === 'auto' && intent.subtitles.sourcePolicy !== 'manual_only',
       subLangs: subs.map((s) => s.extractorLangKey),
-      embedSubs: !!embedSubs && !clipOn,
+      embedSubs: !!embedSubs,
       convertSubs: (intent.subtitles.state === 'auto' || intent.subtitles.state === 'explicit') && intent.subtitles.outputFormat !== 'original' ? intent.subtitles.outputFormat : null,
       writeThumbnail: coverOn,
       convertThumbnails: coverOn ? 'jpg' : null,
-      embedChapters: intent.embedChapters && !clipOn,
+      embedChapters: intent.embedChapters,
       noEmbedMetadata: !intent.embedMetadata,
       noEmbedInfoJson: true,
-      downloadSections: intent.clipSection.state === 'explicit' ? `*${intent.clipSection.startSeconds}-${intent.clipSection.endSeconds}` : null,
-      forceKeyframesAtCuts: intent.clipSection.state === 'explicit' && intent.clipSection.mode === 'precise',
       rateLimitArg: intent.rateLimitKiBps ? `${intent.rateLimitKiBps}K` : null,
     },
     postProcessSteps: [
@@ -248,7 +241,7 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
     receipt: {
       isExecutable: !blocked, requiresFactsBeforeExecution: blind, factsState: blind ? 'deferred_blind_preset' : 'resolved_from_canonical', deliveryMode: mode,
       primaryVideoLabel: video ? `${video.nominalTier}p` : null, primaryAudioLabel: auds[0] ? `${auds[0].audioBitrateKbps}k` : null, resolvedExtension: ext,
-      subtitleCount: subs.length, embedSubtitles: !!embedSubs, saveExternalSubtitles: false, embedCover: !!coverEmbed, saveExternalCover: !!coverExt, isClipEnabled: clipOn,
+      subtitleCount: subs.length, embedSubtitles: !!embedSubs, saveExternalSubtitles: false, embedCover: !!coverEmbed, saveExternalCover: !!coverExt,
       warningsAndBlocks: diagnostics.filter((d) => d.severity !== 'info'),
     },
   }

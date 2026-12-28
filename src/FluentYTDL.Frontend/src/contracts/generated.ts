@@ -49,8 +49,6 @@ export type AudioSelectionStrategy = 'original_first' | 'language_first' | 'orig
 
 export type BlindPlaylistExpandPolicy = 'auto_within_threshold' | 'always_inspect_list' | 'always_enqueue_all';
 
-export type ClipPrecisionMode = 'coarse' | 'precise';
-
 export type ContainerKind = 'auto' | 'mp4' | 'mkv' | 'webm' | 'mov';
 
 export type CoverOutputFormat = 'jpg' | 'png' | 'webp' | 'original';
@@ -121,7 +119,7 @@ export type AccountSourceKind = 'imported' | 'browser';
 
 export type ArtifactKind = 'primary_media' | 'subtitle' | 'thumbnail' | 'partial_temp';
 
-export type TaskPostProcessKind = 'merging' | 'extracting_audio' | 'embedding_subtitles' | 'converting_subtitles' | 'embedding_thumbnail' | 'converting_thumbnail' | 'embedding_metadata' | 'normalizing_audio' | 'clipping_precise' | 'moving_files';
+export type TaskPostProcessKind = 'merging' | 'extracting_audio' | 'embedding_subtitles' | 'converting_subtitles' | 'embedding_thumbnail' | 'converting_thumbnail' | 'embedding_metadata' | 'normalizing_audio' | 'moving_files';
 
 export type TaskStatusKind = 'queued' | 'extracting' | 'downloading' | 'postprocessing' | 'paused' | 'interrupted' | 'attention_needed' | 'completed' | 'failed' | 'cancelled';
 
@@ -204,20 +202,6 @@ export type BoolSettingOverride =
   | {
       readonly state: 'explicit';
       readonly value: boolean;
-    }
-  | {
-      readonly state: 'inherit';
-    };
-
-export type ClipSectionOverride =
-  | {
-      readonly state: 'disabled';
-    }
-  | {
-      readonly state: 'explicit';
-      readonly startSeconds: number;
-      readonly endSeconds: number;
-      readonly mode: ClipPrecisionMode;
     }
   | {
       readonly state: 'inherit';
@@ -1015,16 +999,6 @@ export interface BlindPlaylistExpandSettings {
   readonly hardMaxItems: number;
 }
 
-export interface ClipPlan {
-  readonly enabled: boolean;
-  readonly startSeconds: number | null;
-  readonly endSeconds: number | null;
-  readonly mode: ClipPrecisionMode | null;
-  readonly downloadSectionsArg: string | null;
-  readonly forceKeyframesAtCuts: boolean;
-  readonly requiresGlobalPreciseSlot: boolean;
-}
-
 export interface ContainerResolution {
   readonly requestedContainer: string | null;
   readonly resolvedContainer: string | null;
@@ -1051,7 +1025,6 @@ export interface EffectiveIntent {
   readonly audio: AudioSelectionOverride;
   readonly subtitles: SubtitleSelectionOverride;
   readonly cover: CoverSelectionOverride;
-  readonly clipSection: ClipSectionOverride;
   readonly preferredContainer: ContainerKind;
   readonly audioExtractPreset: AudioExtractPreset;
   readonly outputDirectory: string;
@@ -1079,7 +1052,6 @@ export interface ExecutionPlan {
   readonly audio: AudioPlan;
   readonly subtitles: SubtitlePlan;
   readonly cover: CoverPlan;
-  readonly clip: ClipPlan;
   readonly qualityCheck: QualityCheckResult;
   readonly cliSpec: YtDlpCliSpec;
   readonly postProcessSteps: readonly (PostProcessStepPlan)[];
@@ -1112,7 +1084,6 @@ export interface IntentLayer {
   readonly audio: AudioSelectionOverride;
   readonly subtitles: SubtitleSelectionOverride;
   readonly cover: CoverSelectionOverride;
-  readonly clipSection: ClipSectionOverride;
   readonly preferredContainer: ContainerOverride;
   readonly audioExtract: AudioExtractOverride;
   readonly outputDirectory: StringSettingOverride;
@@ -1144,7 +1115,6 @@ export interface PlanReceipt {
   readonly saveExternalSubtitles: boolean;
   readonly embedCover: boolean;
   readonly saveExternalCover: boolean;
-  readonly isClipEnabled: boolean;
   readonly warningsAndBlocks: readonly (PlanDiagnostic)[];
 }
 
@@ -1227,8 +1197,6 @@ export interface YtDlpCliSpec {
   readonly embedChapters: boolean;
   readonly noEmbedMetadata: boolean;
   readonly noEmbedInfoJson: boolean;
-  readonly downloadSections: string | null;
-  readonly forceKeyframesAtCuts: boolean;
   readonly rateLimitArg: string | null;
 }
 
@@ -1489,9 +1457,6 @@ export interface ToolStatusRecord {
 export const PLAN_DIAGNOSTIC_CODES = [
   'audio_descriptive_fallback_used',
   'audio_multistream_single_language',
-  'clip_disables_subtitles',
-  'clip_end_clamped_to_duration',
-  'clip_range_exceeds_duration',
   'codec_mp4_opus_compat',
   'codec_mp4_vp9_av1_compat',
   'codec_webm_aac_incompatible',
@@ -1507,7 +1472,6 @@ export const PLAN_DIAGNOSTIC_CODES = [
   'explicit_stream_missing',
   'explicit_stream_requires_media',
   'explicit_subtitle_missing',
-  'invalid_clip_range',
   'live_stream_not_supported',
   'no_video_streams_available',
   'quality_below_floor',
@@ -1524,13 +1488,11 @@ export const PLAN_DIAGNOSTIC_CODES = [
 export type PlanDiagnosticCode = (typeof PLAN_DIAGNOSTIC_CODES)[number];
 
 export const PLAN_BLOCKED_REASON_CODES = [
-  'clip_range_exceeds_duration',
   'cover_only_disabled',
   'explicit_cover_missing',
   'explicit_stream_missing',
   'explicit_stream_requires_media',
   'explicit_subtitle_missing',
-  'invalid_clip_range',
   'live_stream_not_supported',
   'no_video_streams_available',
   'quality_below_floor',
@@ -1678,6 +1640,7 @@ export type UrlRejectionCode = (typeof URL_REJECTION_CODES)[number];
 export const TASK_STATUS_DETAIL_CODES = [
   'account_removed',
   'cancelled_by_user',
+  'clip_not_supported',
   'cover_download_failed',
   'degraded',
   'direct_cover_fetch',
@@ -1692,7 +1655,6 @@ export const TASK_STATUS_DETAIL_CODES = [
   'switching_route',
   'unhandled_exception',
   'waiting_auto_retry',
-  'waiting_precise_clip_slot',
 ] as const;
 export type TaskStatusDetailCode = (typeof TASK_STATUS_DETAIL_CODES)[number];
 
@@ -1793,9 +1755,6 @@ export type ToolchainStatusCode = (typeof TOOLCHAIN_STATUS_CODES)[number];
 export const PLAN_DIAGNOSTIC_PARAMETERS: Readonly<Record<string, readonly string[]>> = {
   'audio_descriptive_fallback_used': [],
   'audio_multistream_single_language': [],
-  'clip_disables_subtitles': [],
-  'clip_end_clamped_to_duration': ['duration', 'requestedEnd'],
-  'clip_range_exceeds_duration': ['duration', 'end', 'start'],
   'codec_mp4_opus_compat': ['container'],
   'codec_mp4_vp9_av1_compat': ['codec', 'container'],
   'codec_webm_aac_incompatible': ['container'],
@@ -1811,7 +1770,6 @@ export const PLAN_DIAGNOSTIC_PARAMETERS: Readonly<Record<string, readonly string
   'explicit_stream_missing': ['dimension', 'formatId'],
   'explicit_stream_requires_media': ['dimension'],
   'explicit_subtitle_missing': ['trackId'],
-  'invalid_clip_range': ['end', 'start'],
   'live_stream_not_supported': ['liveState'],
   'no_video_streams_available': [],
   'quality_below_floor': [],

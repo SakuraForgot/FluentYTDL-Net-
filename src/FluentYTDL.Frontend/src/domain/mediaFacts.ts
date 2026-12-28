@@ -171,16 +171,10 @@ export function streamSize(s: { sizeBytes: number | null; videoBitrateKbps?: num
   return durationSeconds && kbps ? (kbps * 1000 * durationSeconds) / 8 : 0
 }
 
-function clipFraction(cfg: MediaConfig, duration: number | null): number {
-  if (!cfg.clip.on || !duration || duration <= 0) return 1
-  return Math.max(0.01, Math.min(1, (cfg.clip.end - cfg.clip.start) / duration))
-}
-
 /** Estimated output size from the resolved plan and the media facts. */
 export function estimatePlanSize(media: CanonicalMedia | null | undefined, plan: ExecutionPlan | null | undefined, cfg: MediaConfig): number {
   if (!media || !plan) return 0
   const dur = media.summary.durationSeconds
-  const frac = clipFraction(cfg, dur)
   switch (cfg.deliver) {
     case 'subs': return Math.max(1, plan.subtitles.selectedTrackIds.length) * 4.2e4
     case 'cover': {
@@ -199,13 +193,13 @@ export function estimatePlanSize(media: CanonicalMedia | null | undefined, plan:
     case 'audio': {
       const a = selectedAudio(media, plan)[0]
       const presetKbps = AUDIO_PRESET_KBPS[cfg.audioFmt]
-      if (presetKbps && dur) return ((presetKbps * 1000) / 8) * dur * frac
-      return (a ? streamSize(a, dur) : 0) * frac
+      if (presetKbps && dur) return ((presetKbps * 1000) / 8) * dur
+      return a ? streamSize(a, dur) : 0
     }
     default: {
       const v = selectedVideo(media, plan)
       const auds = cfg.deliver === 'video' ? selectedAudio(media, plan) : []
-      return ((v ? streamSize(v, dur) : 0) + auds.reduce((s, a) => s + streamSize(a, dur), 0)) * frac
+      return (v ? streamSize(v, dur) : 0) + auds.reduce((s, a) => s + streamSize(a, dur), 0)
     }
   }
 }

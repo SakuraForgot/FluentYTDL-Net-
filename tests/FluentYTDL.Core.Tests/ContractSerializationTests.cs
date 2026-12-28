@@ -92,7 +92,6 @@ public sealed class ContractSerializationTests
                 Embed: true,
                 KeepExternal: false),
             Cover = new CoverSelectionAuto(CoverOutputFormat.Jpg, Embed: true, SaveExternal: false),
-            ClipSection = new ClipSectionExplicit(12.5, 42.0, ClipPrecisionMode.Precise),
             PreferredContainer = new ContainerExplicit(ContainerKind.Mkv),
             AudioExtract = new AudioExtractExplicit(AudioExtractPreset.Mp3320),
             OutputDirectory = new StringSettingExplicit(@"C:\Out"),
@@ -121,8 +120,6 @@ public sealed class ContractSerializationTests
         ExtractSingleRequest? roundtrippedExtract = extractDoc.RootElement.Deserialize(AppJsonContext.Default.ExtractSingleRequest);
         Assert.NotNull(roundtrippedExtract);
         Assert.IsType<AudioSelectionAuto>(roundtrippedExtract!.PresetOverride!.Audio);
-        ClipSectionExplicit roundtrippedClip = Assert.IsType<ClipSectionExplicit>(roundtrippedExtract.PresetOverride.ClipSection);
-        Assert.Equal(42.0, roundtrippedClip.EndSeconds);
 
         ResolvePlanRequest resolveReq = new(
             Media: null,

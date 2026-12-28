@@ -11,7 +11,7 @@ import {
 import { useI18n } from '@/i18n'
 import { presentBlockedReason } from '@/presentation/diagnostics'
 import { audioCodecLabel, enumLabel, languageName, roleLabel } from '@/presentation/enums'
-import { formatApproxBytes, formatClock } from '@/presentation/format'
+import { formatApproxBytes } from '@/presentation/format'
 import { useAppStore } from '@/stores/useAppStore'
 import { useSkinStore } from '@/stores/useSkinStore'
 import {
@@ -93,11 +93,8 @@ export function DownloadSummaryCard({
       compactParts.push(kbps ? `${codec} ${kbps}` : codec)
     }
     const subCount = plan?.subtitles.selectedTrackIds.length ?? 0
-    if (config.subsOn && subCount > 0 && !config.clip.on) {
+    if (config.subsOn && subCount > 0) {
       compactParts.push(t('receipt.extraSubtitles', { count: subCount }))
-    }
-    if (config.clip.on && config.clip.end > config.clip.start) {
-      compactParts.push(`${formatClock(config.clip.start)}–${formatClock(config.clip.end)}`)
     }
   } else if (config.deliver === 'audio') {
     const a = selectedAudio(media, plan)[0]

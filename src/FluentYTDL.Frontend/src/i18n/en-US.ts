@@ -367,20 +367,6 @@ const enUS = {
     },
     meta: { pill: 'Metadata', title: 'Embed metadata' },
     chapters: { pill: 'Chapters', title: 'Keep chapters' },
-    clip: {
-      pill: 'Clip',
-      title: 'Download a clip',
-      fullVideo: 'Full video',
-      startAria: 'Clip start',
-      endAria: 'Clip end',
-      startTimeAria: 'Start time',
-      endTimeAria: 'End time',
-      to: 'to',
-      durationTotal: '{duration} total',
-      precise: 'Frame-accurate cut',
-      preciseDesc: 'Requires re-encoding and takes longer',
-      configureAria: 'Toggle clip range options',
-    },
     container: {
       pill: 'Format',
       title: 'File format',
@@ -425,7 +411,6 @@ const enUS = {
     rowImage: 'Image',
     rowSubtitles: 'Subtitles',
     rowExtra: 'Extras',
-    rowClip: 'Clip',
     noSound: 'No sound',
     videoAutoSpec: 'Matched automatically from available streams',
     audioAutoSpec: 'Matched automatically by language and quality',
@@ -510,7 +495,6 @@ const enUS = {
       download: 'Download',
       merge: 'Merge',
       audio: 'Process audio',
-      clip: 'Trim',
       embed: 'Cover & info',
       save: 'Save',
     },
@@ -1075,7 +1059,6 @@ const enUS = {
     FileSizeKind: { exact: 'Exact size', estimated: 'Estimated size', unknown: 'Unknown size' },
     LiveBroadcastState: { not_live: 'On-demand', is_live: 'Live now', is_upcoming: 'Upcoming', was_live: 'Stream replay', post_live: 'Processing replay' },
     ThumbnailProbeState: { unprobed: 'Unchecked', available: 'Available', placeholder_too_small: 'Placeholder image', not_found: 'Not found', probe_failed: 'Unavailable' },
-    ClipPrecisionMode: { coarse: 'Fast cut', precise: 'Frame-accurate' },
     ListExpandDecision: { enqueue: 'Download now', confirm: 'Ask first', pick: 'Open the list to pick' },
     BlindPlaylistExpandPolicy: { auto_within_threshold: 'Download directly up to 50 items', always_inspect_list: 'Always let me pick from the list', always_enqueue_all: 'Always download all items' },
     PlanDiagnosticSeverity: { info: 'Note', warning: 'Warning', restricted: 'Limited', blocked: 'Blocked' },
@@ -1162,7 +1145,6 @@ const enUS = {
       converting_thumbnail: 'Converting thumbnail…',
       embedding_metadata: 'Writing metadata…',
       normalizing_audio: 'Evening out the volume…',
-      clipping_precise: 'Trimming clip accurately…',
       moving_files: 'Finalizing output files…',
     },
     TaskLifecycleState: {
@@ -1205,17 +1187,9 @@ const enUS = {
       title: 'Selected audio tracks share the same language',
       body: 'Saving multiple tracks in the same language increases file size.',
     },
-    clip_disables_subtitles: {
-      title: 'Subtitles are skipped when downloading a clip',
-      body: 'Switch to the full video if you want subtitles included.',
-    },
-    clip_end_clamped_to_duration: {
-      title: 'Clip end adjusted to video duration',
-      body: 'The requested end exceeded the video length ({duration} s) and was clamped.',
-    },
-    clip_range_exceeds_duration: {
-      title: 'Clip range exceeds video length',
-      body: 'The chosen range ({start}–{end} s) goes beyond the video duration.',
+    clip_not_supported: {
+      title: 'Downloading only a part is no longer available',
+      body: 'This task was made for a part of the video and will not run again. Add the link again to download the whole video.',
     },
     codec_mp4_opus_compat: {
       title: 'MP4 compatibility notice for Opus audio',
@@ -1276,10 +1250,6 @@ const enUS = {
     explicit_subtitle_missing: {
       title: 'Selected subtitle track is unavailable',
       body: 'This video no longer offers that track. Choose another language.',
-    },
-    invalid_clip_range: {
-      title: 'Invalid clip time range',
-      body: 'Start time must be earlier than end time.',
     },
     live_stream_not_supported: {
       title: 'Active live streams cannot be downloaded yet',
@@ -1591,7 +1561,6 @@ const enUS = {
     switch_container_mkv: 'Switch format to MKV',
     subtitles_external: 'Save subtitle files instead',
     container_auto: 'Use Auto format',
-    clip_off: 'Download full video',
     audio_original: 'Use original format',
     subtitles_off: 'Turn off subtitles',
   },
@@ -1635,6 +1604,7 @@ const enUS = {
 
   taskDetail: {
     cancelled_by_user: 'Cancelled',
+    clip_not_supported: 'Downloading only a part is no longer available. Add the link again if you need it',
     cover_download_failed: 'Could not download thumbnail image',
     degraded: 'Downloaded with adjusted settings',
     direct_cover_fetch: 'Downloaded high-resolution thumbnail directly',
@@ -1650,7 +1620,6 @@ const enUS = {
     switching_route: 'Trying the other identity',
     unhandled_exception: 'Unexpected error',
     waiting_auto_retry: 'Network problem, trying again shortly',
-    waiting_precise_clip_slot: 'Waiting for frame-accurate clip slot',
   },
 
   postWarn: {

@@ -196,7 +196,7 @@ export function taskStreamViews(task: TaskRecord): TaskStreamView[] {
   }))
 }
 
-type TaskStepKey = 'download' | 'merge' | 'audio' | 'clip' | 'embed' | 'save'
+type TaskStepKey = 'download' | 'merge' | 'audio' | 'embed' | 'save'
 
 export interface TaskStepView {
   key: TaskStepKey
@@ -208,7 +208,6 @@ const STEP_OF_POST_PROCESS: Record<TaskPostProcessKind, TaskStepKey> = {
   merging: 'merge',
   extracting_audio: 'audio',
   normalizing_audio: 'audio',
-  clipping_precise: 'clip',
   embedding_subtitles: 'embed',
   converting_subtitles: 'embed',
   embedding_thumbnail: 'embed',
@@ -231,7 +230,6 @@ function planSteps(planJson: string | null): readonly TaskStepKey[] {
       steps = ['download']
       if (has('merge_mux')) steps.push('merge')
       if (plan.cliSpec?.extractAudio || has('loudnorm_r128')) steps.push('audio')
-      if (plan.clip?.enabled && plan.clip.mode === 'precise') steps.push('clip')
       if (has('embed_cover_and_metadata') || has('embed_chapters') || plan.subtitles?.embed) steps.push('embed')
       steps.push('save')
     }
@@ -372,6 +370,16 @@ export function presentTaskStatus(task: TaskRecord, queuePosition = 0): string {
 /** Put aside because YouTube holds back a better picture; the user may take the available one. */
 export function isShelvedForQuality(task: TaskRecord): boolean {
   return task.status === 'attention_needed' && task.statusDetailCode === 'quality_restricted'
+}
+
+/** Made when a part of a video could be downloaded; the backend (OldClipTask.cs) decides that it must not run again. */
+export function isOldClipTask(task: TaskRecord): boolean {
+  try {
+    const intent = JSON.parse(task.effectiveIntentJson) as { clipSection?: { state?: string } | null } | null
+    return intent?.clipSection?.state === 'explicit'
+  } catch {
+    return false
+  }
 }
 
 export function presentStatusDetail(code: string | null | undefined): string | null {

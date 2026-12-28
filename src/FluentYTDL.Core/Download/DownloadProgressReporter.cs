@@ -11,7 +11,6 @@ internal sealed class DownloadProgressReporter(
     ActiveTaskExecution exec,
     StreamDownloadTracker tracker,
     TaskStateWriter state,
-    double? expectedClipSec,
     CancellationToken ct)
 {
     private long _lastEmitTicks;
@@ -26,7 +25,7 @@ internal sealed class DownloadProgressReporter(
             return;
         }
 
-        DownloadProgressUpdate? prog = DownloadCommandBuilder.TryParseProgressLine(line, expectedClipSec);
+        DownloadProgressUpdate? prog = DownloadCommandBuilder.TryParseProgressLine(line);
         if (prog is not null)
         {
             TaskRecord? emitSnapshot = null;
@@ -84,33 +83,6 @@ internal sealed class DownloadProgressReporter(
 
                     long nowTicks = Stopwatch.GetTimestamp();
                     if (forceEmit || (nowTicks - _lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
-                    {
-                        _lastEmitTicks = nowTicks;
-                        emitSnapshot = exec.CurrentRecord;
-                    }
-                }
-            }
-            else if (string.Equals(prog.Stage, "clipping", StringComparison.Ordinal))
-            {
-                double nextRatio = tracker.UpdateClipping(prog.Ratio);
-                lock (exec.StateLock)
-                {
-                    if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence || ct.IsCancellationRequested)
-                    {
-                        return;
-                    }
-
-                    exec.CurrentRecord = exec.CurrentRecord with
-                    {
-                        Status = TaskStatusKind.Downloading,
-                        ActivePostProcessKind = null,
-                        SpeedBytesPerSec = null,
-                        EtaSeconds = null,
-                        ProgressRatio = nextRatio,
-                        UpdatedAtMs = TaskStateWriter.NowMs(),
-                    };
-                    long nowTicks = Stopwatch.GetTimestamp();
-                    if ((nowTicks - _lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= 150.0)
                     {
                         _lastEmitTicks = nowTicks;
                         emitSnapshot = exec.CurrentRecord;

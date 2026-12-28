@@ -25,7 +25,7 @@ namespace FluentYTDL.Core.Download;
 
 /// <summary>
 /// Manages queued download execution, blind-preset pre-download resolution & quality-floor checking,
-/// global single-slot <c>precise</c> clipping mutex, process pause/resume/cancel,
+/// process pause/resume/cancel,
 /// same-volume <see cref="StagingTransaction"/> + <see cref="PostProcessor"/> delivery, and WAL persistence.
 /// </summary>
 public sealed class DownloadEngine : IAsyncDisposable
@@ -45,7 +45,6 @@ public sealed class DownloadEngine : IAsyncDisposable
     private readonly QualityShelf _shelf;
 
     private readonly DynamicConcurrencyLimiter _concurrencyLimiter;
-    private readonly SemaphoreSlim _preciseClipMutex = new(1, 1);
     private readonly Lock _lifecycleLock = new();
     private readonly Dictionary<string, QueuedDownloadWork> _pendingQueue = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, ActiveTaskExecution> _activeTasks = new(StringComparer.Ordinal);
@@ -524,6 +523,12 @@ public sealed class DownloadEngine : IAsyncDisposable
             return (false, null, "Task not found");
         }
 
+        if (OldClipTask.Refuse(dbTask) is { } refused)
+        {
+            await _state.PersistAsync(refused, ct).ConfigureAwait(false);
+            return (false, refused, refused.StatusDetailCode);
+        }
+
         return await RequeueExistingTaskAsync(
             dbTask,
             resetProgress: false,
@@ -544,6 +549,12 @@ public sealed class DownloadEngine : IAsyncDisposable
         if (dbTask is null)
         {
             return (false, null, "Task not found");
+        }
+
+        if (OldClipTask.Refuse(dbTask) is { } refused)
+        {
+            await _state.PersistAsync(refused, ct).ConfigureAwait(false);
+            return (false, refused, refused.StatusDetailCode);
         }
 
         string? outputDir = TryDeserializeOutputDirectory(dbTask.EffectiveIntentJson);
@@ -1057,236 +1068,217 @@ public sealed class DownloadEngine : IAsyncDisposable
 
         (work, ExecutionPlan plan, CanonicalMedia? media, ResolvedExecutionAuth authState) = prepared;
 
-        // Acquire global single-slot lock if frame-accurate precise clip re-encoding is needed.
-        bool holdingPreciseSlot = false;
-        if (plan.Clip.RequiresGlobalPreciseSlot)
-        {
-            await _state.PersistAsync(exec, TaskStatusKind.Queued, "waiting_precise_clip_slot").ConfigureAwait(false);
-            await _preciseClipMutex.WaitAsync(ct).ConfigureAwait(false);
-            holdingPreciseSlot = true;
-        }
-
         double resumeRatio = work.IsResume ? work.InitialRecord.ProgressRatio : 0.0;
         var tracker = new StreamDownloadTracker(plan, media, initialProgressRatio: resumeRatio);
 
-        try
+        _observability.Log(TraceLogLevel.Info, "download.disk_space", DiskSpace.Describe(work.Intent.OutputDirectory), taskId: work.InitialRecord.Id, runId: runId);
+        StagingTransaction staging = StagingTransaction.OpenOrCreate(work.InitialRecord.Id, work.Intent.OutputDirectory, reuseExisting: work.IsResume);
+        lock (exec.StateLock)
         {
-            _observability.Log(TraceLogLevel.Info, "download.disk_space", DiskSpace.Describe(work.Intent.OutputDirectory), taskId: work.InitialRecord.Id, runId: runId);
-            StagingTransaction staging = StagingTransaction.OpenOrCreate(work.InitialRecord.Id, work.Intent.OutputDirectory, reuseExisting: work.IsResume);
-            lock (exec.StateLock)
+            exec.Staging = staging;
+            exec.Tracker = tracker;
+            exec.OutputDirectory = work.Intent.OutputDirectory;
+            if (!exec.UserRequestedPause && !exec.IsCancelledByUser && !exec.SuppressPersistence)
             {
-                exec.Staging = staging;
-                exec.Tracker = tracker;
-                exec.OutputDirectory = work.Intent.OutputDirectory;
-                if (!exec.UserRequestedPause && !exec.IsCancelledByUser && !exec.SuppressPersistence)
+                exec.CurrentRecord = exec.CurrentRecord with
                 {
-                    exec.CurrentRecord = exec.CurrentRecord with
-                    {
-                        ActiveStreamKind = tracker.InitialStreamKind,
-                        ActiveStreamIndex = tracker.InitialStreamIndex,
-                        ActiveStreamTotal = tracker.InitialStreamTotal,
-                        Streams = tracker.SnapshotStreams(),
-                        ActivePostProcessKind = null,
-                    };
-                }
+                    ActiveStreamKind = tracker.InitialStreamKind,
+                    ActiveStreamIndex = tracker.InitialStreamIndex,
+                    ActiveStreamTotal = tracker.InitialStreamTotal,
+                    Streams = tracker.SnapshotStreams(),
+                    ActivePostProcessKind = null,
+                };
             }
+        }
 
-            await _state.PersistAsync(exec, TaskStatusKind.Downloading, null).ConfigureAwait(false);
+        await _state.PersistAsync(exec, TaskStatusKind.Downloading, null).ConfigureAwait(false);
 
-            IReadOnlyList<StagedArtifactCandidate> candidates = [];
-            bool partsSkipped = false;
-            if (plan.DeliveryMode == DeliveryMode.CoverOnly && plan.Cover.FetchSelectedCandidateDirectly)
-            {
-                lock (exec.StateLock)
-                {
-                    exec.CurrentRecord = exec.CurrentRecord with
-                    {
-                        ProgressRatio = tracker.EnterFinalAppPostProcess(),
-                        ActivePostProcessKind = TaskPostProcessKind.MovingFiles,
-                    };
-                }
-
-                await _state.PersistAsync(exec, TaskStatusKind.PostProcessing, "direct_cover_fetch").ConfigureAwait(false);
-            }
-            else
-            {
-                YtDlpDownloadResult run = await _ytDlpRun.RunAsync(
-                    work,
-                    exec,
-                    attempts,
-                    plan,
-                    settings,
-                    staging,
-                    tracker,
-                    Sessions,
-                    DownloadRunnerOverride,
-                    runId,
-                    ct).ConfigureAwait(false);
-                if (run.Outcome == YtDlpDownloadOutcome.Cancelled)
-                {
-                    await HandleCancellationOrPauseAsync(exec, staging, shutdownToken).ConfigureAwait(false);
-                    return null;
-                }
-
-                if (run.Outcome == YtDlpDownloadOutcome.SwitchRoute)
-                {
-                    Routes.LogSwitch(attempts, runId);
-                    return TaskRetry.StartOver(work, exec, attempts);
-                }
-
-                if (run.Failure is not null)
-                {
-                    throw run.Failure;
-                }
-
-                candidates = run.Candidates;
-                partsSkipped = run.PartsSkipped;
-                authState = run.Auth;
-            }
-
-            lock (exec.StateLock)
-            {
-                if (!exec.UserRequestedPause && !exec.IsCancelledByUser && !exec.SuppressPersistence)
-                {
-                    exec.CurrentRecord = exec.CurrentRecord with
-                    {
-                        ProgressRatio = tracker.EnterFinalAppPostProcess(),
-                        ActiveStreamKind = null,
-                        ActiveStreamIndex = null,
-                        ActiveStreamTotal = null,
-                        ActivePostProcessKind = tracker.ResolveFinalPostProcessKind(exec.CurrentRecord.ActivePostProcessKind),
-                    };
-                }
-            }
-
-            await _state.PersistAsync(exec, TaskStatusKind.PostProcessing, null).ConfigureAwait(false);
-            MediaMetadataPayload metaPayload = DescribeMedia(media);
-            MediaMetadataPayload DescribeMedia(CanonicalMedia? known) => MediaMetadataPayload.From(
-                known,
-                work.Target.NormalizedUrl,
-                work.Target.VideoId,
-                audioOnly: plan.DeliveryMode == DeliveryMode.AudioOnly,
-                writeTags: work.Intent.EmbedMetadata,
-                omitted: settings.OmittedMetadata);
-
-            void ShowPostProcessStep(TaskPostProcessKind step)
-            {
-                TaskRecord shown;
-                lock (exec.StateLock)
-                {
-                    if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence
-                        || exec.CurrentRecord.Status != TaskStatusKind.PostProcessing
-                        || exec.CurrentRecord.ActivePostProcessKind == step)
-                    {
-                        return;
-                    }
-
-                    exec.CurrentRecord = exec.CurrentRecord with { ActivePostProcessKind = step, UpdatedAtMs = TaskStateWriter.NowMs() };
-                    shown = exec.CurrentRecord;
-                }
-
-                _state.Notify(shown);
-            }
-
-            PostProcessOutcome postOutcome = await _postProcessor.ExecuteAsync(
-                plan,
-                staging,
-                candidates,
-                metaPayload,
-                ct,
-                fallbackThumbnails: media?.Thumbnails,
-                filenameTemplate: work.Intent.FilenameTemplate,
-                allowCandidateFallback: work.Intent.Cover is CoverSelectionAuto,
-                onStep: ShowPostProcessStep,
-                facts: new DownloadFacts(
-                    partsSkipped,
-                    ExpectedSeconds: plan.Clip.Enabled || settings.CustomDownloadArgs.Length > 0 ? null : media?.Summary.DurationSeconds)).ConfigureAwait(false);
-
-            if (plan.DeliveryMode == DeliveryMode.CoverOnly && postOutcome.FinalCandidates.Count == 0 && work.Media is not null)
-            {
-                _observability.Log(
-                    TraceLogLevel.Warning,
-                    "download.cover_retry",
-                    $"Task {work.InitialRecord.Id}: direct cover fetch returned 0 valid artifacts; re-extracting media with bypassCache=true.",
-                    taskId: work.InitialRecord.Id,
-                    runId: runId);
-
-                CanonicalMedia freshMedia = await _extractor.ExtractSingleAsync(
-                    work.Target,
-                    bypassCache: true,
-                    flowId: runId,
-                    forceGuestMode: work.Intent.ForceGuestMode,
-                    accountProfileId: work.Intent.AccountProfileId,
-                    core: DownloadRoutePolicy.ChooseCore(work.Intent, settings, authState.IsEffectiveGuest),
-                    ct: ct).ConfigureAwait(false);
-                ExecutionPlan freshPlan = _planPreparer.ResolvePlan(work, freshMedia, settings, authState);
-                if (freshPlan.IsExecutable && freshPlan.Cover.FetchSelectedCandidateDirectly)
-                {
-                    postOutcome = await _postProcessor.ExecuteAsync(
-                        freshPlan,
-                        staging,
-                        [],
-                        DescribeMedia(freshMedia),
-                        ct,
-                        fallbackThumbnails: freshMedia.Thumbnails,
-                        filenameTemplate: work.Intent.FilenameTemplate,
-                        allowCandidateFallback: work.Intent.Cover is CoverSelectionAuto).ConfigureAwait(false);
-                }
-            }
-
-            if (plan.DeliveryMode == DeliveryMode.CoverOnly && postOutcome.FinalCandidates.Count == 0)
-            {
-                string reason = postOutcome.Warnings.FirstOrDefault() ?? "cover_download_failed";
-                _observability.Log(
-                    TraceLogLevel.Error,
-                    "download.cover_failed",
-                    reason,
-                    taskId: work.InitialRecord.Id,
-                    runId: runId);
-                await _state.PersistAsync(exec, TaskStatusKind.Failed, "cover_download_failed").ConfigureAwait(false);
-                return null;
-            }
-
-            ShowPostProcessStep(TaskPostProcessKind.MovingFiles);
-            IReadOnlyList<ArtifactManifestEntry> committed = staging.Commit(postOutcome.FinalCandidates);
-            if (postOutcome.Warnings.Count > 0)
-            {
-                _observability.Log(
-                    TraceLogLevel.Warning,
-                    "download.degraded",
-                    string.Join("; ", postOutcome.Warnings),
-                    taskId: work.InitialRecord.Id,
-                    runId: runId);
-            }
-            string? detailCode = postOutcome.Warnings.Count > 0 ? $"degraded:{postOutcome.Warnings[0]}" : null;
+        IReadOnlyList<StagedArtifactCandidate> candidates = [];
+        bool partsSkipped = false;
+        if (plan.DeliveryMode == DeliveryMode.CoverOnly && plan.Cover.FetchSelectedCandidateDirectly)
+        {
             lock (exec.StateLock)
             {
                 exec.CurrentRecord = exec.CurrentRecord with
                 {
-                    ProgressRatio = 1.0,
-                    SpeedBytesPerSec = null,
-                    EtaSeconds = 0,
-                    ActiveStreamKind = null,
-                    ActiveStreamIndex = null,
-                    ActiveStreamTotal = null,
-                    ActivePostProcessKind = null,
-                    CompletedAtMs = TaskStateWriter.NowMs(),
-                    Artifacts = committed,
-                    Streams = null,
+                    ProgressRatio = tracker.EnterFinalAppPostProcess(),
+                    ActivePostProcessKind = TaskPostProcessKind.MovingFiles,
                 };
             }
 
-            await _state.PersistAsync(exec, TaskStatusKind.Completed, detailCode, forcePersist: true).ConfigureAwait(false);
-            await Routes.RememberAsync(work.Target, attempts, work.Intent.AccountProfileId, ct).ConfigureAwait(false);
-            return null;
+            await _state.PersistAsync(exec, TaskStatusKind.PostProcessing, "direct_cover_fetch").ConfigureAwait(false);
         }
-        finally
+        else
         {
-            if (holdingPreciseSlot)
+            YtDlpDownloadResult run = await _ytDlpRun.RunAsync(
+                work,
+                exec,
+                attempts,
+                plan,
+                settings,
+                staging,
+                tracker,
+                Sessions,
+                DownloadRunnerOverride,
+                runId,
+                ct).ConfigureAwait(false);
+            if (run.Outcome == YtDlpDownloadOutcome.Cancelled)
             {
-                _preciseClipMutex.Release();
+                await HandleCancellationOrPauseAsync(exec, staging, shutdownToken).ConfigureAwait(false);
+                return null;
+            }
+
+            if (run.Outcome == YtDlpDownloadOutcome.SwitchRoute)
+            {
+                Routes.LogSwitch(attempts, runId);
+                return TaskRetry.StartOver(work, exec, attempts);
+            }
+
+            if (run.Failure is not null)
+            {
+                throw run.Failure;
+            }
+
+            candidates = run.Candidates;
+            partsSkipped = run.PartsSkipped;
+            authState = run.Auth;
+        }
+
+        lock (exec.StateLock)
+        {
+            if (!exec.UserRequestedPause && !exec.IsCancelledByUser && !exec.SuppressPersistence)
+            {
+                exec.CurrentRecord = exec.CurrentRecord with
+                {
+                    ProgressRatio = tracker.EnterFinalAppPostProcess(),
+                    ActiveStreamKind = null,
+                    ActiveStreamIndex = null,
+                    ActiveStreamTotal = null,
+                    ActivePostProcessKind = tracker.ResolveFinalPostProcessKind(exec.CurrentRecord.ActivePostProcessKind),
+                };
             }
         }
+
+        await _state.PersistAsync(exec, TaskStatusKind.PostProcessing, null).ConfigureAwait(false);
+        MediaMetadataPayload metaPayload = DescribeMedia(media);
+        MediaMetadataPayload DescribeMedia(CanonicalMedia? known) => MediaMetadataPayload.From(
+            known,
+            work.Target.NormalizedUrl,
+            work.Target.VideoId,
+            audioOnly: plan.DeliveryMode == DeliveryMode.AudioOnly,
+            writeTags: work.Intent.EmbedMetadata,
+            omitted: settings.OmittedMetadata);
+
+        void ShowPostProcessStep(TaskPostProcessKind step)
+        {
+            TaskRecord shown;
+            lock (exec.StateLock)
+            {
+                if (exec.IsSuspended || exec.UserRequestedPause || exec.IsCancelledByUser || exec.SuppressPersistence
+                    || exec.CurrentRecord.Status != TaskStatusKind.PostProcessing
+                    || exec.CurrentRecord.ActivePostProcessKind == step)
+                {
+                    return;
+                }
+
+                exec.CurrentRecord = exec.CurrentRecord with { ActivePostProcessKind = step, UpdatedAtMs = TaskStateWriter.NowMs() };
+                shown = exec.CurrentRecord;
+            }
+
+            _state.Notify(shown);
+        }
+
+        PostProcessOutcome postOutcome = await _postProcessor.ExecuteAsync(
+            plan,
+            staging,
+            candidates,
+            metaPayload,
+            ct,
+            fallbackThumbnails: media?.Thumbnails,
+            filenameTemplate: work.Intent.FilenameTemplate,
+            allowCandidateFallback: work.Intent.Cover is CoverSelectionAuto,
+            onStep: ShowPostProcessStep,
+            facts: new DownloadFacts(
+                partsSkipped,
+                ExpectedSeconds: settings.CustomDownloadArgs.Length > 0 ? null : media?.Summary.DurationSeconds)).ConfigureAwait(false);
+
+        if (plan.DeliveryMode == DeliveryMode.CoverOnly && postOutcome.FinalCandidates.Count == 0 && work.Media is not null)
+        {
+            _observability.Log(
+                TraceLogLevel.Warning,
+                "download.cover_retry",
+                $"Task {work.InitialRecord.Id}: direct cover fetch returned 0 valid artifacts; re-extracting media with bypassCache=true.",
+                taskId: work.InitialRecord.Id,
+                runId: runId);
+
+            CanonicalMedia freshMedia = await _extractor.ExtractSingleAsync(
+                work.Target,
+                bypassCache: true,
+                flowId: runId,
+                forceGuestMode: work.Intent.ForceGuestMode,
+                accountProfileId: work.Intent.AccountProfileId,
+                core: DownloadRoutePolicy.ChooseCore(work.Intent, settings, authState.IsEffectiveGuest),
+                ct: ct).ConfigureAwait(false);
+            ExecutionPlan freshPlan = _planPreparer.ResolvePlan(work, freshMedia, settings, authState);
+            if (freshPlan.IsExecutable && freshPlan.Cover.FetchSelectedCandidateDirectly)
+            {
+                postOutcome = await _postProcessor.ExecuteAsync(
+                    freshPlan,
+                    staging,
+                    [],
+                    DescribeMedia(freshMedia),
+                    ct,
+                    fallbackThumbnails: freshMedia.Thumbnails,
+                    filenameTemplate: work.Intent.FilenameTemplate,
+                    allowCandidateFallback: work.Intent.Cover is CoverSelectionAuto).ConfigureAwait(false);
+            }
+        }
+
+        if (plan.DeliveryMode == DeliveryMode.CoverOnly && postOutcome.FinalCandidates.Count == 0)
+        {
+            string reason = postOutcome.Warnings.FirstOrDefault() ?? "cover_download_failed";
+            _observability.Log(
+                TraceLogLevel.Error,
+                "download.cover_failed",
+                reason,
+                taskId: work.InitialRecord.Id,
+                runId: runId);
+            await _state.PersistAsync(exec, TaskStatusKind.Failed, "cover_download_failed").ConfigureAwait(false);
+            return null;
+        }
+
+        ShowPostProcessStep(TaskPostProcessKind.MovingFiles);
+        IReadOnlyList<ArtifactManifestEntry> committed = staging.Commit(postOutcome.FinalCandidates);
+        if (postOutcome.Warnings.Count > 0)
+        {
+            _observability.Log(
+                TraceLogLevel.Warning,
+                "download.degraded",
+                string.Join("; ", postOutcome.Warnings),
+                taskId: work.InitialRecord.Id,
+                runId: runId);
+        }
+        string? detailCode = postOutcome.Warnings.Count > 0 ? $"degraded:{postOutcome.Warnings[0]}" : null;
+        lock (exec.StateLock)
+        {
+            exec.CurrentRecord = exec.CurrentRecord with
+            {
+                ProgressRatio = 1.0,
+                SpeedBytesPerSec = null,
+                EtaSeconds = 0,
+                ActiveStreamKind = null,
+                ActiveStreamIndex = null,
+                ActiveStreamTotal = null,
+                ActivePostProcessKind = null,
+                CompletedAtMs = TaskStateWriter.NowMs(),
+                Artifacts = committed,
+                Streams = null,
+            };
+        }
+
+        await _state.PersistAsync(exec, TaskStatusKind.Completed, detailCode, forcePersist: true).ConfigureAwait(false);
+        await Routes.RememberAsync(work.Target, attempts, work.Intent.AccountProfileId, ct).ConfigureAwait(false);
+        return null;
     }
 
     private async Task HandleCancellationOrPauseAsync(
@@ -1410,7 +1402,6 @@ public sealed class DownloadEngine : IAsyncDisposable
 
         _shutdownCts.Dispose();
         _concurrencyLimiter.Dispose();
-        _preciseClipMutex.Dispose();
     }
 
     private sealed class DynamicConcurrencyLimiter(int maxConcurrent) : IDisposable
@@ -1595,7 +1586,6 @@ public sealed class StreamDownloadTracker
     private readonly HashSet<string> _finishedAudioKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly DeliveryMode _deliveryMode;
     private readonly bool _extractAudio;
-    private readonly bool _isPreciseClip;
     private readonly bool _appWritesAfterDownload;
     private readonly Lock _telemetryLock = new();
     private double _maxRatio;
@@ -1615,7 +1605,6 @@ public sealed class StreamDownloadTracker
         _media = media;
         _deliveryMode = plan.DeliveryMode;
         _extractAudio = plan.CliSpec.ExtractAudio;
-        _isPreciseClip = plan.Clip is { Enabled: true, Mode: ClipPrecisionMode.Precise };
         _appWritesAfterDownload = plan.PostProcessSteps.Any(p => p.Owner
             is ActionOwner.AppFfmpegLoudnorm or ActionOwner.AppAtomicParsley or ActionOwner.AppFfmpegMetadata or ActionOwner.AppAtlNet);
         _videoFormatId = plan.Video.SelectedFormatId;
@@ -1659,14 +1648,12 @@ public sealed class StreamDownloadTracker
 
         if (_deliveryMode is not (DeliveryMode.SubtitleOnly or DeliveryMode.CoverOnly))
         {
-            // A clip downloads only part of each stream, so the listed full sizes do not apply.
-            bool sizesApply = !plan.Clip.Enabled;
             if (_hasVideo)
             {
                 _books.Add(new StreamBook(
                     _videoHasBundledAudio ? TaskStreamKind.Muxed : TaskStreamKind.Video,
                     1,
-                    sizesApply ? selectedVideo?.SizeBytes : null,
+                    selectedVideo?.SizeBytes,
                     selectedVideo?.SizeKind == FileSizeKind.Exact));
             }
 
@@ -1681,7 +1668,7 @@ public sealed class StreamDownloadTracker
                     _books.Add(new StreamBook(
                         TaskStreamKind.Audio,
                         i + 1,
-                        sizesApply ? fact?.SizeBytes : null,
+                        fact?.SizeBytes,
                         fact?.SizeKind == FileSizeKind.Exact));
                 }
             }
@@ -2207,14 +2194,6 @@ public sealed class StreamDownloadTracker
             GlobalRatio: ratio);
     }
 
-    public double UpdateClipping(double clipRatio)
-    {
-        double clamped = Math.Clamp(clipRatio, 0.0, 1.0);
-        double mapped = clamped * PostProcessCeiling;
-        _maxRatio = Math.Max(_maxRatio, mapped);
-        return _maxRatio;
-    }
-
     public double EnterPostProcessStep()
     {
         double start = Math.Max(PostProcessCeiling, _maxRatio);
@@ -2235,8 +2214,7 @@ public sealed class StreamDownloadTracker
     }
 
     public TaskPostProcessKind FallbackPostProcessKind() =>
-        _isPreciseClip ? TaskPostProcessKind.ClippingPrecise
-        : _deliveryMode == DeliveryMode.AudioOnly && _extractAudio ? TaskPostProcessKind.ExtractingAudio
+        _deliveryMode == DeliveryMode.AudioOnly && _extractAudio ? TaskPostProcessKind.ExtractingAudio
         : _hasSplitAudio ? TaskPostProcessKind.Merging
         : TaskPostProcessKind.MovingFiles;
 
@@ -2250,8 +2228,7 @@ public sealed class StreamDownloadTracker
             : reported;
 
     public TaskPostProcessKind ResolveFinalPostProcessKind(TaskPostProcessKind? current) =>
-        _isPreciseClip ? TaskPostProcessKind.ClippingPrecise
-        : current ?? TaskPostProcessKind.MovingFiles;
+        current ?? TaskPostProcessKind.MovingFiles;
 
     private bool CheckPrimaryMediaCompleted()
     {
@@ -2292,7 +2269,6 @@ public sealed class StreamDownloadTracker
             or TaskPostProcessKind.EmbeddingSubtitles
             or TaskPostProcessKind.EmbeddingThumbnail
             or TaskPostProcessKind.EmbeddingMetadata
-            or TaskPostProcessKind.ClippingPrecise
             or TaskPostProcessKind.MovingFiles;
 
     private static double ComputeVideoCeiling(

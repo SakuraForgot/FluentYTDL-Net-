@@ -8,6 +8,7 @@ import type {
 import { showToast } from '@/components/facade'
 import { t } from '@/i18n'
 import { presentRpcError } from '@/presentation/diagnostics'
+import { presentStatusDetail } from '@/presentation/tasks'
 import { invokeCommand } from '@/services/hostBridge'
 import { copyLinks } from '@/services/ownClipboard'
 import { useAppStore } from '@/stores/useAppStore'
@@ -53,6 +54,13 @@ export async function applyTaskFix(task: TaskRecord, fixCode: string) {
   } catch (err) {
     showToast(presentRpcError(err), 'critical')
   }
+}
+
+export async function retryTask(task: TaskRecord) {
+  const res = await useTasksStore.getState().controlTask(task.id, 'retry')
+  // A finished task keeps looking finished, so the reason has to be told here.
+  const reason = res.accepted ? null : presentStatusDetail(res.errorMessage)
+  if (reason) showToast(reason, 'info')
 }
 
 export async function acceptTaskQuality(task: TaskRecord) {

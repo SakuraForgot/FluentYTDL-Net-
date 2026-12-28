@@ -23,7 +23,6 @@ public static class IntentCascade
         CoverSelectionOverride cover = EnsureRootNonInherit(
             global.Cover,
             new CoverSelectionAuto());
-        ClipSectionOverride clip = new ClipSectionDisabled();
         ContainerKind container = global.PreferredContainer;
         AudioExtractPreset audioExtract = global.AudioExtractPreset;
         string outputDir = global.OutputDirectory;
@@ -64,11 +63,6 @@ public static class IntentCascade
             if (layer.Cover is not CoverSelectionInherit)
             {
                 cover = layer.Cover;
-            }
-
-            if (layer.ClipSection is not ClipSectionInherit)
-            {
-                clip = layer.ClipSection;
             }
 
             if (layer.PreferredContainer is ContainerExplicit ce)
@@ -139,7 +133,6 @@ public static class IntentCascade
             Audio: audio,
             Subtitles: subtitles,
             Cover: cover,
-            ClipSection: clip,
             PreferredContainer: container,
             AudioExtractPreset: audioExtract,
             OutputDirectory: outputDir,

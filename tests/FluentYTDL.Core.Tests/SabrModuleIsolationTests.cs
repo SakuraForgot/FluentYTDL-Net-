@@ -205,34 +205,7 @@ public sealed class SabrModuleIsolationTests
     {
         GlobalDefaultsConfig global = GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL");
         EffectiveIntent defaultIntent = IntentCascade.Collapse(global);
-        EffectiveIntent clipIntent = defaultIntent with { ClipSection = new ClipSectionExplicit(5, 15, ClipPrecisionMode.Coarse) };
         var healthyEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true, PotReady: true);
-
-        CanonicalMedia baseMedia = LoadMedia("yt_sabr_restricted_720p.json");
-        VideoStreamFact sabr1080 = baseMedia.VideoStreams[0] with
-        {
-            FormatId = "s1080",
-            Width = 1920,
-            Height = 1080,
-            ShortEdge = 1080,
-            EffectiveShortEdge = 1080,
-            NominalTier = 1080,
-            Protocol = "sabr",
-            VideoBitrateKbps = 5000,
-        };
-        VideoStreamFact https1080 = sabr1080 with
-        {
-            FormatId = "h1080",
-            Protocol = "https",
-            VideoBitrateKbps = 4500,
-        };
-        CanonicalMedia clipMedia = baseMedia with { VideoStreams = [sabr1080, https1080], MaxNominalVideoTier = 1080 };
-
-        ExecutionPlan clipDefault = PlanResolver.ResolvePlan(clipMedia, clipIntent, healthyEnv, YouTubeSabrPolicy.ExperimentalDefault);
-        Assert.Equal("h1080", clipDefault.Video.SelectedFormatId);
-
-        ExecutionPlan clipDisabled = PlanResolver.ResolvePlan(clipMedia, clipIntent, healthyEnv, YouTubeSabrPolicy.Disabled);
-        Assert.Equal("s1080", clipDisabled.Video.SelectedFormatId);
 
         CanonicalMedia sabrMarked720 = LoadMedia("yt_sabr_restricted_720p.json", sabrStderr: true);
         var readyAnonWithSabrFlag = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: true, HasAccountCredential: false, PotReady: true);

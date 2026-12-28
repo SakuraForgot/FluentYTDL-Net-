@@ -125,11 +125,7 @@ internal sealed class YtDlpDownloadRun(
                 taskId: work.InitialRecord.Id,
                 runId: runId);
 
-            double? expectedClipSec = plan.Clip is { Enabled: true, StartSeconds: not null, EndSeconds: not null }
-                ? Math.Max(0.1, plan.Clip.EndSeconds.Value - plan.Clip.StartSeconds.Value)
-                : null;
-
-            var progress = new DownloadProgressReporter(exec, tracker, state, expectedClipSec, ct);
+            var progress = new DownloadProgressReporter(exec, tracker, state, ct);
 
             void HandleControllerCreated(ManagedProcessController ctrl)
             {
@@ -181,7 +177,7 @@ internal sealed class YtDlpDownloadRun(
                 bool avLockedPass = StagingTransaction.PassesPartialCompletionHeuristic(
                     candidates,
                     exec.CurrentRecord.TotalBytes,
-                    exemptSizeRatio: plan.DeliveryMode == DeliveryMode.AudioOnly || plan.Clip.Enabled);
+                    exemptSizeRatio: plan.DeliveryMode == DeliveryMode.AudioOnly);
                 if (!avLockedPass)
                 {
                     bool sessionDead = AccountSessionManager.IsSessionDead(cookieLease, res.OutputLines);

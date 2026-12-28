@@ -12,7 +12,7 @@ import { isShelvedForQuality, isTaskFileMissing, taskPrimaryArtifact } from '@/p
 import { useAppStore } from '@/stores/useAppStore'
 import { isTaskActiveStatus, useTasksStore } from '@/stores/useTasksStore'
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
-import { acceptTaskQuality, copyTaskLink, deleteTaskWithFiles, exportTaskReport, removeTaskRecord } from './taskActions'
+import { acceptTaskQuality, copyTaskLink, deleteTaskWithFiles, exportTaskReport, removeTaskRecord, retryTask } from './taskActions'
 
 export interface TaskMenuTarget {
   taskId: string
@@ -64,7 +64,7 @@ export function TaskMenu({ target, onClose }: { target: TaskMenuTarget; onClose:
             {t('tasks.actOpenFolder')}
           </AppDropdownMenuItem>
         )}
-        <AppDropdownMenuItem disabled={running} onSelect={() => void controlTask(task.id, 'retry')}>
+        <AppDropdownMenuItem disabled={running} onSelect={() => void retryTask(task)}>
           <RotateCw className={icon} />
           {task.status === 'completed' || task.status === 'cancelled' ? t('tasks.menuRedownload') : t('tasks.menuRetry')}
         </AppDropdownMenuItem>

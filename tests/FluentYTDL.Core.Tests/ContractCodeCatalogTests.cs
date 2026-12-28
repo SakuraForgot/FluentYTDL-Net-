@@ -155,6 +155,8 @@ public sealed partial class ContractCodeCatalogTests
         details.Add(ContractCodeCatalog.DegradedStatusDetailPrefix);
         Assert.Contains("ContractCodeCatalog.QualityRestricted)", engine);
         details.Add(ContractCodeCatalog.QualityRestricted);
+        Assert.Contains("ContractCodeCatalog.ClipNotSupported,", ReadSource("FluentYTDL.Core", "Storage", "OldClipTask.cs"));
+        details.Add(ContractCodeCatalog.ClipNotSupported);
         details.UnionWith(Captures(ReadSource("FluentYTDL.Core", "Storage", "SqliteDatabase.cs"), @"THEN '([a-z_]+)'"));
         details.UnionWith(Captures(ReadSource("FluentYTDL.Core", "Storage", "LegacyMigrationService.cs"), @"StatusDetailCode:\s*""([^""]+)"""));
         Assert.Equal(ContractCodeCatalog.TaskStatusDetailCodes.ToHashSet(), details);

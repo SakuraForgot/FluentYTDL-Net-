@@ -7,7 +7,6 @@ export function createEmptyIntentLayer(): IntentLayer {
     audio: { state: 'inherit' },
     subtitles: { state: 'inherit' },
     cover: { state: 'inherit' },
-    clipSection: { state: 'inherit' },
     preferredContainer: { state: 'inherit' },
     audioExtract: { state: 'inherit' },
     outputDirectory: { state: 'inherit' },

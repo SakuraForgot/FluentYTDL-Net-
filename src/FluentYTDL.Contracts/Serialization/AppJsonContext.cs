@@ -31,7 +31,6 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(AudioSelectionOverride))]
 [JsonSerializable(typeof(SubtitleSelectionOverride))]
 [JsonSerializable(typeof(CoverSelectionOverride))]
-[JsonSerializable(typeof(ClipSectionOverride))]
 [JsonSerializable(typeof(DeliveryModeOverride))]
 [JsonSerializable(typeof(ContainerOverride))]
 [JsonSerializable(typeof(AudioExtractOverride))]

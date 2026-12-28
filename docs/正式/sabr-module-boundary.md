@@ -16,7 +16,6 @@ Because upstream `yt-dlp` SABR support is still under review, all experimental S
 | `1: ` multi-stream stdout prefix stripping (`StripOutputLinePrefix`) | **Experimental SABR** | `Core/Sabr/YouTubeSabrPolicy.cs` → `ExtractionCoordinator`, `DownloadCommandBuilder` |
 | `player_client=default,web_safari` fallback & `SabrOnly` persistence | **Experimental SABR** | `Core/Sabr/YouTubeSabrPolicy.cs`, `Core/Sabr/SabrSessionTracker.cs` → `AuthService`, `ExtractionCoordinator`, `YouTubeExtractorArgs`, `TaskPlanPreparer`, `YtDlpDownloadRun` |
 | `<= 360p` `"forcing SABR streaming"` / `"SABR-only streaming experiment"` retry + quality-gain gate | **Experimental SABR** | `YouTubeSabrModule.ShouldAttemptFallbackRetry` / `DidRetryImproveQuality` → `ExtractionCoordinator` |
-| Clip non-`sabr` protocol sort bonus (`PreferNonSabrProtocolOnClips`) | **Experimental SABR** | `YouTubeSabrModule.GetClipProtocolSortBonus` → `PlanResolver` |
 | SABR quality-restriction signal & `sabr_formats_skipped` symptom promotion | **Experimental SABR** | `YouTubeSabrModule.WasForcedToSabr` / `TryPromoteSabrSymptom` → `QualityRestriction`, `DiagnosticsEngine` |
 | Channel selector option `'sabr'` & DevTools SABR simulation toggle | **Experimental SABR** | `Frontend/src/domain/sabrAdapter.ts` → `SettingsYtDlpCores.tsx`, `SettingsDevSection.tsx` |
 

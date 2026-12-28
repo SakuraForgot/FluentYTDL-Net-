@@ -49,14 +49,6 @@ export function formatClock(seconds: number | null | undefined): string {
   return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(x).padStart(2, '0')}`
 }
 
-export function parseClock(text: string): number | null {
-  const parts = String(text).trim().split(':')
-  if (parts.length === 0 || parts.length > 3 || parts.some((p) => p.trim() === '')) return null
-  const nums = parts.map(Number)
-  if (nums.some((n) => !Number.isFinite(n) || n < 0)) return null
-  return nums.reduce((acc, v) => acc * 60 + v, 0)
-}
-
 /** Human remaining time: “1 分 20 秒” / “1 min 20 s”. */
 export function formatRemaining(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return '—'

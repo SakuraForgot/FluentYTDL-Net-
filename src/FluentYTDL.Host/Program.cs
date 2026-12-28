@@ -286,7 +286,6 @@ internal static class Program
                       audio: { allowDescriptive: false, enableMultistreams: false, preferredLangs: ['en'], quality: 'best', state: 'auto', strategy: 'original_first' },
                       subtitles: { state: 'disabled' },
                       cover: { embed: true, outputFormat: 'jpg', saveExternal: false, state: 'auto' },
-                      clipSection: { endSeconds: 15, mode: 'coarse', startSeconds: 5, state: 'explicit' },
                       preferredContainer: { state: 'explicit', value: 'mkv' },
                       audioExtract: { preset: 'mp3_320', state: 'explicit' },
                       outputDirectory: { state: 'inherit' },

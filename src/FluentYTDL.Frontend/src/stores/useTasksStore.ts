@@ -17,7 +17,7 @@ import type {
 import { invokeCommand, onHostPush } from '../services/hostBridge'
 import { copyLinks } from '../services/ownClipboard'
 import { configFromIntent, configToLayer } from '../domain/mediaConfig'
-import { taskGroupOf, taskPrimaryArtifact, type TaskGroup } from '../presentation/tasks'
+import { isOldClipTask, taskGroupOf, taskPrimaryArtifact, type TaskGroup } from '../presentation/tasks'
 import { useAppStore } from './useAppStore'
 
 export type TaskFilterGroup = 'all' | TaskGroup
@@ -247,6 +247,11 @@ export const useTasksStore = create<TasksState>((set, get) => ({
   },
 
   retryLowerQuality: async (task) => {
+    if (isOldClipTask(task)) {
+      // This would make a new task for the whole video; the backend refuses a retry and says why.
+      await get().controlTask(task.id, 'retry')
+      return
+    }
     const parseRes = await invokeCommand<ParseInputRequest, BatchParseResult>('url.parse', { rawInput: task.url })
     const target = parseRes.targets.find((x) => x.accepted)
     if (!target) {

@@ -26,8 +26,6 @@ export function formatCliSpecPreview(
   if (spec.convertThumbnails) parts.push(`--convert-thumbnails ${spec.convertThumbnails}`)
   if (spec.embedChapters) parts.push('--embed-chapters')
   if (!spec.noEmbedMetadata) parts.push('--embed-metadata')
-  if (spec.downloadSections) parts.push(`--download-sections "${spec.downloadSections}"`)
-  if (spec.forceKeyframesAtCuts) parts.push('--force-keyframes-at-cuts')
   if (spec.rateLimitArg) parts.push(`-r ${spec.rateLimitArg}`)
   if (options?.fragments && options.fragments > 1 && !spec.skipDownload) {
     parts.push(`-N ${options.fragments}`)

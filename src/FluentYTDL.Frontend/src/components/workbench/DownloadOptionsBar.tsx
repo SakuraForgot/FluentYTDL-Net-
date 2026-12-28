@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Captions, Scissors, Search } from 'lucide-react'
+import { Captions, Search } from 'lucide-react'
 import type {
   AudioExtractPreset,
   AudioQualityPreference,
@@ -29,7 +29,6 @@ import { useI18n } from '@/i18n'
 import type { PresentedPlanNote } from '@/presentation/diagnostics'
 import { useSkinStore } from '@/stores/useSkinStore'
 import { enumLabel, languageName, roleLabel, tierCapLabel } from '@/presentation/enums'
-import { formatClock, parseClock } from '@/presentation/format'
 import {
   AppButton,
   AppCheckbox,
@@ -39,7 +38,6 @@ import {
   AppPopoverContent,
   AppPopoverTrigger,
   AppSelect,
-  AppSlider,
   AppSwitch,
   AppTabs,
   type SelectOption,
@@ -74,8 +72,6 @@ export function DownloadOptionsBar({
 }) {
   const { t } = useI18n()
   const skinMaterial = useSkinStore((s) => s.material)
-  const [startDraft, setStartDraft] = useState(() => formatClock(value.clip.start))
-  const [endDraft, setEndDraft] = useState(() => formatClock(value.clip.end))
   const [subFilter, setSubFilter] = useState('')
 
   function patch(mutator: (draft: MediaConfig) => void) {
@@ -85,7 +81,6 @@ export function DownloadOptionsBar({
   }
 
   const videoMode = isVideoDeliver(value.deliver)
-  const durationSec = Math.max(1, Math.round(media?.summary.durationSeconds ?? 120))
   const resolvedAudios = selectedAudio(media, plan)
   const hasCustomAudio = Boolean(value.audioFormatIds && value.audioFormatIds.length > 0)
 
@@ -185,7 +180,6 @@ export function DownloadOptionsBar({
 
   const showSubsOption = value.deliver !== 'subs' && value.deliver !== 'cover'
   const showMetaOption = value.deliver !== 'subs' && value.deliver !== 'cover'
-  const showClipOption = !isList && (videoMode || value.deliver === 'audio')
 
   const qSub = subFilter.trim().toLowerCase()
   const filteredSubChoices = qSub
@@ -406,36 +400,7 @@ export function DownloadOptionsBar({
           : selectItems.length === 2
             ? 'grid grid-cols-1 gap-3 sm:grid-cols-2'
             : 'grid max-w-xs grid-cols-1'
-  const showBottomToggles =
-    showSubsOption || showMetaOption || value.deliver === 'audio' || showClipOption
-
-  function commitStartClock(text: string) {
-    const parsed = parseClock(text)
-    if (parsed === null) {
-      setStartDraft(formatClock(value.clip.start))
-      return
-    }
-    const clamped = Math.max(0, Math.min(parsed, Math.max(0, value.clip.end - 1)))
-    patch((d) => {
-      d.clip.on = true
-      d.clip.start = clamped
-    })
-    setStartDraft(formatClock(clamped))
-  }
-
-  function commitEndClock(text: string) {
-    const parsed = parseClock(text)
-    if (parsed === null) {
-      setEndDraft(formatClock(value.clip.end))
-      return
-    }
-    const clamped = Math.min(durationSec, Math.max(parsed, value.clip.start + 1))
-    patch((d) => {
-      d.clip.on = true
-      d.clip.end = clamped
-    })
-    setEndDraft(formatClock(clamped))
-  }
+  const showBottomToggles = showSubsOption || showMetaOption || value.deliver === 'audio'
 
   return (
     <div className="flex flex-col gap-5">
@@ -598,115 +563,6 @@ export function DownloadOptionsBar({
                   </AppPopoverContent>
                 </AppPopover>
               </div>
-            )}
-
-            {showClipOption && (
-              <AppPopover from="bottom">
-                <AppPopoverTrigger className="h-9! items-center! justify-center! px-3.5! text-[14px]! leading-none!">
-                  <Scissors className="size-3.5" aria-hidden="true" />
-                  <span>
-                    {value.clip.on
-                      ? `${formatClock(value.clip.start)} - ${formatClock(value.clip.end)}`
-                      : `${t('options.clip.pill')}: ${t('options.clip.fullVideo')}`}
-                  </span>
-                </AppPopoverTrigger>
-                <AppPopoverContent side="top" align="start" className="w-[340px] p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="text-[14px] font-semibold">{t('options.clip.title')}</span>
-                    <AppSwitch
-                      checked={value.clip.on}
-                      size="sm"
-                      onChange={(on) => {
-                        patch((d) => {
-                          d.clip.on = on
-                          if (on && d.clip.end <= d.clip.start) {
-                            d.clip.start = 0
-                            d.clip.end = durationSec
-                          }
-                        })
-                        setStartDraft(formatClock(value.clip.start))
-                        setEndDraft(formatClock(value.clip.end > value.clip.start ? value.clip.end : durationSec))
-                      }}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-3">
-                    <div className="grid grid-cols-2 gap-2">
-                      <AppInput
-                        label={t('options.clip.startTimeAria')}
-                        size="sm"
-                        value={startDraft}
-                        onChange={setStartDraft}
-                        onEnter={() => commitStartClock(startDraft)}
-                        className="w-full"
-                      />
-                      <AppInput
-                        label={t('options.clip.endTimeAria')}
-                        size="sm"
-                        value={endDraft}
-                        onChange={setEndDraft}
-                        onEnter={() => commitEndClock(endDraft)}
-                        className="w-full"
-                      />
-                    </div>
-                    <AppSlider
-                      label={t('options.clip.startAria')}
-                      min={0}
-                      max={Math.max(1, durationSec - 1)}
-                      step={1}
-                      value={value.clip.start}
-                      onChange={(nextStart) => {
-                        const clamped = Math.min(nextStart, Math.max(0, (value.clip.end || durationSec) - 1))
-                        patch((d) => {
-                          d.clip.on = true
-                          d.clip.start = clamped
-                          if (d.clip.end <= clamped) d.clip.end = durationSec
-                        })
-                        setStartDraft(formatClock(clamped))
-                      }}
-                      size="sm"
-                      className="w-full"
-                    />
-                    <AppSlider
-                      label={t('options.clip.endAria')}
-                      min={1}
-                      max={durationSec}
-                      step={1}
-                      value={value.clip.end > 0 ? value.clip.end : durationSec}
-                      onChange={(nextEnd) => {
-                        const clamped = Math.max(nextEnd, value.clip.start + 1)
-                        patch((d) => {
-                          d.clip.on = true
-                          d.clip.end = clamped
-                        })
-                        setEndDraft(formatClock(clamped))
-                      }}
-                      size="sm"
-                      className="w-full"
-                    />
-                    <AppCheckbox
-                      checked={value.clip.precise}
-                      onChange={(checked) => patch((d) => { d.clip.precise = checked })}
-                      label={`${t('options.clip.precise')} · ${t('options.clip.preciseDesc')}`}
-                    />
-                  </div>
-                  <div className="mt-3 flex justify-between">
-                    {value.clip.on ? (
-                      <AppButton
-                        variant="subtle"
-                        size="sm"
-                        onClick={() => patch((d) => { d.clip.on = false })}
-                      >
-                        {t('options.clip.fullVideo')}
-                      </AppButton>
-                    ) : (
-                      <span className="text-[12px] text-[var(--text-2)]">
-                        {t('options.clip.durationTotal', { duration: formatClock(durationSec) })}
-                      </span>
-                    )}
-                    <AppPopoverClose variant="quiet">{t('common.done')}</AppPopoverClose>
-                  </div>
-                </AppPopoverContent>
-              </AppPopover>
             )}
           </div>
 

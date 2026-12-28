@@ -129,27 +129,6 @@ public sealed class ContainerAndPlanResolverTests
     }
 
     [Fact]
-    public void PlanResolver_ClipPrecise_DisablesSubtitlesAndClaimsGlobalSlot()
-    {
-        CanonicalMedia media = LoadMedia("yt_ultrawide_hdr_multiaudio.json");
-        GlobalDefaultsConfig global = WithSubtitlesOn(GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL"));
-        EffectiveIntent intent = IntentCascade.Collapse(
-            global,
-            item: IntentLayer.Empty with
-            {
-                ClipSection = new ClipSectionExplicit(12.5, 65.0, ClipPrecisionMode.Precise),
-            });
-
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true));
-        Assert.True(plan.IsExecutable);
-        Assert.True(plan.Clip.Enabled);
-        Assert.True(plan.Clip.RequiresGlobalPreciseSlot);
-        Assert.True(plan.CliSpec.ForceKeyframesAtCuts);
-        Assert.False(plan.Subtitles.Enabled);
-        Assert.Contains(plan.Diagnostics, d => d.Code == "clip_disables_subtitles");
-    }
-
-    [Fact]
     public void PlanResolver_BlindPresetAndQualityFloorCheck_BehaveConsistently()
     {
         GlobalDefaultsConfig global = WithSubtitlesOn(GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL"));
@@ -210,7 +189,7 @@ public sealed class ContainerAndPlanResolverTests
     }
 
     [Fact]
-    public void PlanResolver_DeprioritizesMaybeDrmAndDegradedStreams_AndPrefersNonSabrWhenClipping()
+    public void PlanResolver_DeprioritizesMaybeDrmAndDegradedStreams()
     {
         CanonicalMedia baseMedia = LoadMedia("yt_ultrawide_hdr_multiaudio.json");
         GlobalDefaultsConfig global = GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL");
@@ -237,13 +216,6 @@ public sealed class ContainerAndPlanResolverTests
         ExecutionPlan degradedPlan = PlanResolver.ResolvePlan(baseMedia with { VideoStreams = [pot1080, damaged720], MaxNominalVideoTier = 1080, HasMissingPotStreams = true }, defaultIntent, healthyEnv);
         Assert.Equal("p1080", degradedPlan.Video.SelectedFormatId);
         Assert.Contains(degradedPlan.Diagnostics, d => d.Code == "degraded_stream_fallback_used" && d.Severity == PlanDiagnosticSeverity.Warning);
-
-        // 4. When clipping, equal-tier non-SABR stream wins over SABR stream.
-        VideoStreamFact sabr1080 = clean720 with { FormatId = "s1080", Width = 1920, Height = 1080, ShortEdge = 1080, EffectiveShortEdge = 1080, NominalTier = 1080, Protocol = "sabr", VideoBitrateKbps = 5000 };
-        VideoStreamFact https1080 = sabr1080 with { FormatId = "h1080", Protocol = "https", VideoBitrateKbps = 4500 };
-        EffectiveIntent clipIntent = defaultIntent with { ClipSection = new ClipSectionExplicit(5, 15, ClipPrecisionMode.Coarse) };
-        ExecutionPlan clipPlan = PlanResolver.ResolvePlan(baseMedia with { VideoStreams = [sabr1080, https1080], MaxNominalVideoTier = 1080 }, clipIntent, healthyEnv);
-        Assert.Equal("h1080", clipPlan.Video.SelectedFormatId);
     }
 
     [Fact]

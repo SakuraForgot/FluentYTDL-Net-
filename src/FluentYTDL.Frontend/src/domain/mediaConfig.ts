@@ -28,13 +28,6 @@ export type SubMode = 'embed' | 'file' | 'both'
 export type CoverMode = 'embed' | 'file' | 'both' | 'none'
 export type ConfigMode = 'standard' | 'pro'
 
-export interface ClipConfig {
-  on: boolean
-  start: number
-  end: number
-  precise: boolean
-}
-
 export interface MediaConfig {
   deliver: Deliver
   mode: ConfigMode
@@ -57,7 +50,6 @@ export interface MediaConfig {
   coverCandidateId: string | null
   meta: boolean
   chapters: boolean
-  clip: ClipConfig
   container: ContainerKind
   audioFmt: AudioExtractPreset
   loudnorm: boolean
@@ -121,7 +113,6 @@ export function createDefaultConfig(): MediaConfig {
     coverCandidateId: null,
     meta: true,
     chapters: true,
-    clip: { on: false, start: 0, end: 0, precise: false },
     container: 'auto',
     audioFmt: 'best_original',
     loudnorm: false,
@@ -139,7 +130,6 @@ export function cloneConfig(c: MediaConfig): MediaConfig {
     subTrackIds: c.subTrackIds ? [...c.subTrackIds] : null,
     audioFormatIds: c.audioFormatIds ? [...c.audioFormatIds] : null,
     preferredAudioLangs: [...c.preferredAudioLangs],
-    clip: { ...c.clip },
   }
 }
 
@@ -155,7 +145,6 @@ export function toBaseline(c: MediaConfig): MediaConfig {
   out.audioFormatIds = null
   out.subTrackIds = null
   out.coverCandidateId = null
-  out.clip = { on: false, start: 0, end: 0, precise: false }
   return out
 }
 
@@ -243,9 +232,6 @@ export function configFromIntent(i: EffectiveIntent): MediaConfig {
   readAudio(c, i.audio)
   readSubtitles(c, i.subtitles)
   readCover(c, i.cover)
-  if (i.clipSection.state === 'explicit') {
-    c.clip = { on: true, start: i.clipSection.startSeconds, end: i.clipSection.endSeconds, precise: i.clipSection.mode === 'precise' }
-  }
   c.container = i.preferredContainer
   c.audioFmt = i.audioExtractPreset
   c.meta = i.embedMetadata
@@ -318,9 +304,6 @@ export function configToLayer(c: MediaConfig): IntentLayer {
     audio: audioOverride(c),
     subtitles: subtitleOverride(c),
     cover: coverOverride(c),
-    clipSection: c.clip.on && c.clip.end > c.clip.start
-      ? { state: 'explicit', startSeconds: c.clip.start, endSeconds: c.clip.end, mode: c.clip.precise ? 'precise' : 'coarse' }
-      : { state: 'disabled' },
     preferredContainer: { state: 'explicit', value: c.container },
     audioExtract: { state: 'explicit', preset: c.audioFmt },
     outputDirectory: c.outputDir ? { state: 'explicit', value: c.outputDir } : { state: 'inherit' },

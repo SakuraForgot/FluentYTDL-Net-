@@ -35,7 +35,6 @@ public static class TypeScriptContractEmitter
         typeof(AudioSelectionOverride),
         typeof(SubtitleSelectionOverride),
         typeof(CoverSelectionOverride),
-        typeof(ClipSectionOverride),
         typeof(DeliveryModeOverride),
         typeof(ContainerOverride),
         typeof(AudioExtractOverride),

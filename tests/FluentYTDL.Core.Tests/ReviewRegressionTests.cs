@@ -321,30 +321,6 @@ public sealed class ReviewRegressionTests
     }
 
     [Fact]
-    public void ClipStartingAfterEnd_IsBlocked()
-    {
-        EffectiveIntent intent = DefaultIntent() with { ClipSection = new ClipSectionExplicit(40, 60) };
-
-        ExecutionPlan plan = PlanResolver.ResolvePlan(LoadMedia("yt_shorts_portrait_1080.json"), intent, LoggedIn);
-
-        Assert.False(plan.IsExecutable);
-        Assert.Equal("clip_range_exceeds_duration", plan.BlockedReasonCode);
-    }
-
-    [Fact]
-    public void ClipEndBeyondDuration_IsClampedToDuration()
-    {
-        EffectiveIntent intent = DefaultIntent() with { ClipSection = new ClipSectionExplicit(10, 99999) };
-
-        ExecutionPlan plan = PlanResolver.ResolvePlan(LoadMedia("yt_shorts_portrait_1080.json"), intent, LoggedIn);
-
-        Assert.True(plan.IsExecutable);
-        Assert.Equal(38.0, plan.Clip.EndSeconds);
-        Assert.Equal("*00:00:10-00:00:38", plan.CliSpec.DownloadSections);
-        Assert.Contains(plan.Diagnostics, d => d.Code == "clip_end_clamped_to_duration");
-    }
-
-    [Fact]
     public void ExplicitCoverCandidate_IsFetchedByAppNotByYtDlp()
     {
         EffectiveIntent intent = DefaultIntent() with { Cover = new CoverSelectionExplicit("mqdefault") };

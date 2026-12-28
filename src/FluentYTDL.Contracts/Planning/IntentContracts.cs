@@ -149,16 +149,6 @@ public enum AudioExtractPreset
     Wav,
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter<ClipPrecisionMode>))]
-public enum ClipPrecisionMode
-{
-    [JsonStringEnumMemberName("coarse")]
-    Coarse,
-
-    [JsonStringEnumMemberName("precise")]
-    Precise,
-}
-
 [JsonConverter(typeof(JsonStringEnumConverter<BlindPlaylistExpandPolicy>))]
 public enum BlindPlaylistExpandPolicy
 {
@@ -247,18 +237,6 @@ public sealed record CoverSelectionExplicit(
     bool SaveExternal = false) : CoverSelectionOverride;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "state")]
-[JsonDerivedType(typeof(ClipSectionInherit), "inherit")]
-[JsonDerivedType(typeof(ClipSectionDisabled), "disabled")]
-[JsonDerivedType(typeof(ClipSectionExplicit), "explicit")]
-public abstract record ClipSectionOverride;
-public sealed record ClipSectionInherit : ClipSectionOverride;
-public sealed record ClipSectionDisabled : ClipSectionOverride;
-public sealed record ClipSectionExplicit(
-    double StartSeconds,
-    double EndSeconds,
-    ClipPrecisionMode Mode = ClipPrecisionMode.Coarse) : ClipSectionOverride;
-
-[JsonPolymorphic(TypeDiscriminatorPropertyName = "state")]
 [JsonDerivedType(typeof(DeliveryModeInherit), "inherit")]
 [JsonDerivedType(typeof(DeliveryModeExplicit), "explicit")]
 public abstract record DeliveryModeOverride;
@@ -314,7 +292,6 @@ public sealed record IntentLayer(
     AudioSelectionOverride Audio,
     SubtitleSelectionOverride Subtitles,
     CoverSelectionOverride Cover,
-    ClipSectionOverride ClipSection,
     ContainerOverride PreferredContainer,
     AudioExtractOverride AudioExtract,
     StringSettingOverride OutputDirectory,
@@ -331,7 +308,6 @@ public sealed record IntentLayer(
         new AudioSelectionInherit(),
         new SubtitleSelectionInherit(),
         new CoverSelectionInherit(),
-        new ClipSectionInherit(),
         new ContainerInherit(),
         new AudioExtractInherit(),
         new StringSettingInherit(),
@@ -449,7 +425,6 @@ public sealed record EffectiveIntent(
     AudioSelectionOverride Audio,
     SubtitleSelectionOverride Subtitles,
     CoverSelectionOverride Cover,
-    ClipSectionOverride ClipSection,
     ContainerKind PreferredContainer,
     AudioExtractPreset AudioExtractPreset,
     string OutputDirectory,

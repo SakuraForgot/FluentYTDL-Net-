@@ -94,9 +94,6 @@ public static class ContractCodeCatalog
     {
         ["audio_descriptive_fallback_used"] = [],
         ["audio_multistream_single_language"] = [],
-        ["clip_disables_subtitles"] = [],
-        ["clip_end_clamped_to_duration"] = ["requestedEnd", "duration"],
-        ["clip_range_exceeds_duration"] = ["start", "end", "duration"],
         ["codec_mp4_opus_compat"] = ["container"],
         ["codec_mp4_vp9_av1_compat"] = ["codec", "container"],
         ["codec_webm_aac_incompatible"] = ["container"],
@@ -107,7 +104,6 @@ public static class ContractCodeCatalog
         ["explicit_stream_missing"] = ["dimension", "formatId"],
         ["explicit_stream_requires_media"] = ["dimension"],
         ["explicit_subtitle_missing"] = ["trackId"],
-        ["invalid_clip_range"] = ["start", "end"],
         ["live_stream_not_supported"] = ["liveState"],
         ["no_video_streams_available"] = [],
         ["quality_best_obtainable"] = ["maxTier", "wantedTier"],
@@ -126,13 +122,11 @@ public static class ContractCodeCatalog
     /// blocked <c>PlanDiagnostic</c> with the same code.
     /// </summary>
     public static readonly IReadOnlyList<string> PlanBlockedReasonCodes = Sorted(
-        "clip_range_exceeds_duration",
         "cover_only_disabled",
         "explicit_cover_missing",
         "explicit_stream_missing",
         "explicit_stream_requires_media",
         "explicit_subtitle_missing",
-        "invalid_clip_range",
         "live_stream_not_supported",
         "no_video_streams_available",
         "quality_below_floor",
@@ -300,6 +294,9 @@ public static class ContractCodeCatalog
     /// </summary>
     public const string QualityRestricted = "quality_restricted";
 
+    /// <summary>The task is from when a part of a video could be downloaded, which the app no longer does.</summary>
+    public const string ClipNotSupported = "clip_not_supported";
+
     /// <summary>
     /// Task-specific <c>TaskRecord.StatusDetailCode</c> values. A status detail can additionally be any
     /// <see cref="PlanBlockedReasonCodes"/> value (plan blocked after resolving facts), any <see cref="DiagnosisCodes"/>
@@ -308,6 +305,7 @@ public static class ContractCodeCatalog
     public static readonly IReadOnlyList<string> TaskStatusDetailCodes = Sorted(
         "account_removed",
         "cancelled_by_user",
+        ClipNotSupported,
         "cover_download_failed",
         DegradedStatusDetailPrefix,
         "direct_cover_fetch",
@@ -321,8 +319,7 @@ public static class ContractCodeCatalog
         "resolving_facts",
         "switching_route",
         "unhandled_exception",
-        "waiting_auto_retry",
-        "waiting_precise_clip_slot");
+        "waiting_auto_retry");
 
     /// <summary>
     /// Post-processing warning codes (first segment after <c>degraded:</c> in a StatusDetailCode). Some carry a

@@ -61,8 +61,7 @@ function interpolatePlanParams(code: string, params: Readonly<Record<string, str
 export function isSubtitlePlanNote(code: string): boolean {
   return (
     code.startsWith('subtitle_') ||
-    code === 'explicit_subtitle_missing' ||
-    code === 'clip_disables_subtitles'
+    code === 'explicit_subtitle_missing'
   )
 }
 

@@ -82,9 +82,6 @@ public enum TaskPostProcessKind
     [JsonStringEnumMemberName("normalizing_audio")]
     NormalizingAudio,
 
-    [JsonStringEnumMemberName("clipping_precise")]
-    ClippingPrecise,
-
     [JsonStringEnumMemberName("moving_files")]
     MovingFiles,
 }

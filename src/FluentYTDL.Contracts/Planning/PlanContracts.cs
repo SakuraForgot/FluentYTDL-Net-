@@ -133,15 +133,6 @@ public sealed record CoverPlan(
     bool SaveExternal,
     bool FetchSelectedCandidateDirectly = false);
 
-public sealed record ClipPlan(
-    bool Enabled,
-    double? StartSeconds,
-    double? EndSeconds,
-    ClipPrecisionMode? Mode,
-    string? DownloadSectionsArg,
-    bool ForceKeyframesAtCuts,
-    bool RequiresGlobalPreciseSlot);
-
 /// <summary>What proves that YouTube holds back a better picture than the one that can be downloaded.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<QualityRestrictionKind>))]
 public enum QualityRestrictionKind
@@ -182,8 +173,6 @@ public sealed record YtDlpCliSpec(
     bool EmbedChapters,
     bool NoEmbedMetadata,
     bool NoEmbedInfoJson,
-    string? DownloadSections,
-    bool ForceKeyframesAtCuts,
     string? RateLimitArg);
 
 public sealed record PlanReceipt(
@@ -199,7 +188,6 @@ public sealed record PlanReceipt(
     bool SaveExternalSubtitles,
     bool EmbedCover,
     bool SaveExternalCover,
-    bool IsClipEnabled,
     IReadOnlyList<PlanDiagnostic> WarningsAndBlocks);
 
 /// <summary>
@@ -220,7 +208,6 @@ public sealed record ExecutionPlan(
     AudioPlan Audio,
     SubtitlePlan Subtitles,
     CoverPlan Cover,
-    ClipPlan Clip,
     QualityCheckResult QualityCheck,
     YtDlpCliSpec CliSpec,
     IReadOnlyList<PostProcessStepPlan> PostProcessSteps,

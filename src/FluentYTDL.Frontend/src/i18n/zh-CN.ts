@@ -367,20 +367,6 @@ const zhCN = {
     },
     meta: { pill: '元数据', title: '写入元数据' },
     chapters: { pill: '章节', title: '保留章节' },
-    clip: {
-      pill: '片段',
-      title: '只下载一段',
-      fullVideo: '完整视频',
-      startAria: '开始位置',
-      endAria: '结束位置',
-      startTimeAria: '开始时间',
-      endTimeAria: '结束时间',
-      to: '到',
-      durationTotal: '共 {duration}',
-      precise: '精确到帧',
-      preciseDesc: '需要重新编码，速度较慢',
-      configureAria: '展开或收起片段时间设置',
-    },
     container: {
       pill: '格式',
       title: '文件格式',
@@ -425,7 +411,6 @@ const zhCN = {
     rowImage: '图片',
     rowSubtitles: '字幕',
     rowExtra: '附加',
-    rowClip: '片段',
     noSound: '不含声音',
     videoAutoSpec: '将按实际流自动匹配',
     audioAutoSpec: '将按首选语言与音质自动匹配',
@@ -510,7 +495,6 @@ const zhCN = {
       download: '下载',
       merge: '合并',
       audio: '处理音频',
-      clip: '裁剪',
       embed: '封面与信息',
       save: '保存',
     },
@@ -1075,7 +1059,6 @@ const zhCN = {
     FileSizeKind: { exact: '精确大小', estimated: '预计大小', unknown: '未知大小' },
     LiveBroadcastState: { not_live: '普通视频', is_live: '正在直播', is_upcoming: '即将开播', was_live: '直播回放', post_live: '直播转码中' },
     ThumbnailProbeState: { unprobed: '未检查', available: '可用', placeholder_too_small: '占位小图', not_found: '未找到', probe_failed: '获取失败' },
-    ClipPrecisionMode: { coarse: '快速剪切', precise: '精确到帧' },
     ListExpandDecision: { enqueue: '直接下载', confirm: '先询问', pick: '打开列表挑选' },
     BlindPlaylistExpandPolicy: { auto_within_threshold: '不超过 50 个就直接下载', always_inspect_list: '总是先列出来让我选', always_enqueue_all: '总是全部下载' },
     PlanDiagnosticSeverity: { info: '提示', warning: '注意', restricted: '受限', blocked: '无法下载' },
@@ -1162,7 +1145,6 @@ const zhCN = {
       converting_thumbnail: '正在转换封面格式…',
       embedding_metadata: '正在写入元数据…',
       normalizing_audio: '正在统一音量…',
-      clipping_precise: '正在精确裁剪片段…',
       moving_files: '正在保存输出文件…',
     },
     TaskLifecycleState: {
@@ -1197,7 +1179,7 @@ const zhCN = {
       title: '下载方案有一处自动调整或提示',
       body: '详情可在技术详情中查看。',
     },
-    // PlanDiagnosticCodes (31)
+    // PlanDiagnosticCodes
     audio_descriptive_fallback_used: {
       title: '已回退为解说音轨',
       body: '视频没有常规音轨，已自动改选可用的音频流。',
@@ -1206,17 +1188,9 @@ const zhCN = {
       title: '多音轨为同一语言',
       body: '当前选中的多条音轨语言相同，文件体积会略微增加。',
     },
-    clip_disables_subtitles: {
-      title: '只下载片段时不会下载字幕',
-      body: '如需保存字幕，请改为下载完整视频。',
-    },
-    clip_end_clamped_to_duration: {
-      title: '片段结束时间已调整',
-      body: '结束时间超出了视频总长（{duration} 秒），已自动截断到结尾。',
-    },
-    clip_range_exceeds_duration: {
-      title: '片段时间超出了视频长度',
-      body: '所选范围（{start}–{end} 秒）超出了视频总长，请调小时间范围。',
+    clip_not_supported: {
+      title: '只下载一段的功能已移除',
+      body: '这是以前的片段任务，不会再下载。需要这个视频时，请重新添加链接，会下载完整视频。',
     },
     codec_mp4_opus_compat: {
       title: 'MP4 格式与当前音频编码不兼容',
@@ -1277,10 +1251,6 @@ const zhCN = {
     explicit_subtitle_missing: {
       title: '找不到指定的字幕轨道',
       body: '视频不再包含此前勾选的字幕，请重新选择语言。',
-    },
-    invalid_clip_range: {
-      title: '片段时间范围无效',
-      body: '开始时间必须早于结束时间，请重新调整片段起止时间。',
     },
     live_stream_not_supported: {
       title: '暂不支持直接下载正在进行的直播',
@@ -1593,7 +1563,6 @@ const zhCN = {
     switch_container_mkv: '改用 MKV 格式',
     subtitles_external: '改为另存字幕文件',
     container_auto: '改用自动格式',
-    clip_off: '改为下载完整视频',
     audio_original: '改用原始格式',
     subtitles_off: '关闭字幕',
   },
@@ -1637,6 +1606,7 @@ const zhCN = {
 
   taskDetail: {
     cancelled_by_user: '已手动取消',
+    clip_not_supported: '不再支持只下载一段，需要时请重新添加链接',
     cover_download_failed: '封面图片获取失败',
     degraded: '已做降级处理',
     direct_cover_fetch: '已单独获取高清封面',
@@ -1652,7 +1622,6 @@ const zhCN = {
     switching_route: '换另一种身份重新解析',
     unhandled_exception: '执行时发生异常',
     waiting_auto_retry: '网络出了点问题，稍后自动重试',
-    waiting_precise_clip_slot: '正在排队等待精确剪切',
   },
 
   postWarn: {

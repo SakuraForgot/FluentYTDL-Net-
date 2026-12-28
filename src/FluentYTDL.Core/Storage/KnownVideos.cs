@@ -57,9 +57,9 @@ public sealed class KnownVideos(SqliteDatabase db)
     {
         try
         {
-            return JsonSerializer.Deserialize(intentJson, AppJsonContext.Default.EffectiveIntent) is { } intent
-                && intent.DeliveryMode == mode
-                && intent.ClipSection is not ClipSectionExplicit;
+            return !OldClipTask.IsClip(intentJson)
+                && JsonSerializer.Deserialize(intentJson, AppJsonContext.Default.EffectiveIntent) is { } intent
+                && intent.DeliveryMode == mode;
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {

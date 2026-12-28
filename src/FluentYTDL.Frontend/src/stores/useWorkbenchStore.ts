@@ -214,12 +214,9 @@ async function resolveFor(media: CanonicalMedia | null, cfg: MediaConfig): Promi
   return res.plan
 }
 
-function initSingleConfig(base: MediaConfig, media: CanonicalMedia): MediaConfig {
+function initSingleConfig(base: MediaConfig): MediaConfig {
   const cfg = cloneConfig(base)
   cfg.mode = loadSavedMode()
-  if (!cfg.clip.on) {
-    cfg.clip = { on: false, start: 0, end: Math.max(1, Math.round(media.summary.durationSeconds ?? 60)), precise: false }
-  }
   return cfg
 }
 
@@ -342,7 +339,7 @@ async function extractSingleTarget(url: string, seedConfig: MediaConfig, bypassC
       { url, bypassCache, presetOverride: configToLayer(seedConfig), itemOverride: null },
       { timeoutMs: 90_000 },
     )
-    const fitted = initSingleConfig(seedConfig, res.media)
+    const fitted = initSingleConfig(seedConfig)
     useWorkbenchStore.setState({
       activeTarget: res.target,
       singleMedia: res.media,
@@ -849,7 +846,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
     const cached = !bypassCache ? st.itemMediaMap[item.mediaId] : undefined
     if (cached) {
-      const fitted = initSingleConfig(fitConfigToMedia(seed, maxNominalTier(cached)), cached)
+      const fitted = initSingleConfig(fitConfigToMedia(seed, maxNominalTier(cached)))
       set({ inspectedItem: item, inspectingLoading: false, inspectedMedia: cached, inspectedConfig: fitted })
       const plan = await resolveFor(cached, fitted)
       set({ inspectedPlan: plan })
@@ -875,7 +872,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
         itemPlanMap: { ...get().itemPlanMap, [item.mediaId]: res.plan },
       })
       if (get().inspectedItem?.mediaId !== item.mediaId) return
-      const fitted = initSingleConfig(fitConfigToMedia(seed, maxNominalTier(res.media)), res.media)
+      const fitted = initSingleConfig(fitConfigToMedia(seed, maxNominalTier(res.media)))
       set({ inspectedMedia: res.media, inspectedConfig: fitted })
       const plan = await resolveFor(res.media, fitted)
       set({ inspectedPlan: plan })

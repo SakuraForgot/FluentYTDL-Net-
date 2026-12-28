@@ -36,12 +36,6 @@ public static class PlanResolver
             return CreateBlockedPlan(factsState, intent, "live_stream_not_supported", diagnostics);
         }
 
-        ClipPlan clipPlan = BuildClipPlan(intent, media?.Summary.DurationSeconds, diagnostics, out string? clipBlockedReason);
-        if (clipBlockedReason is not null)
-        {
-            return CreateBlockedPlan(factsState, intent, clipBlockedReason, diagnostics);
-        }
-
         if (intent.DeliveryMode == DeliveryMode.CoverOnly)
         {
             return BuildCoverOnlyPlan(media, intent, factsState, diagnostics);
@@ -74,7 +68,7 @@ public static class PlanResolver
             }
             else
             {
-                if (!TrySelectVideoStream(media, intent.Video, clipPlan.Enabled, sabrPolicy, diagnostics, out selectedVideo, out string? vBlocked))
+                if (!TrySelectVideoStream(media, intent.Video, diagnostics, out selectedVideo, out string? vBlocked))
                 {
                     return CreateBlockedPlan(factsState, intent, vBlocked!, diagnostics);
                 }
@@ -176,18 +170,10 @@ public static class PlanResolver
                 Parameters: new Dictionary<string, string>()));
         }
 
-        // 4. Subtitle resolution (disabled cleanly when audio-only or clip active)
+        // 4. Subtitle resolution (disabled cleanly when audio-only)
         SubtitlePlan subtitlePlan;
-        if (isAudioOnly || clipPlan.Enabled)
+        if (isAudioOnly)
         {
-            if (clipPlan.Enabled && intent.Subtitles is not SubtitleSelectionDisabled)
-            {
-                diagnostics.Add(new PlanDiagnostic(
-                    Code: "clip_disables_subtitles",
-                    Severity: PlanDiagnosticSeverity.Info,
-                    Parameters: new Dictionary<string, string>()));
-            }
-
             subtitlePlan = CreateDisabledSubtitlePlan(intent.Subtitles);
         }
         else
@@ -272,7 +258,6 @@ public static class PlanResolver
             audioPlan,
             subtitlePlan,
             coverPlan,
-            clipPlan,
             container,
             selectedVideo,
             selectedAudios,
@@ -288,7 +273,6 @@ public static class PlanResolver
             container.ResolvedExtension,
             subtitlePlan,
             coverPlan,
-            clipPlan,
             diagnostics);
 
         return new ExecutionPlan(
@@ -302,7 +286,6 @@ public static class PlanResolver
             Audio: audioPlan,
             Subtitles: subtitlePlan,
             Cover: coverPlan,
-            Clip: clipPlan,
             QualityCheck: qualityCheck,
             CliSpec: cliSpec,
             PostProcessSteps: postSteps,
@@ -338,7 +321,6 @@ public static class PlanResolver
         VideoPlan video = new(false, null, null, null, null, null);
         AudioPlan audio = new(false, [], AudioSelectionStrategy.OriginalFirst, false, []);
         SubtitlePlan subs = CreateDisabledSubtitlePlan(intent.Subtitles);
-        ClipPlan clip = new(false, null, null, null, null, false, false);
         QualityCheckResult qc = new(null, null, null, true);
 
         List<PostProcessStepPlan> steps =
@@ -366,12 +348,10 @@ public static class PlanResolver
             EmbedChapters: false,
             NoEmbedMetadata: true,
             NoEmbedInfoJson: true,
-            DownloadSections: null,
-            ForceKeyframesAtCuts: false,
             RateLimitArg: FormatRateLimitArg(intent.RateLimitKiBps));
 
-        PlanReceipt receipt = BuildReceipt(true, factsState, DeliveryMode.CoverOnly, video, null, ext, subs, cover, clip, diagnostics);
-        return new ExecutionPlan(true, factsState == PlanFactsState.DeferredBlindPreset, null, factsState, DeliveryMode.CoverOnly, container, video, audio, subs, cover, clip, qc, cli, steps, diagnostics, receipt);
+        PlanReceipt receipt = BuildReceipt(true, factsState, DeliveryMode.CoverOnly, video, null, ext, subs, cover, diagnostics);
+        return new ExecutionPlan(true, factsState == PlanFactsState.DeferredBlindPreset, null, factsState, DeliveryMode.CoverOnly, container, video, audio, subs, cover, qc, cli, steps, diagnostics, receipt);
     }
 
     private static ExecutionPlan BuildSubtitleOnlyPlan(
@@ -393,7 +373,6 @@ public static class PlanResolver
         VideoPlan video = new(false, null, null, null, null, null);
         AudioPlan audio = new(false, [], AudioSelectionStrategy.OriginalFirst, false, []);
         CoverPlan cover = new(false, null, null, CoverOutputFormat.Original, false, false);
-        ClipPlan clip = new(false, null, null, null, null, false, false);
         QualityCheckResult qc = new(null, null, null, true);
 
         List<PostProcessStepPlan> steps = subs.Enabled
@@ -424,19 +403,15 @@ public static class PlanResolver
             EmbedChapters: false,
             NoEmbedMetadata: true,
             NoEmbedInfoJson: true,
-            DownloadSections: null,
-            ForceKeyframesAtCuts: false,
             RateLimitArg: FormatRateLimitArg(intent.RateLimitKiBps));
 
-        PlanReceipt receipt = BuildReceipt(true, factsState, DeliveryMode.SubtitleOnly, video, null, ext, subs, cover, clip, diagnostics);
-        return new ExecutionPlan(true, factsState == PlanFactsState.DeferredBlindPreset, null, factsState, DeliveryMode.SubtitleOnly, container, video, audio, subs, cover, clip, qc, cli, steps, diagnostics, receipt);
+        PlanReceipt receipt = BuildReceipt(true, factsState, DeliveryMode.SubtitleOnly, video, null, ext, subs, cover, diagnostics);
+        return new ExecutionPlan(true, factsState == PlanFactsState.DeferredBlindPreset, null, factsState, DeliveryMode.SubtitleOnly, container, video, audio, subs, cover, qc, cli, steps, diagnostics, receipt);
     }
 
     private static bool TrySelectVideoStream(
         CanonicalMedia media,
         VideoSelectionOverride videoOverride,
-        bool preferSeekableProtocol,
-        YouTubeSabrPolicy? sabrPolicy,
         List<PlanDiagnostic> diagnostics,
         out VideoStreamFact? selected,
         out string? blockedReason)
@@ -498,7 +473,6 @@ public static class PlanResolver
                 .ThenByDescending(v => auto.PreferredCodec is { } pc && v.CodecFamily == pc ? 1 : 0)
                 .ThenByDescending(v => auto.PreferHdr && v.DynamicRange != DynamicRangeKind.Sdr && v.DynamicRange != DynamicRangeKind.Unknown ? 1 : 0)
                 .ThenByDescending(v => v.Fps ?? 0)
-                .ThenByDescending(v => YouTubeSabrModule.GetClipProtocolSortBonus(preferSeekableProtocol, v.Protocol, sabrPolicy))
                 .ThenByDescending(v => v.VideoBitrateKbps ?? v.TotalBitrateKbps ?? 0)
                 .FirstOrDefault();
             return selected is not null;
@@ -509,7 +483,6 @@ public static class PlanResolver
             .ThenByDescending(v => !v.IsMissingPot ? 1 : 0)
             .ThenByDescending(v => !v.HasMaybeDrm ? 1 : 0)
             .ThenByDescending(v => v.NominalTier)
-            .ThenByDescending(v => YouTubeSabrModule.GetClipProtocolSortBonus(preferSeekableProtocol, v.Protocol, sabrPolicy))
             .ThenByDescending(v => v.VideoBitrateKbps ?? v.TotalBitrateKbps ?? 0)
             .FirstOrDefault();
         return selected is not null;
@@ -1054,83 +1027,6 @@ public static class PlanResolver
         };
     }
 
-    private static ClipPlan BuildClipPlan(
-        EffectiveIntent intent,
-        double? mediaDurationSeconds,
-        List<PlanDiagnostic> diagnostics,
-        out string? blockedReason)
-    {
-        blockedReason = null;
-        if (intent.ClipSection is not ClipSectionExplicit exp)
-        {
-            return new ClipPlan(false, null, null, null, null, false, false);
-        }
-
-        if (exp.StartSeconds < 0 || exp.EndSeconds <= exp.StartSeconds || double.IsNaN(exp.StartSeconds) || double.IsNaN(exp.EndSeconds))
-        {
-            diagnostics.Add(new PlanDiagnostic(
-                Code: "invalid_clip_range",
-                Severity: PlanDiagnosticSeverity.Blocked,
-                Parameters: new Dictionary<string, string>
-                {
-                    ["start"] = exp.StartSeconds.ToString(CultureInfo.InvariantCulture),
-                    ["end"] = exp.EndSeconds.ToString(CultureInfo.InvariantCulture),
-                }));
-            blockedReason = "invalid_clip_range";
-            return new ClipPlan(false, null, null, null, null, false, false);
-        }
-
-        // Half a second of slack absorbs rounding between the timeline slider and yt-dlp's duration.
-        if (mediaDurationSeconds is double duration && duration > 0 && exp.StartSeconds >= duration)
-        {
-            diagnostics.Add(new PlanDiagnostic(
-                Code: "clip_range_exceeds_duration",
-                Severity: PlanDiagnosticSeverity.Blocked,
-                Parameters: new Dictionary<string, string>
-                {
-                    ["start"] = exp.StartSeconds.ToString(CultureInfo.InvariantCulture),
-                    ["end"] = exp.EndSeconds.ToString(CultureInfo.InvariantCulture),
-                    ["duration"] = duration.ToString(CultureInfo.InvariantCulture),
-                }));
-            blockedReason = "clip_range_exceeds_duration";
-            return new ClipPlan(false, null, null, null, null, false, false);
-        }
-
-        double endSeconds = exp.EndSeconds;
-        if (mediaDurationSeconds is double total && total > 0 && endSeconds > total + 0.5)
-        {
-            endSeconds = total;
-            diagnostics.Add(new PlanDiagnostic(
-                Code: "clip_end_clamped_to_duration",
-                Severity: PlanDiagnosticSeverity.Info,
-                Parameters: new Dictionary<string, string>
-                {
-                    ["requestedEnd"] = exp.EndSeconds.ToString(CultureInfo.InvariantCulture),
-                    ["duration"] = total.ToString(CultureInfo.InvariantCulture),
-                }));
-        }
-
-        bool precise = exp.Mode == ClipPrecisionMode.Precise;
-        string sectionArg = $"*{FormatSectionTimestamp(exp.StartSeconds)}-{FormatSectionTimestamp(endSeconds)}";
-        return new ClipPlan(
-            Enabled: true,
-            StartSeconds: exp.StartSeconds,
-            EndSeconds: endSeconds,
-            Mode: exp.Mode,
-            DownloadSectionsArg: sectionArg,
-            ForceKeyframesAtCuts: precise,
-            RequiresGlobalPreciseSlot: precise);
-    }
-
-    private static string FormatSectionTimestamp(double seconds)
-    {
-        TimeSpan ts = TimeSpan.FromSeconds(seconds);
-        int totalHours = (int)ts.TotalHours;
-        return ts.Milliseconds > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{totalHours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}.{ts.Milliseconds:D3}")
-            : string.Create(CultureInfo.InvariantCulture, $"{totalHours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}");
-    }
-
     private static QualityCheckResult EvaluateQualityCheck(
         CanonicalMedia? media,
         EffectiveIntent intent,
@@ -1250,7 +1146,6 @@ public static class PlanResolver
         AudioPlan audio,
         SubtitlePlan subtitles,
         CoverPlan cover,
-        ClipPlan clip,
         ContainerResolution container,
         VideoStreamFact? selectedVideo,
         IReadOnlyList<AudioStreamFact> selectedAudios,
@@ -1375,8 +1270,6 @@ public static class PlanResolver
             EmbedChapters: intent.EmbedChapters,
             NoEmbedMetadata: true,
             NoEmbedInfoJson: true,
-            DownloadSections: clip.DownloadSectionsArg,
-            ForceKeyframesAtCuts: clip.ForceKeyframesAtCuts,
             RateLimitArg: FormatRateLimitArg(intent.RateLimitKiBps));
     }
 
@@ -1453,10 +1346,9 @@ public static class PlanResolver
         AudioPlan emptyAudio = new(false, [], AudioSelectionStrategy.OriginalFirst, false, []);
         SubtitlePlan emptySub = CreateDisabledSubtitlePlan(intent.Subtitles);
         CoverPlan emptyCover = new(false, null, null, CoverOutputFormat.Jpg, false, false);
-        ClipPlan emptyClip = new(false, null, null, null, null, false, false);
         QualityCheckResult qc = new(null, null, intent.MinAcceptableNominalTier, PassedFloor: false);
-        YtDlpCliSpec emptyCli = new(false, null, [], null, false, false, null, null, false, false, [], false, null, false, null, false, true, true, null, false, null);
-        PlanReceipt receipt = BuildReceipt(false, factsState, intent.DeliveryMode, emptyVideo, null, null, emptySub, emptyCover, emptyClip, diagnostics);
+        YtDlpCliSpec emptyCli = new(false, null, [], null, false, false, null, null, false, false, [], false, null, false, null, false, true, true, null);
+        PlanReceipt receipt = BuildReceipt(false, factsState, intent.DeliveryMode, emptyVideo, null, null, emptySub, emptyCover, diagnostics);
 
         return new ExecutionPlan(
             IsExecutable: false,
@@ -1469,7 +1361,6 @@ public static class PlanResolver
             Audio: emptyAudio,
             Subtitles: emptySub,
             Cover: emptyCover,
-            Clip: emptyClip,
             QualityCheck: qc,
             CliSpec: emptyCli,
             PostProcessSteps: [],
@@ -1486,7 +1377,6 @@ public static class PlanResolver
         string? resolvedExt,
         SubtitlePlan subtitles,
         CoverPlan cover,
-        ClipPlan clip,
         IReadOnlyList<PlanDiagnostic> diagnostics)
     {
         string? videoLabel = video.Enabled && video.SelectedNominalTier is int tier
@@ -1514,7 +1404,6 @@ public static class PlanResolver
             SaveExternalSubtitles: subtitles.Enabled && subtitles.KeepExternal,
             EmbedCover: cover.Enabled && cover.Embed,
             SaveExternalCover: cover.Enabled && cover.SaveExternal,
-            IsClipEnabled: clip.Enabled,
             WarningsAndBlocks: nonInfo);
     }
 }
