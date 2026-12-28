@@ -1165,7 +1165,8 @@ public sealed class DownloadEngine : IAsyncDisposable
                 work.Target.NormalizedUrl,
                 work.Target.VideoId,
                 audioOnly: plan.DeliveryMode == DeliveryMode.AudioOnly,
-                writeTags: work.Intent.EmbedMetadata);
+                writeTags: work.Intent.EmbedMetadata,
+                omitted: settings.OmittedMetadata);
 
             void ShowPostProcessStep(TaskPostProcessKind step)
             {

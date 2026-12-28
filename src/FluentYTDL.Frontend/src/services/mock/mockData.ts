@@ -157,6 +157,8 @@ export function defaultSettings(): AppSettings {
     firstRoute: 'guest',
     restrictedQuality: 'shelve',
     skipKnownVideos: true,
+    numberListItems: false,
+    omittedMetadata: null,
     switchRouteOnFailure: true,
     appUpdateChannel: 'stable',
     skippedAppVersion: null,

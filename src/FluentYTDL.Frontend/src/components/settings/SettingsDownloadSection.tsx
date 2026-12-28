@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { CopyCheck, Download, FileText, Film, Folder, Gauge, ListChecks, SlidersHorizontal, Sparkles, TriangleAlert } from 'lucide-react'
+import { CopyCheck, Download, FileText, Film, Folder, Gauge, ListChecks, ListOrdered, SlidersHorizontal, Sparkles, Tags, TriangleAlert } from 'lucide-react'
 import type {
   BlindPlaylistExpandPolicy,
+  OptionalMetadataKind,
   PickFileSystemRequest,
   PickFileSystemResponse,
   VideoCodecFamily,
@@ -13,6 +14,7 @@ import { invokeCommand } from '@/services/hostBridge'
 import { useAppStore } from '@/stores/useAppStore'
 import {
   AppButton,
+  AppCheckbox,
   AppInput,
   AppSelect,
   AppSettingCard,
@@ -28,6 +30,8 @@ const FNAME_PRESETS = [
   '%(uploader)s - %(title)s.%(ext)s',
   '%(upload_date)s - %(title)s.%(ext)s',
 ] as const
+
+const OPTIONAL_METADATA: readonly OptionalMetadataKind[] = ['description', 'keywords', 'source_link']
 
 type FnamePresetValue = (typeof FNAME_PRESETS)[number] | 'custom'
 type FloorValue = 'none' | 1080 | 720 | 480
@@ -104,6 +108,7 @@ export function SettingsDownloadSection() {
   }))
 
   const concOptions: SelectOption<number>[] = [1, 2, 3, 4].map((v) => ({ value: v, label: String(v) }))
+  const omitted = settings.omittedMetadata ?? []
   const presetBarConfig = configFromDefaults(settings.defaultPreset)
 
   async function pickDir() {
@@ -198,6 +203,30 @@ export function SettingsDownloadSection() {
               }))
             }}
           />
+        </AppSettingCard>
+
+        <AppSettingCard
+          icon={<Tags className="size-4" />}
+          title={t('settings.download.omitTitle')}
+          description={t('settings.download.omitDesc')}
+          saved={savedCard === 'omit'}
+          error={cardErrors.omit}
+        >
+          <div className="flex flex-wrap items-center justify-end gap-4">
+            {OPTIONAL_METADATA.map((kind) => (
+              <AppCheckbox
+                key={kind}
+                label={enumLabel('OptionalMetadataKind', kind)}
+                checked={!omitted.includes(kind)}
+                onChange={(write) =>
+                  void commitCard('omit', (d) => ({
+                    ...d,
+                    omittedMetadata: OPTIONAL_METADATA.filter((k) => (k === kind ? !write : omitted.includes(k))),
+                  }))
+                }
+              />
+            ))}
+          </div>
         </AppSettingCard>
       </AppSettingGroup>
 
@@ -338,6 +367,20 @@ export function SettingsDownloadSection() {
                 },
               }))
             }
+          />
+        </AppSettingCard>
+
+        <AppSettingCard
+          icon={<ListOrdered className="size-4" />}
+          title={t('settings.download.numberTitle')}
+          description={t('settings.download.numberDesc')}
+          saved={savedCard === 'number'}
+          error={cardErrors.number}
+        >
+          <AppSwitch
+            checked={settings.numberListItems}
+            size="sm"
+            onChange={(val) => void commitCard('number', (d) => ({ ...d, numberListItems: val }))}
           />
         </AppSettingCard>
 

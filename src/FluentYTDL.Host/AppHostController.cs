@@ -761,6 +761,7 @@ internal sealed class AppHostController : IAsyncDisposable
         EnqueueBatchRequest body = DeserializePayload(req, AppJsonContext.Default.EnqueueBatchRequest);
         AppSettings settings = Settings.GetSnapshot();
         List<DownloadEngine.BatchEnqueueSpec> specs = new(body.Items.Count);
+        int lastPosition = body.Items.Max(i => i.Summary?.PlaylistIndex) ?? 0;
 
         Dictionary<(PlatformKind Platform, bool ForceGuest, string? AccountId), RuntimeCapabilities> capsCache = [];
 
@@ -768,6 +769,11 @@ internal sealed class AppHostController : IAsyncDisposable
         {
             ct.ThrowIfCancellationRequested();
             EffectiveIntent intent = IntentCascade.Collapse(settings.DefaultPreset, preset: null, batch: body.BatchOverride, item: item.ItemOverride);
+            if (settings.NumberListItems)
+            {
+                intent = intent with { FilenameTemplate = ListNumbering.Apply(intent.FilenameTemplate, item.Summary?.PlaylistIndex, lastPosition) };
+            }
+
             (intent, CanonicalMedia? effectiveMedia) = await RouteBinder.BindAsync(item.Target.Platform, intent, item.Media, ct).ConfigureAwait(false);
             var capKey = (item.Target.Platform, intent.ForceGuestMode == true, intent.AccountProfileId);
             if (!capsCache.TryGetValue(capKey, out RuntimeCapabilities? caps))

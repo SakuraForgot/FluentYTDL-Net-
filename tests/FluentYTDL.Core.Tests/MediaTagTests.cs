@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using FluentYTDL.Contracts.Media;
 using FluentYTDL.Contracts.Planning;
+using FluentYTDL.Contracts.Settings;
 using FluentYTDL.Core.Media;
 using FluentYTDL.Core.Processing;
 using Xunit;
@@ -172,6 +173,19 @@ public sealed class MediaTagTests
         found["title"] = "Other";
         found.Remove("synopsis");
         Assert.Equal([MediaTag.Title, MediaTag.Description], TagReadback.FindMismatches(written, found));
+    }
+
+    [Fact]
+    public void OmittedKinds_AreLeftOut_AndTheRestStays()
+    {
+        IReadOnlyDictionary<MediaTag, string> all = Tags(Video);
+        IReadOnlyDictionary<MediaTag, string> some = MediaMetadataPayload.From(
+            Map(Video), null, null, audioOnly: false, writeTags: true, [OptionalMetadataKind.Description, OptionalMetadataKind.SourceLink]).Tags;
+
+        Assert.Contains(MediaTag.Description, all.Keys);
+        Assert.Equal(
+            all.Keys.Except([MediaTag.Description, MediaTag.SourceUrl, MediaTag.Comment]).Order(),
+            some.Keys.Order());
     }
 
     /// <summary>"Me at the zoo" has one ready-made MP4: nothing is merged, though the plan expected MKV.</summary>

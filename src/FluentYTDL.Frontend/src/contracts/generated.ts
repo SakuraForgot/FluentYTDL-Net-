@@ -97,6 +97,8 @@ export type GlassTempoKind = 'default' | 'quick';
 
 export type NavLayoutKind = 'bottom_dock' | 'left_rail';
 
+export type OptionalMetadataKind = 'description' | 'keywords' | 'source_link';
+
 export type ProxyModeKind = 'off' | 'system' | 'http' | 'socks5';
 
 export type RestrictedQualityAction = 'shelve' | 'download';
@@ -1291,6 +1293,8 @@ export interface AppSettings {
   readonly switchRouteOnFailure: boolean;
   readonly restrictedQuality: RestrictedQualityAction;
   readonly skipKnownVideos: boolean;
+  readonly numberListItems: boolean;
+  readonly omittedMetadata: readonly (OptionalMetadataKind)[] | null;
 }
 
 export interface CustomArgsValidationResult {

@@ -1,4 +1,5 @@
 using FluentYTDL.Contracts.Media;
+using FluentYTDL.Contracts.Settings;
 
 namespace FluentYTDL.Core.Processing;
 
@@ -13,18 +14,41 @@ public sealed record MediaMetadataPayload(
     IReadOnlyDictionary<MediaTag, string> Tags)
 {
     /// <param name="audioOnly">A song saved as audio is titled by its song name, a video by its own title.</param>
-    public static MediaMetadataPayload From(CanonicalMedia? media, string? fallbackUrl, string? fallbackId, bool audioOnly, bool writeTags)
+    /// <param name="omitted">What the user does not want in files although metadata is on.</param>
+    public static MediaMetadataPayload From(
+        CanonicalMedia? media,
+        string? fallbackUrl,
+        string? fallbackId,
+        bool audioOnly,
+        bool writeTags,
+        IReadOnlyList<OptionalMetadataKind>? omitted = null)
     {
         MediaSummary? summary = media?.Summary;
         MediaTagFacts? facts = media?.Tags;
         string? videoId = summary?.MediaId ?? fallbackId;
+        Dictionary<MediaTag, string> tags = writeTags
+            ? BuildTags(summary, facts, SourceUrlTag.Clean(summary?.CanonicalUrl ?? fallbackUrl), videoId, audioOnly)
+            : [];
+        foreach (MediaTag tag in (omitted ?? []).SelectMany(TagsOf))
+        {
+            tags.Remove(tag);
+        }
+
         return new MediaMetadataPayload(
             summary?.Title,
             summary?.ChannelName,
             videoId,
             facts?.UploadDate?.Replace("-", string.Empty, StringComparison.Ordinal),
-            writeTags ? BuildTags(summary, facts, SourceUrlTag.Clean(summary?.CanonicalUrl ?? fallbackUrl), videoId, audioOnly) : new Dictionary<MediaTag, string>());
+            tags);
     }
+
+    private static MediaTag[] TagsOf(OptionalMetadataKind kind) => kind switch
+    {
+        OptionalMetadataKind.Description => [MediaTag.Description],
+        OptionalMetadataKind.Keywords => [MediaTag.Keywords, MediaTag.Categories, MediaTag.Genre],
+        OptionalMetadataKind.SourceLink => [MediaTag.SourceUrl, MediaTag.Comment],
+        _ => [],
+    };
 
     private static Dictionary<MediaTag, string> BuildTags(MediaSummary? summary, MediaTagFacts? facts, string? sourceUrl, string? videoId, bool audioOnly)
     {

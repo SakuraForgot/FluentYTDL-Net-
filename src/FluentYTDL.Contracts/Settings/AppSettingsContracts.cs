@@ -186,6 +186,22 @@ public enum RestrictedQualityAction
     Download,
 }
 
+/// <summary>Kinds of metadata the user can leave out of files. Title, artist and date are always written.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<OptionalMetadataKind>))]
+public enum OptionalMetadataKind
+{
+    [JsonStringEnumMemberName("description")]
+    Description,
+
+    /// <summary>Keywords, categories and genre.</summary>
+    [JsonStringEnumMemberName("keywords")]
+    Keywords,
+
+    /// <summary>The link to the video, also in the comment.</summary>
+    [JsonStringEnumMemberName("source_link")]
+    SourceLink,
+}
+
 public sealed record AppSettings(
     int SchemaVersion,
     AppLanguageMode Language,
@@ -229,7 +245,10 @@ public sealed record AppSettings(
     RouteIdentityKind FirstRoute = RouteIdentityKind.Guest,
     bool SwitchRouteOnFailure = true,
     RestrictedQualityAction RestrictedQuality = RestrictedQualityAction.Shelve,
-    bool SkipKnownVideos = true)
+    bool SkipKnownVideos = true,
+    bool NumberListItems = false,
+    // Null: everything is written.
+    IReadOnlyList<OptionalMetadataKind>? OmittedMetadata = null)
 {
     public static AppSettings CreateDefault(string defaultOutputDirectory) => new(
         SchemaVersion: 1,
