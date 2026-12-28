@@ -181,6 +181,7 @@ public static class ContractCodeCatalog
         "extractor_broken",
         "ffmpeg_failed",
         "ffmpeg_not_found",
+        "file_incomplete",
         "file_missing",
         "filename_too_long",
         "format_unavailable",
@@ -342,6 +343,8 @@ public static class ContractCodeCatalog
         "ffmpeg_missing_for_loudnorm",
         "ffmpeg_missing_for_metadata",
         "loudnorm_failed_kept_original",
+        "parts_skipped",
+        "shorter_than_expected",
         "subtitle_embed_unconfirmed_kept_external",
         "subtitle_validation_warning",
         "tags_not_confirmed");

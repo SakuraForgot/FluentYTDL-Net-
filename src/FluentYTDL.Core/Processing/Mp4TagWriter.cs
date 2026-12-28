@@ -8,6 +8,8 @@ namespace FluentYTDL.Core.Processing;
 /// <summary>Writes tags and the cover into MP4 / M4A files with AtomicParsley.</summary>
 internal sealed class Mp4TagWriter(AppPaths paths, ToolchainManager toolchain, TaggedFileVerifier verifier)
 {
+    private const int MaxTextBytes = 255;
+
     public async Task<StagedArtifactCandidate> WriteAsync(
         StagedArtifactCandidate primary,
         string? coverPath,
@@ -24,7 +26,7 @@ internal sealed class Mp4TagWriter(AppPaths paths, ToolchainManager toolchain, T
             return primary;
         }
 
-        Dictionary<MediaTag, string> tags = meta.Tags.Where(t => Fits(t.Key, t.Value)).ToDictionary();
+        IReadOnlyDictionary<MediaTag, string> tags = meta.Tags;
         bool writeCover = embedCover && File.Exists(coverPath);
         if (tags.Count == 0 && !writeCover)
         {
@@ -33,13 +35,7 @@ internal sealed class Mp4TagWriter(AppPaths paths, ToolchainManager toolchain, T
 
         ContainerSnapshot original = await verifier.ReadOriginalAsync(primary.StagedPath, ct).ConfigureAwait(false);
         string candidateOut = Path.Combine(staging.WorkDir, $"ap_out{primary.TargetExtension}");
-        List<string> args = [primary.StagedPath];
-        foreach ((MediaTag tag, string value) in tags)
-        {
-            args.AddRange(MediaTagNames.AtomicParsleyOption(tag) is { } option
-                ? [option, value]
-                : ["--rDNSatom", value, $"name={MediaTagNames.Own(tag)}", "domain=com.fluentytdl"]);
-        }
+        List<string> args = [primary.StagedPath, .. TagArguments(tags)];
 
         if (writeCover)
         {
@@ -70,9 +66,48 @@ internal sealed class Mp4TagWriter(AppPaths paths, ToolchainManager toolchain, T
         return primary with { SizeBytes = new FileInfo(primary.StagedPath).Length };
     }
 
-    /// <summary>AtomicParsley cuts ordinary text at 255 bytes; leaving a tag out is better than half a title.</summary>
-    private static bool Fits(MediaTag tag, string value) =>
-        tag == MediaTag.Description || Encoding.UTF8.GetByteCount(value) <= (MediaTagNames.AtomicParsleyOption(tag) is null ? 4096 : 255);
+    /// <summary>
+    /// AtomicParsley cuts ordinary text at 255 bytes, even inside a character. Longer text is shortened here instead,
+    /// and written in full to a FLUENTYTDL_ atom next to it.
+    /// </summary>
+    internal static List<string> TagArguments(IReadOnlyDictionary<MediaTag, string> tags)
+    {
+        List<string> args = [];
+        foreach ((MediaTag tag, string value) in tags)
+        {
+            string? option = MediaTagNames.AtomicParsleyOption(tag);
+            bool fits = tag == MediaTag.Description || Encoding.UTF8.GetByteCount(value) <= MaxTextBytes;
+            if (option is not null)
+            {
+                args.AddRange([option, fits ? value : Shorten(value)]);
+            }
+
+            if (option is null || !fits)
+            {
+                args.AddRange(["--rDNSatom", value, $"name={MediaTagNames.Own(tag)}", "domain=com.fluentytdl"]);
+            }
+        }
+
+        return args;
+    }
+
+    private static string Shorten(string value)
+    {
+        StringBuilder kept = new();
+        int room = MaxTextBytes - Encoding.UTF8.GetByteCount("…");
+        foreach (Rune rune in value.EnumerateRunes())
+        {
+            room -= rune.Utf8SequenceLength;
+            if (room < 0)
+            {
+                break;
+            }
+
+            kept.Append(rune.ToString());
+        }
+
+        return kept.Append('…').ToString();
+    }
 
     private static void TryDelete(string path)
     {

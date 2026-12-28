@@ -543,6 +543,17 @@
       ]
     },
     {
+      "code": "file_incomplete",
+      "category": "network",
+      "severity": "recoverable",
+      "priority": 68,
+      "retry": { "policy": "immediate", "max": 1 },
+      "fix": null,
+      "patterns": [
+        { "kind": "substr", "value": "The downloaded file is incomplete" }
+      ]
+    },
+    {
       "code": "fragment_retry",
       "category": "network",
       "severity": "warning",

@@ -33,6 +33,7 @@ public sealed class PostProcessor
     private readonly MediaInspector _inspector;
     private readonly HttpClient? _injectedHttpClient;
     private readonly SettingsService? _settings;
+    private readonly DownloadedFileCheck _fileCheck;
     private readonly Mp4TagWriter _mp4Tags;
     private readonly MatroskaTagWriter _matroskaTags;
     private readonly AudioTagWriter _audioTags;
@@ -49,12 +50,14 @@ public sealed class PostProcessor
         _inspector = inspector;
         _injectedHttpClient = httpClient;
         _settings = settings;
+        _fileCheck = new DownloadedFileCheck(paths, toolchain);
         TaggedFileVerifier verifier = new(paths, toolchain);
         _mp4Tags = new Mp4TagWriter(paths, toolchain, verifier);
         _matroskaTags = new MatroskaTagWriter(paths, toolchain, verifier);
         _audioTags = new AudioTagWriter(verifier);
     }
 
+    /// <exception cref="InvalidDataException">The downloaded file is incomplete or cannot be read.</exception>
     public async Task<PostProcessOutcome> ExecuteAsync(
         ExecutionPlan plan,
         StagingTransaction staging,
@@ -64,7 +67,8 @@ public sealed class PostProcessor
         IReadOnlyList<ThumbnailCandidate>? fallbackThumbnails = null,
         string? filenameTemplate = null,
         bool allowCandidateFallback = true,
-        Action<FluentYTDL.Contracts.Tasks.TaskPostProcessKind>? onStep = null)
+        Action<FluentYTDL.Contracts.Tasks.TaskPostProcessKind>? onStep = null,
+        DownloadFacts? facts = null)
     {
         List<StagedArtifactCandidate> working = initialCandidates.ToList();
         List<string> warnings = [];
@@ -111,6 +115,11 @@ public sealed class PostProcessor
         FluentYTDL.Contracts.Tasks.TaskPostProcessKind embedKind = plan.Cover.Embed && stagedCover is not null
             ? FluentYTDL.Contracts.Tasks.TaskPostProcessKind.EmbeddingThumbnail
             : FluentYTDL.Contracts.Tasks.TaskPostProcessKind.EmbeddingMetadata;
+
+        if (primary is not null)
+        {
+            await _fileCheck.RunAsync(primary.StagedPath, facts, warnings, ct).ConfigureAwait(false);
+        }
 
         foreach (PostProcessStepPlan step in plan.PostProcessSteps)
         {

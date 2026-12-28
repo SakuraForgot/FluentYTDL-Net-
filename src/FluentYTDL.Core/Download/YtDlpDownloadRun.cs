@@ -9,6 +9,7 @@ using FluentYTDL.Core.Auth;
 using FluentYTDL.Core.Diagnostics;
 using FluentYTDL.Core.Extraction;
 using FluentYTDL.Core.Observability;
+using FluentYTDL.Core.Processing;
 using FluentYTDL.Core.Routes;
 using FluentYTDL.Core.Runtime;
 using FluentYTDL.Core.Settings;
@@ -31,10 +32,12 @@ internal enum YtDlpDownloadOutcome
 }
 
 /// <param name="Auth">The identity of the last run.</param>
+/// <param name="PartsSkipped">yt-dlp left out parts of the video it could not get.</param>
 internal sealed record YtDlpDownloadResult(
     YtDlpDownloadOutcome Outcome,
     IReadOnlyList<StagedArtifactCandidate> Candidates,
-    ResolvedExecutionAuth Auth);
+    ResolvedExecutionAuth Auth,
+    bool PartsSkipped = false);
 
 internal delegate Task<ProcessRunResult> YtDlpRunner(
     string executablePath,
@@ -239,7 +242,7 @@ internal sealed class YtDlpDownloadRun(
                 }
             }
 
-            return new YtDlpDownloadResult(YtDlpDownloadOutcome.Completed, candidates, authState);
+            return new YtDlpDownloadResult(YtDlpDownloadOutcome.Completed, candidates, authState, DownloadedFileCheck.SkippedParts(res.OutputLines));
         }
     }
 }

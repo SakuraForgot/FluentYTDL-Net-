@@ -1356,6 +1356,10 @@ const enUS = {
       title: 'FFmpeg component is missing',
       body: 'Open Components & updates to check or import FFmpeg.',
     },
+    file_incomplete: {
+      title: 'The downloaded file is incomplete',
+      body: 'The download stopped partway, so the file was not kept. Try again.',
+    },
     file_missing: {
       title: 'Downloaded file was not found',
       body: 'It may have been moved or deleted. You can download it again.',
@@ -1627,6 +1631,8 @@ const enUS = {
     ffmpeg_missing_for_loudnorm: 'FFmpeg is missing; volume normalization skipped',
     ffmpeg_missing_for_metadata: 'FFmpeg is missing; metadata not written',
     loudnorm_failed_kept_original: 'Volume normalization failed; original audio kept',
+    parts_skipped: 'A few parts could not be downloaded; playback may skip',
+    shorter_than_expected: 'Much shorter than the site says; it may be incomplete',
     subtitle_embed_unconfirmed_kept_external: 'Kept external subtitle file because embedding could not be verified',
     subtitle_validation_warning: 'Some subtitle formatting warnings were detected',
   },

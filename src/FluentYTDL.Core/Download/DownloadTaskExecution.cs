@@ -45,4 +45,16 @@ internal sealed class ActiveTaskExecution(
     public Task FinishedTask => _finishedTcs.Task;
 
     public void MarkFinished() => _finishedTcs.TrySetResult();
+
+    public void Cancel()
+    {
+        try
+        {
+            Cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The task ended by itself at this very moment.
+        }
+    }
 }

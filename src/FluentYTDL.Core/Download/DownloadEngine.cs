@@ -32,6 +32,7 @@ public sealed class DownloadEngine : IAsyncDisposable
 {
     private readonly AppPaths _paths;
     private readonly SettingsService _settings;
+    private readonly DiagnosticsEngine _diagnostics;
     private readonly SqliteDatabase _db;
     private readonly AuthService _auth;
     private readonly ExtractionCoordinator _extractor;
@@ -69,6 +70,7 @@ public sealed class DownloadEngine : IAsyncDisposable
     {
         _paths = paths;
         _settings = settings;
+        _diagnostics = diagnostics;
         _db = db;
         _auth = auth;
         _extractor = extractor;
@@ -426,7 +428,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 return (true, immediatePausedRecord);
             }
 
-            activeExec.Cts.Cancel();
+            activeExec.Cancel();
             if (waitExitTask is not null)
             {
                 await WaitShortForExitAsync(waitExitTask, TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
@@ -606,7 +608,7 @@ public sealed class DownloadEngine : IAsyncDisposable
 
         if (activeExec is not null)
         {
-            activeExec.Cts.Cancel();
+            activeExec.Cancel();
             procCtrl?.KillTree();
             if (exitTask is not null)
             {
@@ -705,7 +707,7 @@ public sealed class DownloadEngine : IAsyncDisposable
 
         if (activeExec is not null)
         {
-            activeExec.Cts.Cancel();
+            activeExec.Cancel();
             procCtrl?.KillTree();
             if (exitTask is not null)
             {
@@ -974,6 +976,20 @@ public sealed class DownloadEngine : IAsyncDisposable
 
             await _state.PersistAsync(exec, status, ex.Diagnosis.Code).ConfigureAwait(false);
         }
+        catch (InvalidDataException ex)
+        {
+            DiagnosisResult diagnosis = _diagnostics.Diagnose(0, DownloadedFileCheck.IncompleteMessage, phase: "postprocess");
+            _observability.Log(TraceLogLevel.Warning, "download.incomplete", ex.Message, taskId: work.InitialRecord.Id, runId: runId);
+            lock (exec.StateLock)
+            {
+                exec.CurrentRecord = exec.CurrentRecord with
+                {
+                    DiagnosisJson = JsonSerializer.Serialize(diagnosis, AppJsonContext.Default.DiagnosisResult),
+                };
+            }
+
+            await _state.PersistAsync(exec, TaskStatusKind.AttentionNeeded, diagnosis.Code).ConfigureAwait(false);
+        }
         catch (OperationCanceledException)
         {
             await HandleCancellationOrPauseAsync(exec, exec.Staging, shutdownToken).ConfigureAwait(false);
@@ -1080,6 +1096,7 @@ public sealed class DownloadEngine : IAsyncDisposable
             await _state.PersistAsync(exec, TaskStatusKind.Downloading, null).ConfigureAwait(false);
 
             IReadOnlyList<StagedArtifactCandidate> candidates = [];
+            bool partsSkipped = false;
             if (plan.DeliveryMode == DeliveryMode.CoverOnly && plan.Cover.FetchSelectedCandidateDirectly)
             {
                 lock (exec.StateLock)
@@ -1125,6 +1142,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 }
 
                 candidates = run.Candidates;
+                partsSkipped = run.PartsSkipped;
                 authState = run.Auth;
             }
 
@@ -1180,7 +1198,10 @@ public sealed class DownloadEngine : IAsyncDisposable
                 fallbackThumbnails: media?.Thumbnails,
                 filenameTemplate: work.Intent.FilenameTemplate,
                 allowCandidateFallback: work.Intent.Cover is CoverSelectionAuto,
-                onStep: ShowPostProcessStep).ConfigureAwait(false);
+                onStep: ShowPostProcessStep,
+                facts: new DownloadFacts(
+                    partsSkipped,
+                    ExpectedSeconds: plan.Clip.Enabled || settings.CustomDownloadArgs.Length > 0 ? null : media?.Summary.DurationSeconds)).ConfigureAwait(false);
 
             if (plan.DeliveryMode == DeliveryMode.CoverOnly && postOutcome.FinalCandidates.Count == 0 && work.Media is not null)
             {
@@ -1394,7 +1415,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 ManagedProcessRunner.TryKillProcessTree(p);
             }
 
-            exec.Cts.Cancel();
+            exec.Cancel();
         }
 
         try

@@ -1358,6 +1358,10 @@ const zhCN = {
       title: '找不到 FFmpeg 组件',
       body: '合并音视频需要 FFmpeg，请前往“组件与更新”检查或导入。',
     },
+    file_incomplete: {
+      title: '下载的文件不完整',
+      body: '文件下载到一半就断了，没有保留。请重试。',
+    },
     file_missing: {
       title: '找不到已下载的文件',
       body: '文件可能已被移动、重命名或删除，可以重新下载。',
@@ -1629,6 +1633,8 @@ const zhCN = {
     ffmpeg_missing_for_loudnorm: '缺少 FFmpeg，未能执行音量标准化',
     ffmpeg_missing_for_metadata: '缺少 FFmpeg，未写入元数据',
     loudnorm_failed_kept_original: '音量标准化失败，已保留原始音频',
+    parts_skipped: '有几小段没能下载到，播放时可能会跳一下',
+    shorter_than_expected: '文件比网站标注的时长短很多，可能不完整',
     subtitle_embed_unconfirmed_kept_external: '未能确认字幕内嵌结果，已同时保留独立字幕文件',
     subtitle_validation_warning: '部分字幕格式存在兼容性警告',
   },
