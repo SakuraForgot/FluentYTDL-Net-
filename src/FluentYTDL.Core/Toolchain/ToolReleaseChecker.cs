@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using FluentYTDL.Contracts.Diagnostics;
@@ -26,7 +25,7 @@ internal sealed record ToolReleaseLookup(
     DateTimeOffset? PublishedAtUtc = null);
 
 /// <summary>
-/// Finds the newest online release of a tool: from the cache for 24 hours, then GitHub, then the mirror.
+/// Finds the newest online release of a tool: from the cache for 24 hours, then GitHub.
 /// Knows nothing about what is installed; <see cref="ToolUpdateDecision"/> compares the two.
 /// </summary>
 internal sealed class ToolReleaseChecker(
@@ -37,7 +36,6 @@ internal sealed class ToolReleaseChecker(
 {
     public const string GitHubApiBaseUrl = "https://api.github.com";
     public const string GitHubDownloadBaseUrl = "https://github.com";
-    private const string MirrorBaseUrl = "https://fluentytdl.sakuraforgot.com/v1";
 
     public static ToolReleaseTarget ResolveTarget(
         ExternalToolKind kind,
@@ -169,29 +167,6 @@ internal sealed class ToolReleaseChecker(
                 upstreamFailure = ex;
             }
 
-            // Mirror failover ONLY for standard stable/nightly/master components (NEVER sabr or pot_provider).
-            string? mirrorUrl = TryGetMirrorMetadataUrl(kind, channel);
-            if (!string.IsNullOrWhiteSpace(mirrorUrl))
-            {
-                observability?.Log(
-                    TraceLogLevel.Warning,
-                    "toolchain.check",
-                    $"GitHub check failed for {kind} (rateLimited={rateLimited}); failing over to metadata mirror.");
-                ToolReleaseLookup? mirrorResult = await TryCheckViaMirrorAsync(
-                    http,
-                    kind,
-                    owner,
-                    repo,
-                    cacheKey,
-                    mirrorUrl,
-                    cache,
-                    ct).ConfigureAwait(false);
-                if (mirrorResult is not null)
-                {
-                    return mirrorResult;
-                }
-            }
-
             if (rateLimited)
             {
                 return new ToolReleaseLookup(
@@ -281,118 +256,5 @@ internal sealed class ToolReleaseChecker(
         (string owner, string repo) = YouTubeSabrModule.ResolveYtDlpRepository(channel, sabrPolicy);
         string channelKey = channel.ToString().ToLowerInvariant();
         return new(owner, repo, channelKey, $"yt_dlp:{channelKey}");
-    }
-
-    private static string? TryGetMirrorMetadataUrl(ExternalToolKind kind, YtDlpChannelKind channel)
-    {
-        return kind switch
-        {
-            ExternalToolKind.YtDlp when channel == YtDlpChannelKind.Sabr => null,
-            ExternalToolKind.YtDlp => $"{MirrorBaseUrl}/updates/components/yt-dlp?channel={channel.ToString().ToLowerInvariant()}",
-            ExternalToolKind.Ffmpeg => $"{MirrorBaseUrl}/updates/components/ffmpeg?channel=stable",
-            ExternalToolKind.Deno => $"{MirrorBaseUrl}/updates/components/deno?channel=stable",
-            ExternalToolKind.AtomicParsley => $"{MirrorBaseUrl}/updates/components/atomicparsley?channel=stable",
-            _ => null,
-        };
-    }
-
-    private async Task<ToolReleaseLookup?> TryCheckViaMirrorAsync(
-        HttpClient http,
-        ExternalToolKind kind,
-        string owner,
-        string repo,
-        string cacheKey,
-        string mirrorUrl,
-        ReleaseCacheStore cache,
-        CancellationToken ct)
-    {
-        try
-        {
-            using HttpResponseMessage resp = await http.GetAsync(mirrorUrl, ct).ConfigureAwait(false);
-            if (!resp.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            using JsonDocument doc = await JsonDocument.ParseAsync(
-                await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false),
-                cancellationToken: ct).ConfigureAwait(false);
-
-            JsonElement root = doc.RootElement;
-            if (root.TryGetProperty("schema_version", out JsonElement schemaEl)
-                && schemaEl.ValueKind == JsonValueKind.Number
-                && schemaEl.TryGetInt32(out int schemaVer)
-                && schemaVer != 1)
-            {
-                return null;
-            }
-
-            if (!root.TryGetProperty("generated_at", out JsonElement genEl)
-                || genEl.ValueKind != JsonValueKind.String
-                || !DateTimeOffset.TryParse(genEl.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset generatedAt))
-            {
-                return null;
-            }
-
-            DateTimeOffset now = DateTimeOffset.UtcNow;
-            if (generatedAt < now.AddHours(-24) || generatedAt > now.AddMinutes(5))
-            {
-                observability?.Log(TraceLogLevel.Warning, "toolchain.mirror", $"Rejected mirror response for {kind}: generated_at={generatedAt:O} outside [-24h, +5m] window.");
-                return null;
-            }
-
-            string expectedRepo = $"{owner}/{repo}";
-            if (!root.TryGetProperty("repository", out JsonElement repoEl)
-                || repoEl.ValueKind != JsonValueKind.String
-                || !string.Equals(repoEl.GetString()?.Trim(), expectedRepo, StringComparison.OrdinalIgnoreCase))
-            {
-                observability?.Log(TraceLogLevel.Warning, "toolchain.mirror", $"Rejected mirror response for {kind}: repository mismatch.");
-                return null;
-            }
-
-            string? rawTag = root.TryGetProperty("tag_name", out JsonElement tagEl) ? tagEl.GetString()?.Trim() : null;
-            if (string.IsNullOrWhiteSpace(rawTag))
-            {
-                return null;
-            }
-
-            string? releaseName = root.TryGetProperty("name", out JsonElement nameEl) ? nameEl.GetString() : null;
-            string? htmlUrl = root.TryGetProperty("html_url", out JsonElement htmlEl) && htmlEl.ValueKind == JsonValueKind.String
-                ? htmlEl.GetString()
-                : $"{GitHubDownloadBaseUrl}/{owner}/{repo}/releases/tag/{Uri.EscapeDataString(rawTag)}";
-
-            string? matchedUrl = ReleaseAssets.FindMatchingAssetUrl(kind, root, out string? expectedSha, out _, out string? matchedAssetName);
-            if (string.IsNullOrWhiteSpace(matchedUrl) || string.IsNullOrWhiteSpace(matchedAssetName))
-            {
-                return null;
-            }
-
-            // Security: Reconstruct official GitHub download URL rather than trusting arbitrary mirror asset URLs.
-            string reconstructedDlUrl =
-                $"{GitHubDownloadBaseUrl}/{owner}/{repo}/releases/download/{Uri.EscapeDataString(rawTag)}/{Uri.EscapeDataString(matchedAssetName)}";
-            string? latestVersion = ToolVersions.NormalizeRemoteVersion(kind, rawTag, releaseName, matchedAssetName);
-
-            var found = new CachedReleaseEntry(
-                latestVersion,
-                reconstructedDlUrl,
-                htmlUrl,
-                ETag: null,
-                CheckedAtUtc: now,
-                RawTag: rawTag,
-                ExpectedSha256: expectedSha,
-                PublishedAtUtc: ReleaseAssets.ReadPublishedAt(root));
-            releaseCache.Put(cacheKey, found);
-
-            return found.ToLookup(now, fromCache: false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            observability?.Log(TraceLogLevel.Warning, "toolchain.mirror", $"Mirror failover failed for {kind}: {ex.Message}");
-            return null;
-        }
     }
 }

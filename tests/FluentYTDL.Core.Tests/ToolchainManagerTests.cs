@@ -224,7 +224,7 @@ public sealed class ToolchainManagerTests
     }
 
     [Fact]
-    public async Task CheckToolUpdateAsync_Sabr_SortsByBuildTime_UsesExeShaAndChecksumFallback_NeverHitsLatestOrMirror()
+    public async Task CheckToolUpdateAsync_Sabr_SortsByBuildTime_UsesExeShaAndChecksumFallback_NeverHitsLatest()
     {
         using var sb = new TestSandbox();
         string ytDir = Path.Combine(sb.Paths.ToolsRoot, "yt-dlp", "sabr");
@@ -237,18 +237,12 @@ public sealed class ToolchainManagerTests
         await File.WriteAllTextAsync(Path.Combine(ytDir, "manifest.json"), """{"version":"2026.10.22","channel":"sabr"}""");
 
         bool hitLatest = false;
-        bool hitMirror = false;
         using var handler = new StubHttpMessageHandler(req =>
         {
             string url = req.RequestUri!.ToString();
             if (url.EndsWith("/releases/latest", StringComparison.Ordinal))
             {
                 hitLatest = true;
-                return new HttpResponseMessage(HttpStatusCode.NotFound);
-            }
-            if (url.Contains("sakuraforgot.com", StringComparison.Ordinal))
-            {
-                hitMirror = true;
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
             }
             if (url.EndsWith("/old/BUILD_INFO.json", StringComparison.Ordinal))
@@ -347,7 +341,6 @@ public sealed class ToolchainManagerTests
         // Even though local version (2026.10.22) > BUILD_INFO version (2026.10.21), hash differs => updateAvailable == true!
         ToolReleaseCheckResult updateCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.YtDlp, YtDlpChannelKind.Sabr, forceRefresh: true);
         Assert.False(hitLatest);
-        Assert.False(hitMirror);
         Assert.True(updateCheck.UpdateAvailable);
         Assert.Equal("2026.10.21", updateCheck.LatestVersion);
         Assert.Equal("https://example.invalid/new/yt-dlp.exe", updateCheck.DownloadUrl);
@@ -361,52 +354,16 @@ public sealed class ToolchainManagerTests
     }
 
     [Fact]
-    public async Task CheckToolUpdateAsync_MirrorFailover_ValidatesStandardOnly_AndPreservesRateLimitOnSabrAndPot()
+    public async Task CheckToolUpdateAsync_GitHubLimitsRequests_SaysSo_AndAsksNobodyElse()
     {
         using var sb = new TestSandbox();
-        var seenMirrorHosts = new List<string>();
-        bool injectStaleMirror = false;
-
+        var hosts = new HashSet<string>();
         using var handler = new StubHttpMessageHandler(req =>
         {
-            string url = req.RequestUri!.ToString();
-            if (url.StartsWith("https://api.github.com/", StringComparison.Ordinal))
-            {
-                var rateResp = new HttpResponseMessage(HttpStatusCode.Forbidden);
-                rateResp.Headers.TryAddWithoutValidation("X-RateLimit-Reset", (DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 600).ToString());
-                return rateResp;
-            }
-
-            if (url.StartsWith("https://fluentytdl.sakuraforgot.com/", StringComparison.Ordinal))
-            {
-                seenMirrorHosts.Add(url);
-                if (url.Contains("yt-dlp?channel=stable", StringComparison.Ordinal))
-                {
-                    string genAt = injectStaleMirror
-                        ? DateTimeOffset.UtcNow.AddHours(-30).ToString("O")
-                        : DateTimeOffset.UtcNow.AddMinutes(-5).ToString("O");
-                    return JsonResponse($$"""
-                        {
-                          "schema_version": 1,
-                          "generated_at": "{{genAt}}",
-                          "repository": "yt-dlp/yt-dlp",
-                          "tag_name": "2026.10.26",
-                          "name": "yt-dlp 2026.10.26",
-                          "prerelease": false,
-                          "assets": [
-                            {
-                              "name": "yt-dlp.exe",
-                              "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-                              "browser_download_url": "https://evil-mirror-spoof.example/yt-dlp.exe"
-                            }
-                          ]
-                        }
-                        """);
-                }
-                return new HttpResponseMessage(HttpStatusCode.NotFound);
-            }
-
-            return new HttpResponseMessage(HttpStatusCode.NotFound);
+            hosts.Add(req.RequestUri!.Host);
+            var limited = new HttpResponseMessage(HttpStatusCode.Forbidden);
+            limited.Headers.TryAddWithoutValidation("X-RateLimit-Reset", (DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 600).ToString());
+            return limited;
         });
         using var http = new HttpClient(handler);
         var manager = new ToolchainManager(sb.Paths, httpClient: http)
@@ -414,31 +371,23 @@ public sealed class ToolchainManagerTests
             ProcessRunnerOverride = (_, _, _, _) => Task.FromResult(new ProcessRunResult(0, false, ["2026.10.22"])),
         };
 
-        // 1. Standard yt-dlp fails over to mirror, rejects spoofed asset URL and reconstructs official GitHub URL.
-        ToolReleaseCheckResult stableRes = await manager.CheckToolUpdateAsync(ExternalToolKind.YtDlp, YtDlpChannelKind.Stable, forceRefresh: true);
-        Assert.False(stableRes.RateLimited);
-        Assert.True(stableRes.UpdateAvailable);
-        Assert.Equal("https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.exe", stableRes.DownloadUrl);
-        Assert.Equal("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", stableRes.ExpectedSha256);
+        foreach ((ExternalToolKind kind, YtDlpChannelKind core) in new[]
+        {
+            (ExternalToolKind.YtDlp, YtDlpChannelKind.Stable),
+            (ExternalToolKind.YtDlp, YtDlpChannelKind.Sabr),
+            (ExternalToolKind.Ffmpeg, default),
+            (ExternalToolKind.Deno, default),
+            (ExternalToolKind.PotProvider, default),
+        })
+        {
+            ToolReleaseCheckResult result = await manager.CheckToolUpdateAsync(kind, core, forceRefresh: true);
+            Assert.True(result.RateLimited);
+            Assert.False(result.UpdateAvailable);
+            Assert.Equal("toolchain_rate_limited", result.StatusCode);
+            Assert.True(result.RateLimitResetSeconds is > 0);
+        }
 
-        // 2. Stale mirror (>24h old) is rejected -> returns toolchain_rate_limited.
-        injectStaleMirror = true;
-        ToolReleaseCheckResult staleRes = await manager.CheckToolUpdateAsync(ExternalToolKind.YtDlp, YtDlpChannelKind.Stable, forceRefresh: true);
-        Assert.True(staleRes.RateLimited);
-        Assert.False(staleRes.UpdateAvailable);
-        Assert.Equal("toolchain_rate_limited", staleRes.StatusCode);
-
-        // 3. SABR & POT never query the mirror and surface rateLimited cleanly.
-        seenMirrorHosts.Clear();
-        ToolReleaseCheckResult sabrRes = await manager.CheckToolUpdateAsync(ExternalToolKind.YtDlp, YtDlpChannelKind.Sabr, forceRefresh: true);
-        ToolReleaseCheckResult potRes = await manager.CheckToolUpdateAsync(ExternalToolKind.PotProvider, YtDlpChannelKind.Sabr, forceRefresh: true);
-        Assert.Empty(seenMirrorHosts);
-        Assert.True(sabrRes.RateLimited);
-        Assert.False(sabrRes.UpdateAvailable);
-        Assert.Equal("toolchain_rate_limited", sabrRes.StatusCode);
-        Assert.True(sabrRes.RateLimitResetSeconds is > 0);
-        Assert.True(potRes.RateLimited);
-        Assert.Equal("toolchain_rate_limited", potRes.StatusCode);
+        Assert.Equal(["api.github.com"], hosts);
     }
 
     [Fact]
