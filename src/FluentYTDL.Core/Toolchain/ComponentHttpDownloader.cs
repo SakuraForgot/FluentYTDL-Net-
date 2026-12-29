@@ -6,7 +6,6 @@ using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
 using FluentYTDL.Contracts.Diagnostics;
 using FluentYTDL.Contracts.Settings;
-using FluentYTDL.Contracts.Toolchain;
 using FluentYTDL.Core.Observability;
 using FluentYTDL.Core.Runtime;
 using Microsoft.Win32.SafeHandles;
@@ -14,7 +13,7 @@ using Microsoft.Win32.SafeHandles;
 namespace FluentYTDL.Core.Toolchain;
 
 /// <summary>
-/// Resilient HTTPS downloader for external toolchain binaries and archives.
+/// Resilient HTTPS downloader for release files of the tools and of the program itself.
 /// Enforces an explicit GitHub CDN host allowlist across redirects, a per-read
 /// stall watchdog, byte-offset <c>Range</c> resume on interrupted transfers,
 /// adaptive up to 4-connection segmented transfers for large (&gt;= 32 MiB) files,
@@ -111,10 +110,10 @@ internal sealed partial class ComponentHttpDownloader
     }
 
     public async Task<long> DownloadFileAsync(
-        ExternalToolKind kind,
+        string name,
         Uri initialUri,
         string destinationPath,
-        Action<ToolDownloadProgressPayload>? onProgress = null,
+        Action<DownloadProgress>? onProgress = null,
         CancellationToken ct = default)
     {
         if (!IsAllowedDownloadUri(initialUri, _allowLoopbackForTesting))
@@ -145,7 +144,7 @@ internal sealed partial class ComponentHttpDownloader
         int usedConnections = 1;
         HttpResponseMessage? reusedInitialResponse = null;
 
-        onProgress?.Invoke(new ToolDownloadProgressPayload(kind, "downloading", 0, null, 0, null));
+        onProgress?.Invoke(new DownloadProgress(0, null, 0, null));
 
         try
         {
@@ -177,7 +176,7 @@ internal sealed partial class ComponentHttpDownloader
                             try
                             {
                                 (downloaded, usedConnections) = await DownloadMultiSegmentAsync(
-                                    kind,
+                                    name,
                                     initialUri,
                                     currentPinnedUri,
                                     http,
@@ -193,7 +192,7 @@ internal sealed partial class ComponentHttpDownloader
                                 _observability?.Log(
                                     TraceLogLevel.Warning,
                                     "toolchain.download",
-                                    $"Segmented download fell back to single stream for {kind}: {ex.Message}");
+                                    $"Segmented download fell back to single stream for {name}: {ex.Message}");
                                 DeleteQuietly(extPartPath);
                                 supportsRange = false;
                             }
@@ -227,7 +226,7 @@ internal sealed partial class ComponentHttpDownloader
                         _observability?.Log(
                             TraceLogLevel.Warning,
                             "toolchain.download",
-                            $"Initial range probe transient error for {kind}; continuing with single stream: {ex.Message}");
+                            $"Initial range probe transient error for {name}; continuing with single stream: {ex.Message}");
                     }
                     finally
                     {
@@ -367,14 +366,14 @@ internal sealed partial class ComponentHttpDownloader
                                     _observability?.Log(
                                         TraceLogLevel.Info,
                                         "toolchain.download",
-                                        $"Downloading {kind} from {currentPinnedUri.Host} (connections=1, totalBytes={knownTotalBytes?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})");
+                                        $"Downloading {name} from {currentPinnedUri.Host} (connections=1, totalBytes={knownTotalBytes?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})");
                                 }
                                 else
                                 {
                                     _observability?.Log(
                                         TraceLogLevel.Warning,
                                         "toolchain.download",
-                                        $"Retrying {kind} download attempt {attempt}/{DefaultMaxAttempts} from offset {resumeOffset} (connections=1)");
+                                        $"Retrying {name} download attempt {attempt}/{DefaultMaxAttempts} from offset {resumeOffset} (connections=1)");
                                 }
 
                                 downloaded = resumeOffset;
@@ -430,9 +429,7 @@ internal sealed partial class ComponentHttpDownloader
                                             double? ratio = knownTotalBytes is > 0
                                                 ? Math.Clamp((double)downloaded / knownTotalBytes.Value, 0.0, 1.0)
                                                 : null;
-                                            onProgress(new ToolDownloadProgressPayload(
-                                                kind,
-                                                "downloading",
+                                            onProgress(new DownloadProgress(
                                                 downloaded,
                                                 knownTotalBytes,
                                                 ratio,
@@ -464,7 +461,7 @@ internal sealed partial class ComponentHttpDownloader
                             _observability?.Log(
                                 TraceLogLevel.Warning,
                                 "toolchain.download",
-                                $"Transient download error for {kind} on attempt {attempt}: {ex.Message}");
+                                $"Transient download error for {name} on attempt {attempt}: {ex.Message}");
                         }
                     }
                 }
@@ -473,9 +470,7 @@ internal sealed partial class ComponentHttpDownloader
 
                 totalWatch.Stop();
                 double avgBps = totalWatch.Elapsed.TotalSeconds > 0.01 ? downloaded / totalWatch.Elapsed.TotalSeconds : downloaded;
-                onProgress?.Invoke(new ToolDownloadProgressPayload(
-                    kind,
-                    "downloading",
+                onProgress?.Invoke(new DownloadProgress(
                     downloaded,
                     knownTotalBytes ?? downloaded,
                     1.0,
@@ -484,7 +479,7 @@ internal sealed partial class ComponentHttpDownloader
                 _observability?.Log(
                     TraceLogLevel.Info,
                     "toolchain.download",
-                    $"Downloaded {kind} ({downloaded} bytes in {totalWatch.ElapsedMilliseconds} ms, {avgBps / 1_000_000.0:F2} MB/s, connections={usedConnections})");
+                    $"Downloaded {name} ({downloaded} bytes in {totalWatch.ElapsedMilliseconds} ms, {avgBps / 1_000_000.0:F2} MB/s, connections={usedConnections})");
 
                 return downloaded;
             }
@@ -506,13 +501,13 @@ internal sealed partial class ComponentHttpDownloader
     }
 
     private async Task<(long DownloadedBytes, int ConnectionsUsed)> DownloadMultiSegmentAsync(
-        ExternalToolKind kind,
+        string name,
         Uri initialUri,
         Uri initialPinnedUri,
         HttpClient http,
         string extPartPath,
         long totalBytes,
-        Action<ToolDownloadProgressPayload>? onProgress,
+        Action<DownloadProgress>? onProgress,
         CancellationToken ct)
     {
         long sliceSize = _segmentSizeOverride ?? Math.Min(
@@ -530,7 +525,7 @@ internal sealed partial class ComponentHttpDownloader
         _observability?.Log(
             TraceLogLevel.Info,
             "toolchain.download",
-            $"Downloading {kind} from {initialPinnedUri.Host} (connections={workerCount}, totalBytes={totalBytes}, slices={slices.Count})");
+            $"Downloading {name} from {initialPinnedUri.Host} (connections={workerCount}, totalBytes={totalBytes}, slices={slices.Count})");
 
         long downloaded = 0;
         var speedTracker = new RollingSpeedEstimator();
@@ -680,9 +675,7 @@ internal sealed partial class ComponentHttpDownloader
 
                                 if (shouldEmit)
                                 {
-                                    onProgress(new ToolDownloadProgressPayload(
-                                        kind,
-                                        "downloading",
+                                    onProgress(new DownloadProgress(
                                         totalNow,
                                         totalBytes,
                                         Math.Clamp((double)totalNow / totalBytes, 0.0, 1.0),
@@ -708,7 +701,7 @@ internal sealed partial class ComponentHttpDownloader
                         _observability?.Log(
                             TraceLogLevel.Warning,
                             "toolchain.download",
-                            $"Retrying {kind} slice [{slice.Start}-{slice.End}] attempt {attempt}/{DefaultMaxAttempts} from offset {nextOffset}: {ex.Message}");
+                            $"Retrying {name} slice [{slice.Start}-{slice.End}] attempt {attempt}/{DefaultMaxAttempts} from offset {nextOffset}: {ex.Message}");
                     }
                     catch (Exception ex)
                     {
