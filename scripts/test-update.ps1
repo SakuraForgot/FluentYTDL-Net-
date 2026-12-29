@@ -29,13 +29,23 @@ function Get-State {
 }
 
 function Get-OwnProcesses {
-    Get-Process -Name 'FluentYTDL', 'FluentYTDL.Updater' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith($testDir + '\') }
+    # A program that is just starting or ending has no path for a moment, and it may be ours.
+    $limit = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $all = @(Get-Process -Name 'FluentYTDL', 'FluentYTDL.Updater' -ErrorAction SilentlyContinue)
+        $unknown = @($all | Where-Object { -not $_.Path -and -not $_.HasExited })
+        if ($unknown.Count -gt 0) { Start-Sleep -Milliseconds 20 }
+    } while ($unknown.Count -gt 0 -and $limit.Elapsed.TotalSeconds -lt 5)
+    $all | Where-Object { $_.Path -and $_.Path.StartsWith($testDir + '\') }
 }
 
 function Stop-App {
-    foreach ($process in @(Get-OwnProcesses)) { cmd.exe /c "taskkill /PID $($process.Id) /T /F >nul 2>&1" }
-    Wait-Until { -not (Get-OwnProcesses) } 'The program did not close'
+    # An updater may have started its copy while it was being stopped, so look again until nothing is left.
+    Wait-Until {
+        $running = @(Get-OwnProcesses)
+        foreach ($process in $running) { cmd.exe /c "taskkill /PID $($process.Id) /T /F >nul 2>&1" }
+        $running.Count -eq 0
+    } 'The program did not close'
 }
 
 function Wait-Until([scriptblock]$Condition, [string]$Problem, [int]$Seconds = 60) {

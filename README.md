@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-tests.ps1
 # 3. 下载随包组件到 out/bundled-tools/；加 -Update 先把清单换成最新版本
 powershell -ExecutionPolicy Bypass -File .\scripts\get-tools.ps1
 
-# 4. 构建并打包到 out/release/：完整包、更新包（不带组件）和 SHA256SUMS.txt
+# 4. 构建并打包到 out/release/：完整包、更新包（不带组件）、SHA256SUMS.txt 和更新清单
 powershell -ExecutionPolicy Bypass -File .\scripts\pack-portable.ps1
 
 # 5. 解压打好的完整包并启动一次，确认能用
@@ -46,6 +46,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test-package.ps1
 # 6. 演练软件更新：随机中断、坏版本、正常更新（会反复打开软件窗口）
 powershell -ExecutionPolicy Bypass -File .\scripts\test-update.ps1
 ```
+
+发布新版本的步骤见[应用更新与分发](docs/规划/应用更新与分发.md#怎么发布)，每个版本的变化写在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可证
 

@@ -1,0 +1,54 @@
+# Pushing a tag such as v4.0.0-beta.1 runs all checks, packs the program and prepares a draft of the release.
+# Nobody sees a draft: the owner reads it on GitHub and publishes it there.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: powershell
+
+jobs:
+  notes:
+    name: Tag and notes
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      # SHA-256 repositories need v6.0.3 or newer.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag is the version, and its changes are written down
+        run: .\scripts\write-release-notes.ps1 -Tag $env:GITHUB_REF_NAME
+
+  checks:
+    needs: notes
+    uses: ./.github/workflows/checks.yml
+    with:
+      keep-packages: true
+
+  draft:
+    name: Draft
+    needs: checks
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: out/release
+      - name: Create the draft
+        run: .\scripts\create-release-draft.ps1 -Tag $env:GITHUB_REF_NAME
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
