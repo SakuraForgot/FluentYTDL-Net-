@@ -114,7 +114,7 @@ export function ToolUpdateRow({ state }: { state: ToolUpdateState }) {
       )
     }
     if (waiting) return <p className="text-[12px] text-[var(--text-2)]">{t('settings.updates.waiting')}</p>
-    const trouble = error ?? (phase === 'failed' ? updateFailure(state, tool) : problem?.text)
+    const trouble = error ?? (phase === 'failed' ? updateFailure(state) : problem?.text)
     return trouble && <p className="text-[12px] text-[var(--critical)]">{trouble}</p>
   }
 

@@ -61,7 +61,7 @@ export function toolSummary(state: ToolUpdateState, tool: ToolStatusRecord | und
   return parts.filter(Boolean).join(' · ')
 }
 
-/** “第 1 步，共 3 步：下载 · 87 / 208 MB · 7.8 MB/s” */
+/** “下载（1/3） · 87 / 208 MB · 7.8 MB/s” */
 export function updateStep(state: ToolUpdateState): string {
   if (state.phase === 'queued') return enumLabel('ToolUpdatePhase', 'queued')
   const parts = [t('settings.updates.step', { step: state.step, count: state.stepCount, name: enumLabel('ToolUpdatePhase', state.phase) })]
@@ -79,9 +79,9 @@ export function updatePercent(state: ToolUpdateState): number | null {
   return state.totalBytes ? (state.downloadedBytes / state.totalBytes) * 100 : null
 }
 
-export function updateFailure(state: ToolUpdateState, tool: ToolStatusRecord | undefined): string {
-  const reason = presentRpcError(new HostRpcError(state.errorCode ?? 'tool_install_failed', state.errorParameters)).replace(/[.。]$/, '')
-  return t(tool?.exists ? 'settings.updates.updateFailed' : 'settings.updates.downloadFailed', { reason })
+/** Shown in the row of the component beside its version and a retry button, so the cause is enough. */
+export function updateFailure(state: ToolUpdateState): string {
+  return presentRpcError(new HostRpcError(state.errorCode ?? 'tool_install_failed', state.errorParameters))
 }
 
 /** Why the verification component does not work, or null when it does. */
@@ -96,9 +96,8 @@ export function verificationProblem(
   const unhealthy = Boolean(code) && code !== 'pot_healthy' && (enabled || code !== 'pot_server_stopped')
   const stopped = enabled && status !== null && (!status.denoReady || !status.serverRunning)
   if (!unhealthy && !stopped && tool.compatible) return null
-  const detail = unhealthy ? presentToolchainStatus(code) : null
   return {
-    text: detail ? t('settings.updates.potBrokenDetail', { detail }) : t('settings.updates.potBroken'),
+    text: (unhealthy ? presentToolchainStatus(code) : null) ?? t('settings.updates.potBroken'),
     // Repairing installs the same version again, which does not help against a Deno it cannot run on.
     canRepair: code !== 'pot_runtime_incompatible',
   }

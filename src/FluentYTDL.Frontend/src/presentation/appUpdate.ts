@@ -8,8 +8,7 @@ import { formatBytes, formatDate, formatSpeed, formatWhen } from './format'
 
 export const isPreparing = (update: AppUpdateState): boolean => update.phase === 'downloading' || update.phase === 'verifying'
 
-const reasonOf = (update: AppUpdateState) =>
-  presentRpcError(new HostRpcError(update.errorCode!, update.errorParameters)).replace(/[.。]$/, '')
+const reasonOf = (update: AppUpdateState) => presentRpcError(new HostRpcError(update.errorCode!, update.errorParameters))
 
 /** The line under the version. */
 export function appUpdateSummary(update: AppUpdateState | null): string {
@@ -17,7 +16,7 @@ export function appUpdateSummary(update: AppUpdateState | null): string {
   const { release, phase } = update
   if (phase === 'restarting') return t('settings.appUpdate.restarting')
   if (release && phase === 'ready') return t('settings.appUpdate.ready', { version: release.version })
-  if (update.errorCode && phase === 'idle') return t('settings.appUpdate.checkFailed', { reason: reasonOf(update) })
+  if (update.errorCode && phase === 'idle') return reasonOf(update)
   if (!release) return update.checkedAtUtc ? t('settings.appUpdate.newest', { when: formatWhen(update.checkedAtUtc) }) : ''
   if (update.skipped) return t('settings.appUpdate.skipped', { version: release.version })
   const parts = [t('settings.appUpdate.available', { version: release.version })]
@@ -37,7 +36,7 @@ export function appUpdateStep(update: AppUpdateState): string {
 
 /** What went wrong: now, or at the last restart to update. */
 export function appUpdateProblem(update: AppUpdateState): string | null {
-  if (update.phase === 'failed') return t('settings.appUpdate.failed', { reason: reasonOf(update) })
+  if (update.phase === 'failed') return reasonOf(update)
   if (!update.lastFailure || update.phase !== 'idle') return null
   const { version, reason } = update.lastFailure
   return t('settings.appUpdate.takenBack', { version, reason: enumLabel('AppUpdateFailureReason', reason) })
