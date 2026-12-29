@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <!-- Without a console: the updater tests start it many times, and its window would flash each time. -->
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>FluentYTDL.TestLauncher</AssemblyName>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
