@@ -3,6 +3,7 @@
     <Project Path="src/FluentYTDL.Contracts/FluentYTDL.Contracts.csproj" />
     <Project Path="src/FluentYTDL.Core/FluentYTDL.Core.csproj" />
     <Project Path="src/FluentYTDL.Host/FluentYTDL.Host.csproj" />
+    <Project Path="src/FluentYTDL.ToolBundler/FluentYTDL.ToolBundler.csproj" />
     <Project Path="src/FluentYTDL.Updater/FluentYTDL.Updater.csproj" />
   </Folder>
   <Folder Name="/tests/">

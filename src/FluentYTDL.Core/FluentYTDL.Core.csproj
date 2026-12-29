@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="FluentYTDL.Core.Tests" />
+    <InternalsVisibleTo Include="FluentYTDL.ToolBundler" />
   </ItemGroup>
 
   <ItemGroup>

@@ -122,8 +122,7 @@ internal sealed class AppHostController : IAsyncDisposable
     public DownloadEngine Downloads { get; }
     public MainForm? PrimaryWindow { get; private set; }
 
-    public string AppVersion =>
-        typeof(AppHostController).Assembly.GetName().Version?.ToString(3) ?? "4.0.0";
+    public string AppVersion => AppVersionInfo.Current;
 
     public async Task InitializeAsync(CancellationToken ct = default)
     {

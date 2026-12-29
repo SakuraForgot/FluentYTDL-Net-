@@ -1,0 +1,59 @@
+[
+  {
+    "kind": "yt_dlp",
+    "core": "stable",
+    "repository": "yt-dlp/yt-dlp",
+    "tag": "2026.12.12",
+    "version": "2026.12.12",
+    "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_win.zip",
+    "sha256": "838224680e56894d2873fad6441c29a6f52641d96f7ecfd03dd3c799be53a9d7",
+    "publishedAtUtc": "2026-12-13T00:16:44+00:00"
+  },
+  {
+    "kind": "yt_dlp",
+    "core": "sabr",
+    "repository": "SakuraForgot/yt-dlp-sabr-fix",
+    "tag": "sabr-886098f1a983-f784996f9198",
+    "version": "2026.12.13",
+    "url": "https://github.com/SakuraForgot/yt-dlp-sabr-fix/releases/download/sabr-886098f1a983-f784996f9198/yt-dlp.exe",
+    "sha256": "9db4c90f9d19ffb6e7899a19c66be3803c645aacda77c4c9902c48f135d406de",
+    "publishedAtUtc": "2026-12-13T21:59:49.045127+00:00"
+  },
+  {
+    "kind": "ffmpeg",
+    "repository": "yt-dlp/FFmpeg-Builds",
+    "tag": "autobuild-2026-12-29-02-25",
+    "version": "N-131086-gad382e70c0-20261229",
+    "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-12-29-02-25/ffmpeg-N-131086-gad382e70c0-win64-gpl.zip",
+    "sha256": "34b8f78ad62f5adba99a4e4251fd50294d502c99101d3a73f50165b8142b8c9d",
+    "publishedAtUtc": "2026-12-29T02:25:50+00:00"
+  },
+  {
+    "kind": "deno",
+    "repository": "denoland/deno",
+    "tag": "v2.9.10",
+    "version": "2.9.10",
+    "url": "https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-pc-windows-msvc.zip",
+    "sha256": "a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d",
+    "publishedAtUtc": "2026-12-22T15:00:04+00:00"
+  },
+  {
+    "kind": "atomic_parsley",
+    "repository": "wez/atomicparsley",
+    "tag": "20240608.083822.1ed9031",
+    "version": "20240608.083822.1ed9031",
+    "url": "https://github.com/wez/atomicparsley/releases/download/20240608.083822.1ed9031/AtomicParsleyWindows.zip",
+    "sha256": "cc7c5a7dcaba28869f3819e4a57f382dc0ff307b7b013f9bffd028605ae6f52d",
+    "publishedAtUtc": "2024-06-08T15:39:33+00:00"
+  },
+  {
+    "kind": "pot_provider",
+    "repository": "Brainicism/bgutil-ytdlp-pot-provider",
+    "tag": "2.0.2",
+    "version": "2.0.2",
+    "url": "https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/download/2.0.2/bgutil-ytdlp-pot-provider.zip",
+    "sha256": "a26b980bf6d8e8400d8f21445daa4d8381bf6183d20f0be309391f86b31e27ef",
+    "publishedAtUtc": "2026-10-07T17:21:56+00:00",
+    "serverSha256": "7392262d1649ac60a1f9d02fdb12f9a27490e0fcec5fc9e2afd37170e207d5c4"
+  }
+]

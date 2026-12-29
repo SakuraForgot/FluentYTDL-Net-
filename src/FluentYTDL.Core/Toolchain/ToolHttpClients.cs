@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Headers;
+using FluentYTDL.Core.Runtime;
 using FluentYTDL.Core.Settings;
 
 namespace FluentYTDL.Core.Toolchain;
@@ -19,7 +20,7 @@ internal sealed class ToolHttpClients(HttpClient? injected, SettingsService? set
         ownsClient = true;
         SocketsHttpHandler handler = ComponentHttpDownloader.CreateOwnedHandler(settings?.GetSnapshot(), allowAutoRedirect);
         var client = new HttpClient(handler, disposeHandler: true) { Timeout = timeout };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("FluentYTDL/4.0 (+https://github.com/SakuraForgot/FluentYTDL)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"FluentYTDL/{AppVersionInfo.Current} (+https://github.com/SakuraForgot/FluentYTDL-Net-)");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }

@@ -132,9 +132,13 @@ if ($CleanData -and (Test-Path $sandboxData)) {
     Remove-Item -Recurse -Force $sandboxData
 }
 
-$toolsSource = if ($env:FLUENTYTDL_TOOLS_SOURCE) { $env:FLUENTYTDL_TOOLS_SOURCE } else { 'D:\ALL Projects\YouTube\FluentYTDL\assets\bin' }
+$toolsSource = if ($env:FLUENTYTDL_TOOLS_SOURCE) { $env:FLUENTYTDL_TOOLS_SOURCE } else { Join-Path $repoRoot 'out\bundled-tools\tools' }
 # Each yt-dlp core has its own folder; an older layout keeps one directly in tools\yt-dlp.
 $hasYtDlpInSandbox = [bool](Get-ChildItem -Path (Join-Path $sandboxTools 'yt-dlp\yt-dlp.exe'), (Join-Path $sandboxTools 'yt-dlp\*\yt-dlp.exe') -ErrorAction SilentlyContinue)
+if (($ResetTools -or -not $hasYtDlpInSandbox) -and -not $env:FLUENTYTDL_TOOLS_SOURCE) {
+    Write-Host '[run-dev] Collecting external tools...'
+    & (Join-Path $PSScriptRoot 'get-tools.ps1')
+}
 if (($ResetTools -or -not $hasYtDlpInSandbox) -and (Test-Path $toolsSource)) {
     Write-Host "[run-dev] Syncing tools from $toolsSource -> $sandboxTools..."
     New-Item -ItemType Directory -Force -Path $sandboxTools | Out-Null

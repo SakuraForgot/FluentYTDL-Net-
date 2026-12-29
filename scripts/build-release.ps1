@@ -7,6 +7,19 @@ $releaseDir = Join-Path $repoRoot 'out\release\FluentYTDL'
 $releaseWwwRoot = Join-Path $releaseDir 'wwwroot'
 $releaseToolsDir = Join-Path $releaseDir 'tools'
 
+# The only place the version is written.
+$version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
+
+& (Join-Path $PSScriptRoot 'get-tools.ps1')
+if ($LASTEXITCODE -ne 0) {
+    throw 'The external tools could not be collected.'
+}
+
+# Files of an earlier build must not end up in this one.
+if (Test-Path $releaseDir) {
+    Remove-Item -Recurse -Force $releaseDir
+}
+
 & (Join-Path $PSScriptRoot 'gen-contracts.ps1')
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
@@ -46,30 +59,19 @@ if (Test-Path $releaseWwwRoot) {
 New-Item -ItemType Directory -Force -Path $releaseWwwRoot | Out-Null
 Copy-Item -Recurse -Force (Join-Path $frontendDist '*') $releaseWwwRoot
 
-# Ensure pristine release layout (never ship runtime data inside portable release staging).
-$strayDataDir = Join-Path $releaseDir 'data'
-if (Test-Path $strayDataDir) {
-    Remove-Item -Recurse -Force $strayDataDir
+Write-Host "[build-release] Copying external tools -> $releaseToolsDir..."
+& robocopy (Join-Path $repoRoot 'out\bundled-tools\tools') $releaseToolsDir /E /NFL /NDL /NJH /NJS /NP /MT:8 | Out-Null
+if ($LASTEXITCODE -ge 8) {
+    throw "robocopy failed copying tools with exit code $LASTEXITCODE"
 }
+$global:LASTEXITCODE = 0
 
-# Sync bundled external tools read-only if source directory exists.
-$toolsSource = if ($env:FLUENTYTDL_TOOLS_SOURCE) { $env:FLUENTYTDL_TOOLS_SOURCE } else { 'D:\ALL Projects\YouTube\FluentYTDL\assets\bin' }
-if (Test-Path $toolsSource) {
-    Write-Host "[build-release] Syncing external tools from $toolsSource -> $releaseToolsDir..."
-    New-Item -ItemType Directory -Force -Path $releaseToolsDir | Out-Null
-    & robocopy $toolsSource $releaseToolsDir /MIR /NFL /NDL /NJH /NJS /NP /MT:8 | Out-Null
-    if ($LASTEXITCODE -ge 8) {
-        throw "robocopy failed syncing tools with exit code $LASTEXITCODE"
-    }
-    $global:LASTEXITCODE = 0
-}
-else {
-    Write-Warning "[build-release] Tools source '$toolsSource' not found; tools directory left unchanged."
-}
+Copy-Item (Join-Path $repoRoot 'LICENSE') $releaseDir
+Copy-Item -Recurse (Join-Path $repoRoot 'licenses') (Join-Path $releaseDir 'licenses')
 
 # Write portable README & manifest covering managed app + wwwroot files (strictly excluding data/ and tools/).
 $readmeContent = @"
-FluentYTDL 4.0 Portable Edition (.NET 11 + WebView2)
+FluentYTDL $version Portable Edition (.NET 11 + WebView2)
 ====================================================
 1. Double-click FluentYTDL.exe to launch directly.
 2. All user configuration, SQLite history, DPAPI account cookies, logs and temp files live strictly inside the local 'data\' directory beside FluentYTDL.exe.

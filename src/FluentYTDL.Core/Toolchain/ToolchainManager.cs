@@ -355,7 +355,7 @@ public sealed class ToolchainManager
         YtDlpChannelKind core = YtDlpChannelKind.Stable) =>
         InstallToolInternalAsync(kind, core, sourcePackagePath, expectedSha256, new ToolInstallManifest(null, "local", null, null), ct);
 
-    private async Task<ToolStatusRecord> InstallToolInternalAsync(
+    internal async Task<ToolStatusRecord> InstallToolInternalAsync(
         ExternalToolKind kind,
         YtDlpChannelKind core,
         string sourcePackagePath,
@@ -777,7 +777,7 @@ public sealed class ToolchainManager
             targetVersionTag: currentVer).ConfigureAwait(false);
     }
 
-    private async Task<ToolStatusRecord> DownloadAndApplyPotUpdateAsync(
+    internal async Task<ToolStatusRecord> DownloadAndApplyPotUpdateAsync(
         CancellationToken ct,
         string? targetVersionTag = null)
     {
@@ -1648,7 +1648,7 @@ public sealed class ToolchainManager
         return (probe.Version, ffprobeHealthy, localSha);
     }
 
-    private ComponentHttpDownloader CreateDownloader() =>
+    internal ComponentHttpDownloader CreateDownloader() =>
         new(
             (timeout, allowAutoRedirect) =>
             {

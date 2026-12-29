@@ -1,6 +1,6 @@
+# Builds the release and packs it: a full package for new users, and an update package without tools\ for the updater.
 param(
-    [switch]$SkipBuild,
-    [switch]$VerifyOnly
+    [switch]$SkipBuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -8,76 +8,60 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $releaseRoot = Join-Path $repoRoot 'out\release'
 $appDir = Join-Path $releaseRoot 'FluentYTDL'
-$archivePath = Join-Path $releaseRoot 'FluentYTDL-win-x64-portable.7z'
-$shaPath = Join-Path $releaseRoot 'FluentYTDL-win-x64-portable.7z.sha256'
+$tar = Join-Path $env:SystemRoot 'System32\tar.exe'
 
-if (-not $VerifyOnly) {
-    if (-not $SkipBuild) {
-        & (Join-Path $PSScriptRoot 'build-release.ps1')
-        if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-        }
-    }
-
-    if (-not (Test-Path (Join-Path $appDir 'FluentYTDL.exe'))) {
-        throw "Release binary not found at $appDir\FluentYTDL.exe"
-    }
-
-    $strayData = Join-Path $appDir 'data'
-    if (Test-Path $strayData) {
-        Remove-Item -Recurse -Force $strayData
-    }
-
-    if (Test-Path $archivePath) {
-        Remove-Item -Force $archivePath
-    }
-
-    $sevenZipExe = @(
-        'C:\Program Files\7-Zip\7z.exe',
-        'C:\Program Files (x86)\7-Zip\7z.exe',
-        "$env:LOCALAPPDATA\Programs\7-Zip\7z.exe",
-        "$env:USERPROFILE\scoop\apps\7zip\current\7z.exe"
-    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-
-    if ($sevenZipExe) {
-        Write-Host "[pack-portable] Packing with 7-Zip ($sevenZipExe) -> $archivePath..."
-        & $sevenZipExe a -t7z -mx=5 -m0=lzma2 -mmt=on $archivePath "$appDir\*" '-xr!data' | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            throw "7z.exe failed with exit code $LASTEXITCODE"
-        }
-    }
-    else {
-        Write-Host "[pack-portable] Packing with Windows bsdtar (--format 7zip LZMA2) -> $archivePath..."
-        & "C:\Windows\System32\tar.exe" -a -c -f $archivePath --format 7zip --options "7zip:compression=lzma2,7zip:compression-level=5" --exclude "^FluentYTDL/data" -C $releaseRoot "FluentYTDL"
-        if ($LASTEXITCODE -ne 0) {
-            throw "tar.exe 7zip packing failed with exit code $LASTEXITCODE"
-        }
+if (-not $SkipBuild) {
+    & (Join-Path $PSScriptRoot 'build-release.ps1')
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
     }
 }
 
-$entries = & "C:\Windows\System32\tar.exe" -tf $archivePath
-if ($LASTEXITCODE -ne 0) {
-    throw "Archive verification (tar -tf) failed with exit code $LASTEXITCODE"
+if (Test-Path (Join-Path $appDir 'data')) {
+    throw "$appDir has been run and contains user data. Build again without -SkipBuild."
 }
 
-$hasExe = $entries | Where-Object { $_ -match '(^|/)FluentYTDL\.exe$' }
-$hasUpdater = $entries | Where-Object { $_ -match '(^|/)FluentYTDL\.Updater\.exe$' }
-$hasWww = $entries | Where-Object { $_ -match '(^|/)wwwroot/index\.html$' }
-$hasYtDlp = $entries | Where-Object { $_ -match '(^|/)tools/yt-dlp/([^/]+/)?yt-dlp\.exe$' }
-$hasStrayData = $entries | Where-Object { $_ -match '^(?:\./)?FluentYTDL/data(/|$)' }
+# The program itself says which version it is, so a package cannot carry the wrong name.
+$version = ((Get-Item (Join-Path $appDir 'FluentYTDL.exe')).VersionInfo.ProductVersion -split '\+')[0]
+$full = "FluentYTDL-$version-win-x64-full.zip"
+$update = "FluentYTDL-$version-win-x64-update.zip"
+Get-ChildItem $releaseRoot -File | Remove-Item -Force
 
-if (-not $hasExe -or -not $hasUpdater -or -not $hasWww -or -not $hasYtDlp) {
-    throw "Archive completeness check failed: exe=$([bool]$hasExe), updater=$([bool]$hasUpdater), wwwroot=$([bool]$hasWww), ytdlp=$([bool]$hasYtDlp)"
+function New-Package([string]$Name, [string[]]$Content, [string[]]$MustHave, [string]$MustNotMatch) {
+    $path = Join-Path $releaseRoot $Name
+    & $tar -a -c -f $path --options 'zip:compression-level=9' @Content
+    if ($LASTEXITCODE -ne 0) {
+        throw "Packing $Name failed with exit code $LASTEXITCODE"
+    }
+
+    $entries = @(& $tar -tf $path)
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Name cannot be read back."
+    }
+
+    $missing = @($MustHave | Where-Object { $entries -notcontains $_ })
+    $unwanted = @($entries | Where-Object { $_ -match $MustNotMatch })
+    if ($missing.Count -gt 0 -or $unwanted.Count -gt 0) {
+        throw "$Name is wrong. Missing: $($missing -join ', '). Unwanted: $($unwanted | Select-Object -First 3)"
+    }
+
+    Write-Host "[pack-portable] $Name ($($entries.Count) entries, $([math]::Round((Get-Item $path).Length / 1MB, 1)) MB)"
 }
-if ($hasStrayData) {
-    throw "Portable archive leaked runtime data/ entries!"
+
+$program = @('FluentYTDL.exe', 'FluentYTDL.Updater.exe', 'wwwroot/index.html', 'app-files.manifest.json', 'LICENSE')
+$tools = @('yt-dlp/stable/yt-dlp.exe', 'yt-dlp/sabr/yt-dlp.exe', 'yt-dlp/yt-dlp-plugins/bgutil-ytdlp-pot-provider.zip',
+    'ffmpeg/ffmpeg.exe', 'ffmpeg/ffprobe.exe', 'deno/deno.exe', 'atomicparsley/AtomicParsley.exe', 'pot-provider/server/src/main.ts')
+
+New-Package $full @('-C', $releaseRoot, 'FluentYTDL') `
+    (@($program | ForEach-Object { "FluentYTDL/$_" }) + @($tools | ForEach-Object { "FluentYTDL/tools/$_" })) '^FluentYTDL/data/'
+
+$listFile = Join-Path $repoRoot 'out\dev-build\update-package-files.txt'
+$managed = (Get-Content (Join-Path $appDir 'app-files.manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).files
+[System.IO.File]::WriteAllLines($listFile, [string[]](@($managed) + 'app-files.manifest.json'))
+New-Package $update @('-C', $appDir, '-T', $listFile) $program '^(data|tools)/'
+
+$sums = foreach ($name in $full, $update) {
+    "$((Get-FileHash (Join-Path $releaseRoot $name) -Algorithm SHA256).Hash.ToLowerInvariant()) *$name"
 }
-
-$hash = (Get-FileHash -Path $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-$archiveName = [System.IO.Path]::GetFileName($archivePath)
-[System.IO.File]::WriteAllText($shaPath, "$hash *$archiveName`n", (New-Object System.Text.UTF8Encoding($false)))
-
-$sizeMb = [math]::Round((Get-Item $archivePath).Length / 1MB, 2)
-Write-Host "[pack-portable] Archive verified cleanly ($($entries.Count) entries, $sizeMb MB)"
-Write-Host "[pack-portable] SHA-256: $hash"
-Write-Host "[pack-portable] Output: $archivePath"
+[System.IO.File]::WriteAllText((Join-Path $releaseRoot 'SHA256SUMS.txt'), ($sums -join "`n") + "`n")
+Write-Host "[pack-portable] Output: $releaseRoot"
