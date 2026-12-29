@@ -17,6 +17,7 @@ import { formatClock } from '@/presentation/format'
 import {
   isShelvedForQuality,
   isTaskFileMissing,
+  presentCompletionWarning,
   presentTaskStatus,
   taskExtensionLabel,
   taskPlanBadges,
@@ -53,6 +54,7 @@ export const TaskRow = memo(function TaskRow({
   const attention = task.status === 'failed' || task.status === 'attention_needed'
   const missing = isTaskFileMissing(task)
   const progress = running || paused ? taskProgressState(task) : null
+  const warning = missing ? null : presentCompletionWarning(task)
   const problem = attention && expanded ? presentDiagnosis(task.diagnosisJson, task.statusDetailCode) : null
   // Several streams get their own line below; the post-processing step is named there too.
   const streamBadge =
@@ -126,6 +128,7 @@ export const TaskRow = memo(function TaskRow({
           >
             {presentTaskStatus(task, queuePosition)}
           </div>
+          {warning && <div className="mt-0.5 text-[12px] leading-5 text-[var(--caution)]">{warning}</div>}
           {progress && <TaskProgressDetail task={task} />}
           {!progress && task.channelName && (
             <div className="mt-0.5 truncate text-[12px] leading-5 text-[var(--text-2)]">{task.channelName}</div>

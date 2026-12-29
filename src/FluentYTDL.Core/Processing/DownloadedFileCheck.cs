@@ -56,6 +56,10 @@ internal sealed class DownloadedFileCheck(AppPaths paths, ToolchainManager toolc
         }
     }
 
+    /// <summary>A task keeps one warning. A video with missing parts matters more than its cover or tags.</summary>
+    internal static string MostImportant(IReadOnlyList<string> warnings) =>
+        warnings.FirstOrDefault(w => w is "parts_skipped" or "shorter_than_expected") ?? warnings[0];
+
     internal static bool IsCutOff(double? statedSeconds, double? lastPacketEnd) =>
         statedSeconds is { } stated && lastPacketEnd is { } end && stated - end > Math.Max(5, stated * 0.02);
 

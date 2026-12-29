@@ -96,8 +96,7 @@ public static class DiscoveryCommandBuilder
         }
 
         (IReadOnlyList<string> extraArgs, _) = CustomArgsSanitizer.ValidateTokens(
-            settings.CustomDiscoveryArgs,
-            settings.AllowUnsafeCustomArgs);
+            settings.CustomDiscoveryArgs);
         args.AddRange(extraArgs);
         args.Add(target.NormalizedUrl);
         return args;

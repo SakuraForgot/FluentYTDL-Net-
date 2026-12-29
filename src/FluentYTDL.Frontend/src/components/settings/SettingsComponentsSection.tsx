@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { GitBranch } from 'lucide-react'
 import type { AppUpdateChannelKind, ImportLegacyDataRequest, LegacyImportResult } from '@/contracts/generated'
 import { useI18n } from '@/i18n'
+import { presentRpcError } from '@/presentation/diagnostics'
 import { enumLabel } from '@/presentation/enums'
+import { presentLegacyImport } from '@/presentation/legacyImport'
 import { invokeCommand } from '@/services/hostBridge'
 import { useAppStore } from '@/stores/useAppStore'
 import { useTasksStore } from '@/stores/useTasksStore'
@@ -94,14 +96,18 @@ export function SettingsComponentsSection() {
               variant="accent"
               disabled={!legacyConfigPath.trim() && !legacyDbPath.trim()}
               onClick={async () => {
-                const res = await invokeCommand<ImportLegacyDataRequest, LegacyImportResult>('legacy.import', {
-                  configJsonPath: legacyConfigPath.trim() || null,
-                  legacyDbPath: legacyDbPath.trim() || null,
-                })
-                await bootstrap()
-                await refreshTasks()
-                setLegacyOpen(false)
-                showToast(t('settings.components.legacyResultToast', { tasks: res.importedTaskCount }), 'success')
+                try {
+                  const res = await invokeCommand<ImportLegacyDataRequest, LegacyImportResult>('legacy.import', {
+                    configJsonPath: legacyConfigPath.trim() || null,
+                    legacyDbPath: legacyDbPath.trim() || null,
+                  })
+                  await bootstrap()
+                  await refreshTasks()
+                  setLegacyOpen(false)
+                  showToast(presentLegacyImport(res, legacyDbPath.trim() !== ''), 'success')
+                } catch (err) {
+                  showToast(presentRpcError(err), 'critical')
+                }
               }}
             >
               {t('settings.components.legacyRunBtn')}

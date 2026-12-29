@@ -1,3 +1,6 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using FluentYTDL.Contracts.Toolchain;
 using FluentYTDL.Core.Runtime;
 using FluentYTDL.Core.Toolchain;
@@ -14,8 +17,35 @@ public sealed class RuntimeAndProcessTests
 
         Assert.Equal(@"C:\very\long\path", AppPaths.StripExtendedLengthPrefix(@"\\?\C:\very\long\path"));
         Assert.Equal(@"\\server\share\dir", AppPaths.StripExtendedLengthPrefix(@"\\?\UNC\server\share\dir"));
-        Assert.True(AppPaths.IsProtectedSystemPath(@"C:\Program Files\FluentYTDL"));
-        Assert.False(AppPaths.IsProtectedSystemPath(@"D:\Tools\FluentYTDL"));
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public void FolderWithoutWriteAccess_IsNoticedBeforeAnythingIsStored()
+    {
+        using var sb = new TestSandbox();
+        Assert.True(sb.Paths.CanStoreData());
+        Assert.Empty(Directory.EnumerateFiles(sb.Paths.ConfigDir));
+
+        // What Program Files looks like to a program without administrator rights.
+        string locked = Path.Combine(sb.RootDir, "locked");
+        var folder = new DirectoryInfo(Directory.CreateDirectory(locked).FullName);
+        var deny = new FileSystemAccessRule(
+            WindowsIdentity.GetCurrent().User!,
+            FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories,
+            AccessControlType.Deny);
+        DirectorySecurity access = folder.GetAccessControl();
+        access.AddAccessRule(deny);
+        folder.SetAccessControl(access);
+        try
+        {
+            Assert.False(new AppPaths(locked).CanStoreData());
+        }
+        finally
+        {
+            access.RemoveAccessRule(deny);
+            folder.SetAccessControl(access);
+        }
     }
 
     [Fact]

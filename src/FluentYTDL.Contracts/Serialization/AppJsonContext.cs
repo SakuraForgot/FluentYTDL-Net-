@@ -96,7 +96,6 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(SettingsBackupRequest))]
 [JsonSerializable(typeof(SettingsBackupFile))]
 [JsonSerializable(typeof(UpdateSettingsResponse))]
-[JsonSerializable(typeof(ValidateCustomArgsRequest))]
 [JsonSerializable(typeof(OpenInteractiveAuthRequest))]
 [JsonSerializable(typeof(ImportCookieTextRequest))]
 [JsonSerializable(typeof(SwitchAccountProfileRequest))]

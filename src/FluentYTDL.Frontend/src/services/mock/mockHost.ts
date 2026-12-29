@@ -64,7 +64,6 @@ import {
   type SettingsBackupRequest,
   type UpdateSettingsRequest,
   type UpdateSettingsResponse,
-  type ValidateCustomArgsRequest,
 } from '../../contracts/generated'
 import { HostRpcError } from '../hostBridge'
 import {
@@ -412,6 +411,11 @@ export function triggerMockRateLimit(): void {
   addLog('warning', 'gatekeeper', 'Simulated HTTP 429 rate-limit triggered')
 }
 
+function mockArgsWarnings(args: string): string[] {
+  const codes: Record<string, string> = { '--exec': 'blocked_unsafe_flag', '--cookies': 'blocked_isolation_flag', '--proxy': 'managed_flag_warning' }
+  return args.split(/\s+/).filter((a) => a in codes).map((a) => `${codes[a]}:${a}`)
+}
+
 export function openMockFirstRunWizard(): void {
   stateSettings = { ...stateSettings, welcomeGuideShownForVersion: '' }
   push('settings.updated', stateSettings)
@@ -732,9 +736,9 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         settings: stateSettings,
         customArgsValidation: {
           discoveryAcceptedTokens: stateSettings.customDiscoveryArgs.split(/\s+/).filter(Boolean),
-          discoveryWarnings: [],
+          discoveryWarnings: mockArgsWarnings(stateSettings.customDiscoveryArgs),
           downloadAcceptedTokens: stateSettings.customDownloadArgs.split(/\s+/).filter(Boolean),
-          downloadWarnings: [],
+          downloadWarnings: mockArgsWarnings(stateSettings.customDownloadArgs),
           redactedDiscoveryPreview: stateSettings.customDiscoveryArgs,
           redactedDownloadPreview: stateSettings.customDownloadArgs,
         },
@@ -743,19 +747,6 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         toolsInUserPath: stateSettings.addToolsToUserPath,
       }
       mockAppUpdate.settingsChanged()
-      return res as TRes
-    }
-
-    case 'settings.validate_custom_args': {
-      const req = payload as ValidateCustomArgsRequest
-      const res: CustomArgsValidationResult = {
-        discoveryAcceptedTokens: req.discoveryArgs.split(/\s+/).filter(Boolean),
-        discoveryWarnings: [],
-        downloadAcceptedTokens: req.downloadArgs.split(/\s+/).filter(Boolean),
-        downloadWarnings: [],
-        redactedDiscoveryPreview: req.discoveryArgs,
-        redactedDownloadPreview: req.downloadArgs,
-      }
       return res as TRes
     }
 
@@ -936,7 +927,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
     case 'legacy.import': {
       const req = payload as ImportLegacyDataRequest
       void req
-      return { importedSettings: true, ignoredLegacyKeys: [], importedTaskCount: 4, skippedTaskCount: 0, settings: stateSettings } satisfies LegacyImportResult as TRes
+      return { importedSettings: true, ignoredLegacyKeys: [], importedTaskCount: 4, skippedTaskCount: 1, settings: stateSettings } satisfies LegacyImportResult as TRes
     }
 
     case 'dialog.pick_fs': {

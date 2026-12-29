@@ -95,7 +95,6 @@ public static class TypeScriptContractEmitter
         typeof(ChangeDownloadPresetRequest),
         typeof(SettingsBackupRequest),
         typeof(UpdateSettingsResponse),
-        typeof(ValidateCustomArgsRequest),
         typeof(OpenInteractiveAuthRequest),
         typeof(ImportCookieTextRequest),
         typeof(SwitchAccountProfileRequest),

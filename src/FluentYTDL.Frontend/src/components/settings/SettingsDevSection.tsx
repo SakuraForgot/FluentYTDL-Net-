@@ -2,14 +2,12 @@ import { useEffect, useState } from 'react'
 import { CheckCircle2, Code2, ShieldCheck, Terminal, XCircle } from 'lucide-react'
 import type {
   AuthOperationResponse,
-  CustomArgsValidationResult,
   PotDiagnosticStatus,
   ToggleSabrFlagRequest,
-  ValidateCustomArgsRequest,
 } from '@/contracts/generated'
 import { SHOW_DEV_SABR_SIMULATION } from '@/domain/sabrAdapter'
 import { useI18n } from '@/i18n'
-import { presentRpcError } from '@/presentation/diagnostics'
+import { presentCustomArgsWarning, presentRpcError } from '@/presentation/diagnostics'
 import { invokeCommand, isMockHost } from '@/services/hostBridge'
 import { triggerMockRateLimit } from '@/services/mock/mockHost'
 import { useAppStore } from '@/stores/useAppStore'
@@ -32,15 +30,13 @@ export function SettingsDevSection() {
 
   const [discoveryDraft, setDiscoveryDraft] = useState('')
   const [downloadDraft, setDownloadDraft] = useState('')
-  const [argsVal, setArgsVal] = useState<CustomArgsValidationResult | null>(customArgsValidation)
   const [potBusy, setPotBusy] = useState(false)
 
   useEffect(() => {
     if (!settings) return
     setDiscoveryDraft(settings.customDiscoveryArgs)
     setDownloadDraft(settings.customDownloadArgs)
-    setArgsVal(customArgsValidation)
-  }, [settings, customArgsValidation])
+  }, [settings])
 
   if (!settings) return null
 
@@ -166,7 +162,7 @@ export function SettingsDevSection() {
               saved={savedCard === 'devDiscovery'}
               error={cardErrors.devDiscovery}
               below={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <AppInput
                     size="sm"
                     label={t('settings.dev.customDiscoveryTitle')}
@@ -182,6 +178,7 @@ export function SettingsDevSection() {
                   >
                     {t('common.save')}
                   </AppButton>
+                  <ArgsWarnings warnings={customArgsValidation?.discoveryWarnings} />
                 </div>
               }
             />
@@ -193,7 +190,7 @@ export function SettingsDevSection() {
               saved={savedCard === 'devDownload'}
               error={cardErrors.devDownload}
               below={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <AppInput
                     size="sm"
                     label={t('settings.dev.customDownloadTitle')}
@@ -203,23 +200,16 @@ export function SettingsDevSection() {
                   />
                   <AppButton
                     size="sm"
-                    onClick={async () => {
-                      const res = await invokeCommand<ValidateCustomArgsRequest, CustomArgsValidationResult>(
-                        'settings.validate_custom_args',
-                        { discoveryArgs: discoveryDraft, downloadArgs: downloadDraft },
-                      )
-                      setArgsVal(res)
-                      await commitCard('devDownload', (d) => ({ ...d, customDownloadArgs: downloadDraft.trim() }))
-                    }}
+                    onClick={() =>
+                      void commitCard('devDownload', (d) => ({ ...d, customDownloadArgs: downloadDraft.trim() }))
+                    }
                   >
-                    {t('settings.dev.validateBtn')}
+                    {t('common.save')}
                   </AppButton>
+                  <ArgsWarnings warnings={customArgsValidation?.downloadWarnings} />
                 </div>
               }
             />
-            {argsVal && argsVal.downloadWarnings.length > 0 && (
-              <p className="text-[12px] text-[var(--caution)]">{argsVal.downloadWarnings.join(' · ')}</p>
-            )}
           </AppSettingGroup>
 
           <AppSettingGroup title={t('settings.dev.pathsTitle')}>
@@ -258,5 +248,16 @@ export function SettingsDevSection() {
         </>
       )}
     </div>
+  )
+}
+
+function ArgsWarnings({ warnings }: { warnings: readonly string[] | undefined }) {
+  if (!warnings?.length) return null
+  return (
+    <ul className="basis-full text-[12px] leading-5 text-[var(--caution)]">
+      {warnings.map((w, i) => (
+        <li key={i}>{presentCustomArgsWarning(w)}</li>
+      ))}
+    </ul>
   )
 }

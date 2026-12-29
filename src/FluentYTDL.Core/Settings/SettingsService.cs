@@ -209,7 +209,6 @@ public sealed class SettingsService
             SchemaVersion = 1,
             FailedTaskRetentionDays = Math.Clamp(s.FailedTaskRetentionDays, 1, 365),
             ProxyAddress = (s.ProxyAddress ?? string.Empty).Trim(),
-            MaxConcurrentExtractions = Math.Clamp(s.MaxConcurrentExtractions, 1, 8),
             MaxConcurrentDownloads = Math.Clamp(s.MaxConcurrentDownloads, 1, 6),
             ConcurrentFragments = Math.Clamp(s.ConcurrentFragments, 1, 16),
             RetryBudget = Math.Clamp(s.RetryBudget, 0, 30),

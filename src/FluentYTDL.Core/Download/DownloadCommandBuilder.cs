@@ -220,8 +220,7 @@ public static class DownloadCommandBuilder
         }
 
         (IReadOnlyList<string> customArgs, _) = CustomArgsSanitizer.ValidateTokens(
-            settings.CustomDownloadArgs,
-            settings.AllowUnsafeCustomArgs);
+            settings.CustomDownloadArgs);
         args.AddRange(customArgs);
         args.Add(target.NormalizedUrl);
         return args;

@@ -304,7 +304,7 @@ public sealed class CoverAndMixPlaylistTests
         await db.InitializeAsync();
         var obs = new ObservabilityService(sb.Paths);
         var diag = new DiagnosticsEngine(ErrorRuleCatalog.LoadDefault());
-        var gatekeeper = new NetworkGatekeeper(settingsSvc);
+        var gatekeeper = new NetworkGatekeeper();
         gatekeeper.TripRateLimitPause(); // Pause worker dispatch so queued items remain inspectable in DB.
         var pot = new PotSupervisor(sb.Paths, toolchain, obs, settingsSvc);
         var auth = new AuthService(sb.Paths, settingsSvc, db, pot);
@@ -363,7 +363,7 @@ public sealed class CoverAndMixPlaylistTests
         var toolchain = new ToolchainManager(sb.Paths, settings: settings, observability: obs);
         var pot = new PotSupervisor(sb.Paths, toolchain, obs, settings);
         var diag = new DiagnosticsEngine(ErrorRuleCatalog.LoadDefault());
-        var gatekeeper = new NetworkGatekeeper(settings);
+        var gatekeeper = new NetworkGatekeeper();
 
         List<string> invokedUrls = [];
         var extractor = new ExtractionCoordinator(sb.Paths, settings, auth, toolchain, pot, diag, obs, gatekeeper)

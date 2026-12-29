@@ -76,6 +76,23 @@ public sealed class AppPaths
         Directory.CreateDirectory(ToolsRoot);
     }
 
+    /// <summary>False where the app may not write, such as in Program Files. Nothing works there, so this is asked first.</summary>
+    public bool CanStoreData()
+    {
+        try
+        {
+            EnsureCreated();
+            string probe = Path.Combine(ConfigDir, $"write-test-{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(probe, "x");
+            File.Delete(probe);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public void LockProcessEnvironment()
     {
         EnsureCreated();
@@ -132,39 +149,6 @@ public sealed class AppPaths
         }
 
         return Path.Combine(DataRoot, "downloads");
-    }
-
-    public static bool IsProtectedSystemPath(string path)
-    {
-        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(path))
-        {
-            return false;
-        }
-
-        string full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        string[] protectedRoots =
-        [
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-            Environment.GetFolderPath(Environment.SpecialFolder.System),
-        ];
-
-        foreach (string root in protectedRoots)
-        {
-            if (string.IsNullOrWhiteSpace(root))
-            {
-                continue;
-            }
-
-            string normalized = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            if (full.StartsWith(normalized, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     public static string StripExtendedLengthPrefix(string path)

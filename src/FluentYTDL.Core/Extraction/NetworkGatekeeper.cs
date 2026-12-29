@@ -1,5 +1,4 @@
 using FluentYTDL.Contracts.Diagnostics;
-using FluentYTDL.Core.Settings;
 
 namespace FluentYTDL.Core.Extraction;
 
@@ -12,17 +11,18 @@ public sealed record GatekeeperStatus(bool PausedByRateLimit, string? ReasonCode
 /// </summary>
 public sealed class NetworkGatekeeper : IDisposable
 {
-    private readonly SettingsService _settings;
+    /// <summary>More at once makes YouTube limit the requests sooner.</summary>
+    private const int MaxConcurrentExtractions = 2;
+
     private readonly Lock _stateLock = new();
     private readonly SemaphoreSlim _extractionSlots;
     private TaskCompletionSource _resumeSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private GatekeeperStatus _status = new(false, null, null);
 
-    public NetworkGatekeeper(SettingsService settings)
+    public NetworkGatekeeper()
     {
-        _settings = settings;
         _resumeSignal.TrySetResult();
-        _extractionSlots = new SemaphoreSlim(Math.Clamp(_settings.GetSnapshot().MaxConcurrentExtractions, 1, 8), 8);
+        _extractionSlots = new SemaphoreSlim(MaxConcurrentExtractions);
     }
 
     public event Action<GatekeeperStatus>? StatusChanged;

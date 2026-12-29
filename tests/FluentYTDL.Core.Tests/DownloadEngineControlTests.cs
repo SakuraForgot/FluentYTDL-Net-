@@ -441,7 +441,7 @@ public sealed class DownloadEngineControlTests
         var toolchain = new ToolchainManager(sb.Paths, settings: settings, observability: obs);
         var pot = new PotSupervisor(sb.Paths, toolchain, obs, settings);
         var auth = new AuthService(sb.Paths, settings, db, pot);
-        var gatekeeper = new NetworkGatekeeper(settings);
+        var gatekeeper = new NetworkGatekeeper();
         var diag = new DiagnosticsEngine(ErrorRuleCatalog.LoadDefault(sb.Paths));
         string fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "yt_ultrawide_hdr_multiaudio.json");
         string fixtureJson = File.ReadAllText(fixturePath);

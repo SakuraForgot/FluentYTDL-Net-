@@ -814,11 +814,6 @@ export interface UpdateSettingsResponse {
   readonly toolsInUserPath: boolean;
 }
 
-export interface ValidateCustomArgsRequest {
-  readonly discoveryArgs: string;
-  readonly downloadArgs: string;
-}
-
 export interface VideoPreviewRequest {
   readonly url: string;
 }
@@ -1275,7 +1270,6 @@ export interface AppSettings {
   readonly addToolsToUserPath: boolean;
   readonly proxyMode: ProxyModeKind;
   readonly proxyAddress: string;
-  readonly maxConcurrentExtractions: number;
   readonly maxConcurrentDownloads: number;
   readonly concurrentFragments: number;
   readonly retryBudget: number;
@@ -1286,7 +1280,6 @@ export interface AppSettings {
   readonly temporaryAnonymousMode: boolean;
   readonly customDiscoveryArgs: string;
   readonly customDownloadArgs: string;
-  readonly allowUnsafeCustomArgs: boolean;
   readonly defaultPreset: GlobalDefaultsConfig;
   readonly developerMode: boolean;
   readonly uiMaterial: UiMaterialKind;
@@ -1822,6 +1815,13 @@ export const TOOLCHAIN_STATUS_CODES = [
   'toolchain_rate_limited',
 ] as const;
 export type ToolchainStatusCode = (typeof TOOLCHAIN_STATUS_CODES)[number];
+
+export const CUSTOM_ARGS_WARNING_CODES = [
+  'blocked_isolation_flag',
+  'blocked_unsafe_flag',
+  'managed_flag_warning',
+] as const;
+export type CustomArgsWarningCode = (typeof CUSTOM_ARGS_WARNING_CODES)[number];
 
 export const PLAN_DIAGNOSTIC_PARAMETERS: Readonly<Record<string, readonly string[]>> = {
   'audio_descriptive_fallback_used': [],

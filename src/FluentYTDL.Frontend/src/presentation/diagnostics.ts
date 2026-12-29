@@ -288,11 +288,22 @@ export function presentInspectionConflict(raw: string): string {
   return t('inspectConflict.tag_conflict')
 }
 
+/** @param raw `{code}` or `{code}:{argument}`; the argument is technical and stays in the log. */
 export function presentPostProcessWarning(raw: string): string {
-  const hit = td(`postWarn.${raw}`)
+  const code = raw.split(':', 1)[0]
+  const hit = td(`postWarn.${code}`)
   if (hit !== undefined) return hit
-  reportUnmapped('post_warn', raw)
-  return t('diag._fallback.title')
+  reportUnmapped('post_warn', code)
+  return t('taskDetail.degraded')
+}
+
+/** @param raw `{code}:{flag}` */
+export function presentCustomArgsWarning(raw: string): string {
+  const [code, flag = ''] = raw.split(':', 2)
+  const hit = td(`argsWarning.${code}`, { flag })
+  if (hit !== undefined) return hit
+  reportUnmapped('args_warning', code)
+  return flag
 }
 
 export function presentToolchainStatus(code: string | null | undefined): string | null {

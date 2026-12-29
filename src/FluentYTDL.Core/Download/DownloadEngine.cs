@@ -1300,7 +1300,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                 taskId: work.InitialRecord.Id,
                 runId: runId);
         }
-        string? detailCode = postOutcome.Warnings.Count > 0 ? $"degraded:{postOutcome.Warnings[0]}" : null;
+        string? detailCode = postOutcome.Warnings.Count > 0 ? $"degraded:{DownloadedFileCheck.MostImportant(postOutcome.Warnings)}" : null;
         lock (exec.StateLock)
         {
             exec.CurrentRecord = exec.CurrentRecord with

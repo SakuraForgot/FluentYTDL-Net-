@@ -399,7 +399,7 @@ public sealed class AccountRenewalTests
                 Observability = obs,
                 Toolchain = toolchain,
                 Pot = new PotSupervisor(sb.Paths, toolchain, obs, settings),
-                Gatekeeper = new NetworkGatekeeper(settings),
+                Gatekeeper = new NetworkGatekeeper(),
                 Renewer = renewer,
                 Clock = clock,
                 Sessions = new AccountSessionManager(auth, settings, obs, renewer, clock),

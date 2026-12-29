@@ -43,6 +43,11 @@ internal static class Program
         // Enforce self-contained temp/cache isolation BEFORE initializing WinForms or WebView2.
         string effectiveAppRoot = string.IsNullOrWhiteSpace(appRootOverride) ? AppContext.BaseDirectory : appRootOverride;
         AppPaths paths = new(effectiveAppRoot, dataRootOverride);
+        if (!StoragePreflight.EnsureWritable(paths, isInteractive: !isHeadlessSelfCheck))
+        {
+            return 4;
+        }
+
         paths.LockProcessEnvironment();
 
         ApplicationConfiguration.Initialize();
@@ -136,17 +141,6 @@ internal static class Program
                             AppJsonContext.Default.ParseInputRequest)),
                     mainForm).ConfigureAwait(true);
 
-                IpcResponseEnvelope customArgsResp = await controller.HandleIpcRequestAsync(
-                    new IpcRequestEnvelope(
-                        "sc_args",
-                        "settings.validate_custom_args",
-                        null,
-                        null,
-                        JsonSerializer.SerializeToElement(
-                            new ValidateCustomArgsRequest("--sleep-requests 1 --cache-dir C:\\bad", "--no-mtime --exec calc"),
-                            AppJsonContext.Default.ValidateCustomArgsRequest)),
-                    mainForm).ConfigureAwait(true);
-
                 string domTextLenJson = await mainForm.CoreWebView!.ExecuteScriptAsync("document.body.innerText.trim().length").ConfigureAwait(true);
                 string rootMountedJson = await mainForm.CoreWebView.ExecuteScriptAsync("!!document.querySelector('[data-fluent-shell]')").ConfigureAwait(true);
 
@@ -187,12 +181,11 @@ internal static class Program
 
                 var report = new JsonObject
                 {
-                    ["passed"] = bootstrapResp.Ok && parseResp.Ok && customArgsResp.Ok && webViewIpcOk && sentinelExists && rootMountedJson == "true",
+                    ["passed"] = bootstrapResp.Ok && parseResp.Ok && webViewIpcOk && sentinelExists && rootMountedJson == "true",
                     ["appRoot"] = controller.Paths.AppRoot,
                     ["dataRoot"] = controller.Paths.DataRoot,
                     ["bootstrapOk"] = bootstrapResp.Ok,
                     ["parseOk"] = parseResp.Ok,
-                    ["customArgsOk"] = customArgsResp.Ok,
                     ["webViewPolymorphicIpcOk"] = webViewIpcOk,
                     ["sentinelExists"] = sentinelExists,
                     ["domTextLength"] = int.TryParse(domTextLenJson, out int len) ? len : 0,

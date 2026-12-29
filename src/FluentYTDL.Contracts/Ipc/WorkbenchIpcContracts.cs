@@ -151,10 +151,6 @@ public sealed record UpdateSettingsResponse(
     bool StartMenuShortcutExists,
     bool ToolsInUserPath);
 
-public sealed record ValidateCustomArgsRequest(
-    string DiscoveryArgs,
-    string DownloadArgs);
-
 /// <param name="ProfileId">Account to sign in again; null adds an account.</param>
 public sealed record OpenInteractiveAuthRequest(
     AccountPlatformKind Platform,

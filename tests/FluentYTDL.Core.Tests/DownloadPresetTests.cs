@@ -102,7 +102,6 @@ public sealed class DownloadPresetTests
         AppSettings there = here with
         {
             DesktopShortcutEnabled = false,
-            AllowUnsafeCustomArgs = true,
             NumberListItems = true,
             DefaultPreset = here.DefaultPreset with { OutputDirectory = "?:\\Missing", FilenameTemplate = "%(title)s.%(ext)s" },
         };
@@ -113,7 +112,6 @@ public sealed class DownloadPresetTests
         Assert.Equal("%(title)s.%(ext)s", restored.DefaultPreset.FilenameTemplate);
         Assert.Equal(here.DefaultPreset.OutputDirectory, restored.DefaultPreset.OutputDirectory);
         Assert.True(restored.DesktopShortcutEnabled);
-        Assert.False(restored.AllowUnsafeCustomArgs);
     }
 
     [Theory]

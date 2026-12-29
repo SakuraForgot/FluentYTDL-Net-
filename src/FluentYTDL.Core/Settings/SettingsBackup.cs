@@ -59,10 +59,6 @@ public static class SettingsBackup
             AddToolsToUserPath = current.AddToolsToUserPath,
             WelcomeGuideShownForVersion = current.WelcomeGuideShownForVersion,
             SkippedAppVersion = current.SkippedAppVersion,
-            // A file from someone else must not be able to allow arguments that run programs.
-            AllowUnsafeCustomArgs = current.AllowUnsafeCustomArgs
-                && saved.CustomDiscoveryArgs == current.CustomDiscoveryArgs
-                && saved.CustomDownloadArgs == current.CustomDownloadArgs,
         };
     }
 

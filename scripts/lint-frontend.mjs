@@ -121,6 +121,7 @@ checkCodeGroup('NOTIFICATION_CODES', (c) => [`notify.${c}.title`, `notify.${c}.b
 checkCodeGroup('URL_REJECTION_CODES', (c) => [`urlReject.${c}.title`, `urlReject.${c}.body`])
 checkCodeGroup('TASK_STATUS_DETAIL_CODES', (c) => [`taskDetail.${c}`])
 checkCodeGroup('POST_PROCESS_WARNING_CODES', (c) => [`postWarn.${c}`])
+checkCodeGroup('CUSTOM_ARGS_WARNING_CODES', (c) => [`argsWarning.${c}`])
 checkCodeGroup('IPC_ERROR_CODES', (c) => [`ipcError.${c}`])
 checkCodeGroup('COOKIE_IMPORT_ERROR_CODES', (c) => [`cookieError.${c}`])
 checkCodeGroup('CONTAINER_REASON_CODES', (c) => [`containerReason.${c}`])
@@ -148,6 +149,7 @@ const USER_FACING_PREFIXES = [
   'urlReject.',
   'taskDetail.',
   'postWarn.',
+  'argsWarning.',
   'ipcError.',
   'cookieError.',
   'containerReason.',

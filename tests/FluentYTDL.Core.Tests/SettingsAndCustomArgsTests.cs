@@ -21,11 +21,10 @@ public sealed class SettingsAndCustomArgsTests
     }
 
     [Fact]
-    public void CustomArgsSanitizer_BlocksIsolationAndUnsafeFlagsByDefault()
+    public void CustomArgsSanitizer_BlocksIsolationAndUnsafeFlags()
     {
         (IReadOnlyList<string> accepted, IReadOnlyList<string> warnings) = CustomArgsSanitizer.ValidateTokens(
-            "--cache-dir C:\\evil --plugin-dirs=D:\\plug --cookies-from-browser chrome --exec \"calc.exe\" --proxy http://127.0.0.1:8080 --limit-rate 2M",
-            allowUnsafeCustomArgs: false);
+            "--cache-dir C:\\evil --plugin-dirs=D:\\plug --cookies-from-browser chrome --exec \"calc.exe\" --proxy http://127.0.0.1:8080 --limit-rate 2M");
 
         Assert.Equal(["--proxy", "http://127.0.0.1:8080", "--limit-rate", "2M"], accepted);
         Assert.Contains(warnings, w => w == "blocked_isolation_flag:--cache-dir");

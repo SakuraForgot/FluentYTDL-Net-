@@ -172,7 +172,7 @@ public sealed class SabrModuleIsolationTests
         var toolchain = new ToolchainManager(sb.Paths, settings: settings, observability: obs);
         var pot = new PotSupervisor(sb.Paths, toolchain, obs, settings);
         var diag = new DiagnosticsEngine(ErrorRuleCatalog.LoadDefault(), YouTubeSabrPolicy.Disabled);
-        var gatekeeper = new NetworkGatekeeper(settings);
+        var gatekeeper = new NetworkGatekeeper();
         var coordinator = new ExtractionCoordinator(sb.Paths, settings, auth, toolchain, pot, diag, obs, gatekeeper)
         {
             ProcessRunnerOverride = (_, _, _, _, _, _) =>

@@ -147,7 +147,6 @@ export function defaultSettings(): AppSettings {
     addToolsToUserPath: false,
     proxyMode: 'system',
     proxyAddress: '',
-    maxConcurrentExtractions: 2,
     maxConcurrentDownloads: 2,
     concurrentFragments: 4,
     retryBudget: 10,
@@ -170,7 +169,6 @@ export function defaultSettings(): AppSettings {
     autoDownloadOnPaste: false,
     customDiscoveryArgs: '',
     customDownloadArgs: '',
-    allowUnsafeCustomArgs: false,
     developerMode: false,
     uiMaterial: 'fluent',
     navLayout: 'bottom_dock',
@@ -316,7 +314,7 @@ export function initialTasks(): TaskRecord[] {
       diagnosisJson: JSON.stringify({ code: 'ytdlp_outdated', category: 'toolchain', severity: 'recoverable', component: 'yt-dlp', fixActionCode: 'update_component', retry: { policy: 'after_fix', maxAttempts: 1, baseSeconds: 0 }, exitCode: 1, phase: 'download', rulesVersion: 1, overrideTitle: null, overrideMessage: null, extraNoteCodes: ['companion_ytdlp_outdated'], events: [], rawTail: 'yt-dlp 2026.10.24\nERROR: [youtube] Reine01: Requested format is not available. Use --list-formats for a list of available formats' }),
     }),
     task({ id: 'aurfc05xxxx', title: 'Aurora Forecast Explained', status: 'completed', totalBytes: 1.24e9, completedAtMs: now - 2 * 3600_000, updatedAtMs: now - 2 * 3600_000, artifacts: [{ id: 1, taskId: 'aurfc05xxxx', kind: 'primary_media', fullPath: `${MOCK_DOWNLOAD_DIR}\\Aurora Forecast Explained.mkv`, sizeBytes: 1.24e9, volumeSerial: null, fileIndexHigh: null, fileIndexLow: null, existsOnDisk: true, recordedAtUtc: new Date(now - 7200_000).toISOString() }] }),
-    task({ id: 'kvalv06xxxx', title: 'Kvalvika Beach Hike', status: 'completed', totalBytes: 5.6e8, completedAtMs: now - 27 * 3600_000, updatedAtMs: now - 27 * 3600_000, artifacts: [{ id: 2, taskId: 'kvalv06xxxx', kind: 'primary_media', fullPath: `${MOCK_DOWNLOAD_DIR}\\Kvalvika Beach Hike.mp4`, sizeBytes: 5.6e8, volumeSerial: null, fileIndexHigh: null, fileIndexLow: null, existsOnDisk: true, recordedAtUtc: new Date(now - 27 * 3600_000).toISOString() }] }),
+    task({ id: 'kvalv06xxxx', title: 'Kvalvika Beach Hike', status: 'completed', statusDetailCode: 'degraded:direct_cover_failed:http_404', totalBytes: 5.6e8, completedAtMs: now - 27 * 3600_000, updatedAtMs: now - 27 * 3600_000, artifacts: [{ id: 2, taskId: 'kvalv06xxxx', kind: 'primary_media', fullPath: `${MOCK_DOWNLOAD_DIR}\\Kvalvika Beach Hike.mp4`, sizeBytes: 5.6e8, volumeSerial: null, fileIndexHigh: null, fileIndexLow: null, existsOnDisk: true, recordedAtUtc: new Date(now - 27 * 3600_000).toISOString() }] }),
     task({ id: 'codse07xxxx', title: 'Cod Season', status: 'completed', totalBytes: 3.3e8, completedAtMs: now - 5 * 86400_000, updatedAtMs: now - 5 * 86400_000, artifacts: [{ id: 3, taskId: 'codse07xxxx', kind: 'primary_media', fullPath: `${MOCK_DOWNLOAD_DIR}\\Cod Season.webm`, sizeBytes: 3.3e8, volumeSerial: null, fileIndexHigh: null, fileIndexLow: null, existsOnDisk: false, recordedAtUtc: new Date(now - 5 * 86400_000).toISOString() }] }),
   ]
 }

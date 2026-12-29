@@ -34,6 +34,14 @@ public sealed class IncompleteFileTests
     }
 
     [Fact]
+    public void DamagedVideo_IsToldBeforeASmallerProblem()
+    {
+        Assert.Equal("parts_skipped", DownloadedFileCheck.MostImportant(["cover_below_5kb_rejected:900", "parts_skipped", "atl_save_returned_false"]));
+        Assert.Equal("shorter_than_expected", DownloadedFileCheck.MostImportant(["cover_not_confirmed", "shorter_than_expected"]));
+        Assert.Equal("cover_not_confirmed", DownloadedFileCheck.MostImportant(["cover_not_confirmed", "atl_save_returned_false"]));
+    }
+
+    [Fact]
     public void SkippedFragment_IsNoticedInTheOutput()
     {
         Assert.True(DownloadedFileCheck.SkippedParts(["[download] Got error: HTTP Error 404; Skipping fragment 12 ..."]));

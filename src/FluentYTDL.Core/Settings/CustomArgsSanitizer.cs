@@ -112,8 +112,7 @@ public static class CustomArgsSanitizer
     }
 
     public static (IReadOnlyList<string> AcceptedTokens, IReadOnlyList<string> Warnings) ValidateTokens(
-        string? rawArgs,
-        bool allowUnsafeCustomArgs)
+        string? rawArgs)
     {
         IReadOnlyList<string> rawTokens = SplitCommandLine(rawArgs);
         if (rawTokens.Count == 0)
@@ -148,7 +147,7 @@ public static class CustomArgsSanitizer
                 continue;
             }
 
-            if (ShellExecutionFlagsWithValue.Contains(flagName) && !allowUnsafeCustomArgs)
+            if (ShellExecutionFlagsWithValue.Contains(flagName))
             {
                 warnings.Add($"blocked_unsafe_flag:{flagName}");
                 if (!hasInlineValue && i + 1 < rawTokens.Count && !rawTokens[i + 1].StartsWith('-'))
@@ -173,9 +172,9 @@ public static class CustomArgsSanitizer
     public static CustomArgsValidationResult ValidateAll(AppSettings settings)
     {
         (IReadOnlyList<string> discTokens, IReadOnlyList<string> discWarn) =
-            ValidateTokens(settings.CustomDiscoveryArgs, settings.AllowUnsafeCustomArgs);
+            ValidateTokens(settings.CustomDiscoveryArgs);
         (IReadOnlyList<string> dlTokens, IReadOnlyList<string> dlWarn) =
-            ValidateTokens(settings.CustomDownloadArgs, settings.AllowUnsafeCustomArgs);
+            ValidateTokens(settings.CustomDownloadArgs);
 
         string discPreview = FormatRedactedCommandPreview("yt-dlp.exe", BuildDiscoveryBasePreview(settings).Concat(discTokens).ToArray());
         string dlPreview = FormatRedactedCommandPreview("yt-dlp.exe", BuildDownloadBasePreview(settings).Concat(dlTokens).ToArray());

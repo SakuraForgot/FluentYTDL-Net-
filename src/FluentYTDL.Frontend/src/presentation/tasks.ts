@@ -1,19 +1,20 @@
-import type {
-  ArtifactManifestEntry,
-  DeliveryMode,
-  DynamicRangeKind,
-  ExecutionPlan,
-  QualityCheckResult,
-  TaskPostProcessKind,
-  TaskRecord,
-  VideoCodecFamily,
+import {
+  DEGRADED_STATUS_DETAIL_PREFIX,
+  type ArtifactManifestEntry,
+  type DeliveryMode,
+  type DynamicRangeKind,
+  type ExecutionPlan,
+  type QualityCheckResult,
+  type TaskPostProcessKind,
+  type TaskRecord,
+  type VideoCodecFamily,
 } from '../contracts/generated'
 import { t, td } from '../i18n'
 import type { QualityBadgeSpec } from './badges'
 
 export type ProgressState = 'determinate' | 'indeterminate' | 'paused' | 'error'
 import { dynamicRangeBadge, tierBadge, videoCodecBadge } from './badges'
-import { presentDiagnosis } from './diagnostics'
+import { presentDiagnosis, presentPostProcessWarning } from './diagnostics'
 import { formatApproxBytes, formatBytes, formatPercent, formatRemaining, formatSpeed, formatWhen } from './format'
 
 export type TaskGroup = 'active' | 'completed' | 'attention'
@@ -384,6 +385,12 @@ export function isOldClipTask(task: TaskRecord): boolean {
 
 export function presentStatusDetail(code: string | null | undefined): string | null {
   if (!code) return null
-  const base = code.startsWith('degraded:') ? 'degraded' : code
-  return td(`taskDetail.${base}`) ?? null
+  return td(`taskDetail.${code}`) ?? null
+}
+
+/** What did not work in a finished download, such as a cover that could not be added. */
+export function presentCompletionWarning(task: TaskRecord): string | null {
+  const prefix = `${DEGRADED_STATUS_DETAIL_PREFIX}:`
+  if (task.status !== 'completed' || !task.statusDetailCode?.startsWith(prefix)) return null
+  return presentPostProcessWarning(task.statusDetailCode.slice(prefix.length))
 }

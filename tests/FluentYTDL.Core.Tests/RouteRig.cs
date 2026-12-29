@@ -61,7 +61,7 @@ internal sealed class RouteRig : IAsyncDisposable
         var toolchain = new ToolchainManager(sb.Paths, settings: settings, observability: obs);
         var pot = new PotSupervisor(sb.Paths, toolchain, obs, settings);
         var diagnostics = new DiagnosticsEngine(ErrorRuleCatalog.LoadDefault());
-        var gate = new NetworkGatekeeper(settings);
+        var gate = new NetworkGatekeeper();
         var rig = new RouteRig { Sandbox = sb, Settings = settings, Auth = auth, Gate = gate, Db = db };
         rig.Extractor = new ExtractionCoordinator(sb.Paths, settings, auth, toolchain, pot, diagnostics, obs, gate)
         {

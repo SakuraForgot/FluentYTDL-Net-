@@ -75,7 +75,7 @@ internal sealed class AppHostController : IAsyncDisposable
         Pot = new PotSupervisor(Paths, Toolchain, Observability, Settings);
         Toolchain.AttachPotRuntime(Pot, Activity, OnDeferredPotCommitCompletedAsync);
         Auth = new AuthService(Paths, Settings, Database, Pot, SabrPolicy);
-        Gatekeeper = new NetworkGatekeeper(Settings);
+        Gatekeeper = new NetworkGatekeeper();
         Sessions = new AccountSessionManager(
             Auth,
             Settings,
@@ -432,7 +432,6 @@ internal sealed class AppHostController : IAsyncDisposable
                 "settings.change_preset" => HandleChangePreset(req),
                 "settings.backup" => HandleBackupSettings(req),
                 "settings.restore" => HandleRestoreSettings(req),
-                "settings.validate_custom_args" => HandleValidateCustomArgs(req),
                 "auth.open_interactive" => await HandleOpenInteractiveAuthAsync(req, callerForm, ct).ConfigureAwait(false),
                 "auth.import_cookies" => await HandleImportCookiesAsync(req, ct).ConfigureAwait(false),
                 "auth.switch_profile" => await HandleSwitchProfileAsync(req, ct).ConfigureAwait(false),
@@ -1053,18 +1052,6 @@ internal sealed class AppHostController : IAsyncDisposable
             ShellIntegrationService.AreToolsInUserPath(Paths));
 
         return Ok(req.RequestId, resp, AppJsonContext.Default.UpdateSettingsResponse);
-    }
-
-    private IpcResponseEnvelope HandleValidateCustomArgs(IpcRequestEnvelope req)
-    {
-        ValidateCustomArgsRequest body = DeserializePayload(req, AppJsonContext.Default.ValidateCustomArgsRequest);
-        AppSettings candidate = Settings.GetSnapshot() with
-        {
-            CustomDiscoveryArgs = body.DiscoveryArgs ?? string.Empty,
-            CustomDownloadArgs = body.DownloadArgs ?? string.Empty,
-        };
-        CustomArgsValidationResult result = CustomArgsSanitizer.ValidateAll(candidate);
-        return Ok(req.RequestId, result, AppJsonContext.Default.CustomArgsValidationResult);
     }
 
     private async Task<IpcResponseEnvelope> HandleOpenInteractiveAuthAsync(IpcRequestEnvelope req, MainForm callerForm, CancellationToken ct)

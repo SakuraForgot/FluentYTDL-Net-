@@ -313,7 +313,7 @@ public sealed class ChannelAndPlaylistStreamTests
         var toolchain = new ToolchainManager(sb.Paths, settings: settings, observability: obs);
         var pot = new PotSupervisor(sb.Paths, toolchain, obs, settings);
         var diag = new DiagnosticsEngine(ErrorRuleCatalog.LoadDefault());
-        var gatekeeper = new NetworkGatekeeper(settings);
+        var gatekeeper = new NetworkGatekeeper();
         var extractor = new ExtractionCoordinator(sb.Paths, settings, auth, toolchain, pot, diag, obs, gatekeeper)
         {
             ProcessRunnerOverride = runner,

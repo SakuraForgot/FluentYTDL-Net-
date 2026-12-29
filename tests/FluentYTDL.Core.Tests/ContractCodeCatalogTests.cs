@@ -166,6 +166,13 @@ public sealed partial class ContractCodeCatalogTests
     }
 
     [Fact]
+    public void CustomArgsWarnings_MatchCatalog()
+    {
+        string src = ReadSource("FluentYTDL.Core", "Settings", "CustomArgsSanitizer.cs");
+        Assert.Equal(ContractCodeCatalog.CustomArgsWarningCodes.ToHashSet(), Captures(src, @"warnings\.Add\(\$""([a-z_]+):"));
+    }
+
+    [Fact]
     public void HostAndAuth_IpcNotificationPlaylistCookieGatekeeperCodes_AreCatalogued()
     {
         string host = ReadSource("FluentYTDL.Host", "AppHostController.cs");

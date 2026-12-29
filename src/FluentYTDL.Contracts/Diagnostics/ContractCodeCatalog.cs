@@ -481,6 +481,12 @@ public static class ContractCodeCatalog
         "cookie_import_no_matching_rows",
         "dpapi_windows_required");
 
+    /// <summary>What <c>CustomArgsValidationResult</c> says about an argument, as <c>{code}:{flag}</c>.</summary>
+    public static readonly IReadOnlyList<string> CustomArgsWarningCodes = Sorted(
+        "blocked_isolation_flag",
+        "blocked_unsafe_flag",
+        "managed_flag_warning");
+
     /// <summary>All code groups in export order.</summary>
     public static IReadOnlyList<ContractCodeGroup> Groups { get; } =
     [
@@ -500,6 +506,7 @@ public static class ContractCodeCatalog
         new(nameof(GatekeeperReasonCodes), "GATEKEEPER_REASON_CODES", "GatekeeperReasonCode", GatekeeperReasonCodes),
         new(nameof(CookieImportErrorCodes), "COOKIE_IMPORT_ERROR_CODES", "CookieImportErrorCode", CookieImportErrorCodes),
         new(nameof(ToolchainStatusCodes), "TOOLCHAIN_STATUS_CODES", "ToolchainStatusCode", ToolchainStatusCodes),
+        new(nameof(CustomArgsWarningCodes), "CUSTOM_ARGS_WARNING_CODES", "CustomArgsWarningCode", CustomArgsWarningCodes),
     ];
 
     /// <summary>All parameter maps in export order.</summary>
