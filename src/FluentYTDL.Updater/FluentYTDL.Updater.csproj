@@ -1,12 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Released as one file that needs nothing beside it: it has to run while the program's files are being replaced. -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0-windows</TargetFramework>
     <AssemblyName>FluentYTDL.Updater</AssemblyName>
     <RootNamespace>FluentYTDL.Updater</RootNamespace>
-    <PublishSingleFile>false</PublishSingleFile>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <ApplicationIcon>..\FluentYTDL.Host\Assets\FluentYTDL.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
   </PropertyGroup>
 
 </Project>

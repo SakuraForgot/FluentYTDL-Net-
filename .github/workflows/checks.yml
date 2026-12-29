@@ -69,3 +69,5 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Start the full package once
         run: .\scripts\test-package.ps1
+      - name: Practise updates, interrupted ones too
+        run: .\scripts\test-update.ps1

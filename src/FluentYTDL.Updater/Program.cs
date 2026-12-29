@@ -1,432 +1,240 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace FluentYTDL.Updater;
 
-internal static class Program
+/// <summary>
+/// Installs an unpacked version and takes it back when it does not start:
+/// <c>--app-root &lt;dir&gt; --stage-dir &lt;dir&gt; --launch-exe &lt;exe&gt; [--data-root &lt;dir&gt;] [--pid &lt;id&gt;] [--watchdog-seconds &lt;n&gt;]
+/// [--no-relaunch-on-rollback] [--quiet]</c>.
+/// Without <c>--stage-dir</c> it repairs an update that was interrupted. That is what happens when the user starts
+/// the program after a power loss, see <see cref="UpdateTransaction"/>. The program itself asks for it with
+/// <c>--no-launch</c> when it finds such an update after a good start.
+/// </summary>
+internal static partial class Program
 {
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+    private const int Done = 0;
+    private const int Failed = 1;
+    private const int RolledBack = 2;
+    private const uint FailCriticalErrors = 1;
+    private const uint ErrorIcon = 0x10;
 
     private static int Main(string[] args)
     {
+        // A broken program should fail to start, not wait for someone to close a dialog. Same as SystemErrorDialogs in Core.
+        _ = SetErrorMode(FailCriticalErrors);
+
+        string appRoot = FullPath(GetArg(args, "--app-root") ?? AppContext.BaseDirectory);
+        string? stageDir = GetArg(args, "--stage-dir") is { } stage ? FullPath(stage) : null;
+        string dataRoot = FullPath(GetArg(args, "--data-root") ?? Path.Combine(appRoot, "data"));
         try
         {
-            return Run(args);
+            if (stageDir is null)
+            {
+                dataRoot = UpdateTransaction.FindUnfinished(appRoot)?.Journal.DataRoot ?? dataRoot;
+            }
+
+            // Someone who starts the program while it is being updated gets here as well. The other updater starts it when done.
+            using var onlyOne = new Mutex(initiallyOwned: false, $@"Local\FluentYTDL.Updater.{Hash(appRoot)}");
+            if (!TryOwn(onlyOne))
+            {
+                return Failed;
+            }
+
+            if (IndependentCopy.IsNeeded(appRoot, dataRoot))
+            {
+                onlyOne.ReleaseMutex();
+                IndependentCopy.Start(appRoot, dataRoot, args);
+                return Done;
+            }
+
+            WaitForExit(GetArg(args, "--starter-pid"));
+            if (stageDir is null)
+            {
+                return Repair(appRoot, startProgram: !args.Contains("--no-launch"));
+            }
+
+            string entryExe = Path.GetRelativePath(appRoot, GetArg(args, "--launch-exe") ?? throw new ArgumentException("--launch-exe is missing."));
+            return Update(args, appRoot, dataRoot, stageDir, entryExe);
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[FluentYTDL.Updater] Fatal error: {ex}");
-            return 1;
+            WriteReport(dataRoot, $"updater_failed: {ex.Message}", 0);
+            if (stageDir is null && !args.Contains("--quiet"))
+            {
+                // The user has just started the program and would otherwise see nothing at all.
+                _ = MessageBox(
+                    0,
+                    $"上次更新被中断，恢复旧版本时出错。请重启电脑后再试。\nThe last update was interrupted and could not be undone. Restart the computer and try again.\n\n{ex.Message}",
+                    "FluentYTDL",
+                    ErrorIcon);
+            }
+
+            return Failed;
         }
     }
 
-    private static int Run(string[] args)
+    private static int Update(string[] args, string appRoot, string dataRoot, string stageDir, string entryExe)
     {
-        string? appRootRaw = GetArg(args, "--app-root");
-        string? stageDirRaw = GetArg(args, "--stage-dir");
-        string? launchExeRaw = GetArg(args, "--launch-exe");
-        string? dataRootRaw = GetArg(args, "--data-root");
-        int? waitPid = int.TryParse(GetArg(args, "--pid"), out int p) ? p : null;
-        int watchdogSec = int.TryParse(GetArg(args, "--watchdog-seconds"), out int w) && w > 0 ? w : 90;
-        bool noRelaunchOnRollback = HasFlag(args, "--no-relaunch-on-rollback");
-
-        if (string.IsNullOrWhiteSpace(appRootRaw) || string.IsNullOrWhiteSpace(stageDirRaw) || string.IsNullOrWhiteSpace(launchExeRaw))
+        var program = new ProgramStart(appRoot, dataRoot, entryExe);
+        if (!WaitForExit(GetArg(args, "--pid")))
         {
-            Console.Error.WriteLine("Usage: FluentYTDL.Updater --app-root <dir> --stage-dir <dir> --launch-exe <exe> [--pid <id>] [--data-root <dir>] [--watchdog-seconds <sec>]");
-            return 1;
+            WriteReport(dataRoot, "app_still_running", 0);
+            return RolledBack;
         }
 
-        string appRoot = Path.GetFullPath(appRootRaw.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        string stageDir = Path.GetFullPath(stageDirRaw.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        string launchExe = Path.GetFullPath(launchExeRaw);
-        string dataRoot = string.IsNullOrWhiteSpace(dataRootRaw)
-            ? Path.Combine(appRoot, "data")
-            : Path.GetFullPath(dataRootRaw.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (UpdateTransaction.FindUnfinished(appRoot) is { } earlier)
+        {
+            Settle(earlier, program);
+        }
 
-        string tempDir = Path.Combine(dataRoot, "temp");
-        string logsDir = Path.Combine(dataRoot, "logs");
-        Directory.CreateDirectory(tempDir);
-        Directory.CreateDirectory(logsDir);
-
-        WaitForParentProcessExit(waitPid);
-        CleanupOldRenamedUpdaterBinaries(appRoot);
-
-        List<string> relativePaths = ResolveManagedRelativePaths(stageDir);
-        string backupDir = Path.Combine(tempDir, $"rollback_backup_{DateTimeOffset.UtcNow:yyyyMMddHHmmss}_{Guid.NewGuid():N}"[..36]);
-        Directory.CreateDirectory(backupDir);
-
-        List<string> backedUpPaths = [];
-        List<string> addedPaths = [];
-
+        string? failure = null;
+        UpdateTransaction? update = null;
         try
         {
-            ApplyStagedFiles(appRoot, stageDir, relativePaths, backupDir, backedUpPaths, addedPaths);
+            update = UpdateTransaction.Prepare(appRoot, stageDir, entryExe, dataRoot);
+            program.ForgetReady();
+            update.Apply();
         }
         catch (Exception ex)
         {
-            RestoreBackup(appRoot, backupDir, backedUpPaths, addedPaths);
-            WriteRollbackReport(logsDir, $"stage_copy_failed: {ex.Message}", backedUpPaths.Count);
-            if (!noRelaunchOnRollback)
-            {
-                TryLaunchApp(appRoot, dataRoot, launchExe);
-            }
-
-            return 2;
+            failure = $"stage_copy_failed: {ex.Message}";
         }
 
-        string sentinelPath = Path.Combine(dataRoot, ".update_ready");
-        DeleteFileQuietly(sentinelPath);
-
-        Process? child = TryLaunchApp(appRoot, dataRoot, launchExe);
-        if (child is null)
+        int seconds = int.TryParse(GetArg(args, "--watchdog-seconds"), out int given) && given > 0 ? given : 90;
+        failure ??= program.StartAndWatch(TimeSpan.FromSeconds(seconds));
+        if (failure is null)
         {
-            RestoreBackup(appRoot, backupDir, backedUpPaths, addedPaths);
-            WriteRollbackReport(logsDir, "launch_failed", backedUpPaths.Count);
-            return 2;
+            update!.Commit();
+            DurableFiles.DeleteDirectoryQuietly(stageDir);
+            return Done;
         }
 
-        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(watchdogSec);
-        bool succeeded = false;
-        string failureReason = "watchdog_timeout";
-
-        while (DateTimeOffset.UtcNow < deadline)
+        Undo(update, appRoot, dataRoot, failure);
+        if (!args.Contains("--no-relaunch-on-rollback"))
         {
-            if (File.Exists(sentinelPath))
-            {
-                succeeded = true;
-                break;
-            }
-
-            if (child.HasExited)
-            {
-                // Give a brief grace check in case sentinel was flushed immediately before exit.
-                Thread.Sleep(250);
-                if (File.Exists(sentinelPath))
-                {
-                    succeeded = true;
-                    break;
-                }
-
-                failureReason = $"child_exited_early_code_{child.ExitCode}";
-                break;
-            }
-
-            Thread.Sleep(250);
+            program.TryStart()?.Dispose();
         }
 
-        if (succeeded)
+        return RolledBack;
+    }
+
+    private static int Repair(string appRoot, bool startProgram)
+    {
+        if (UpdateTransaction.FindUnfinished(appRoot) is not { } unfinished)
         {
-            DeleteDirectoryQuietly(backupDir);
-            DeleteDirectoryQuietly(stageDir);
-            return 0;
+            return Done;
+        }
+
+        var program = new ProgramStart(appRoot, unfinished.Journal.DataRoot, unfinished.Journal.EntryExe);
+        Settle(unfinished, program);
+        if (startProgram)
+        {
+            program.TryStart()?.Dispose();
+        }
+
+        return Done;
+    }
+
+    /// <summary>Keeps the new version only if it is complete and has started well once.</summary>
+    private static void Settle(UpdateTransaction unfinished, ProgramStart program)
+    {
+        if (unfinished.Journal.AllReplaced && program.IsReady)
+        {
+            unfinished.Commit();
+        }
+        else
+        {
+            unfinished.Undo();
+            WriteReport(unfinished.Journal.DataRoot, "interrupted", CountRestored(unfinished));
+        }
+    }
+
+    private static void Undo(UpdateTransaction? update, string appRoot, string dataRoot, string failure)
+    {
+        if (update is null)
+        {
+            // Nothing was changed yet, but a partly filled folder may be left.
+            DurableFiles.DeleteDirectoryQuietly(Path.Combine(appRoot, UpdateTransaction.WorkFolderName));
+        }
+        else if (UpdateTransaction.FindUnfinished(appRoot) is null)
+        {
+            update.Discard();
+        }
+        else
+        {
+            update.Undo();
+        }
+
+        WriteReport(dataRoot, failure, update is null ? 0 : CountRestored(update));
+    }
+
+    private static int CountRestored(UpdateTransaction update) => update.Journal.Replaced.Count + update.Journal.Removed.Count + 1;
+
+    private static void WriteReport(string dataRoot, string reason, int restored)
+    {
+        try
+        {
+            string logs = Path.Combine(dataRoot, "logs");
+            Directory.CreateDirectory(logs);
+            var report = new RollbackReport(DateTimeOffset.UtcNow, reason, restored);
+            File.WriteAllBytes(
+                Path.Combine(logs, "update_rollback_report.json"),
+                JsonSerializer.SerializeToUtf8Bytes(report, UpdaterJson.Default.RollbackReport));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The report only explains what happened.
+        }
+    }
+
+    private static bool WaitForExit(string? pid)
+    {
+        if (!int.TryParse(pid, out int id))
+        {
+            return true;
         }
 
         try
         {
-            if (!child.HasExited)
-            {
-                child.Kill(entireProcessTree: true);
-                child.WaitForExit(5000);
-            }
+            using Process process = Process.GetProcessById(id);
+            return process.WaitForExit(30_000);
         }
-        catch
+        catch (ArgumentException)
         {
-            // Best effort process termination before rollback.
+            return true;
         }
-        finally
-        {
-            child.Dispose();
-        }
-
-        RestoreBackup(appRoot, backupDir, backedUpPaths, addedPaths);
-        WriteRollbackReport(logsDir, failureReason, backedUpPaths.Count);
-        DeleteFileQuietly(sentinelPath);
-
-        if (!noRelaunchOnRollback)
-        {
-            TryLaunchApp(appRoot, dataRoot, launchExe);
-        }
-
-        return 2;
     }
 
-    private static void WaitForParentProcessExit(int? pid)
+    private static bool TryOwn(Mutex mutex)
     {
-        if (!pid.HasValue || pid.Value <= 0)
-        {
-            return;
-        }
-
         try
         {
-            using Process proc = Process.GetProcessById(pid.Value);
-            proc.WaitForExit(30_000);
+            return mutex.WaitOne(0);
         }
-        catch
+        catch (AbandonedMutexException)
         {
-            // Parent process already exited.
-        }
-    }
-
-    private static List<string> ResolveManagedRelativePaths(string stageDir)
-    {
-        string manifestPath = Path.Combine(stageDir, "app-files.manifest.json");
-        List<string> results = [];
-
-        if (File.Exists(manifestPath))
-        {
-            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(manifestPath, Utf8NoBom));
-            if (doc.RootElement.TryGetProperty("files", out JsonElement filesEl) && filesEl.ValueKind == JsonValueKind.Array)
-            {
-                foreach (JsonElement item in filesEl.EnumerateArray())
-                {
-                    string? rel = item.ValueKind == JsonValueKind.String
-                        ? item.GetString()
-                        : item.TryGetProperty("path", out JsonElement pEl) ? pEl.GetString() : null;
-                    if (!string.IsNullOrWhiteSpace(rel) && IsSafeManagedRelativePath(rel))
-                    {
-                        results.Add(NormalizeRelativePath(rel));
-                    }
-                }
-            }
-
-            if (!results.Contains("app-files.manifest.json", StringComparer.OrdinalIgnoreCase))
-            {
-                results.Add("app-files.manifest.json");
-            }
-
-            return results;
-        }
-
-        foreach (string fullFile in Directory.EnumerateFiles(stageDir, "*", SearchOption.AllDirectories))
-        {
-            string rel = Path.GetRelativePath(stageDir, fullFile);
-            if (IsSafeManagedRelativePath(rel))
-            {
-                results.Add(NormalizeRelativePath(rel));
-            }
-        }
-
-        return results;
-    }
-
-    private static bool IsSafeManagedRelativePath(string relativePath)
-    {
-        if (Path.IsPathRooted(relativePath))
-        {
-            return false;
-        }
-
-        string norm = NormalizeRelativePath(relativePath);
-        if (norm.StartsWith("..", StringComparison.Ordinal) || norm.Contains($"{Path.DirectorySeparatorChar}..", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        string firstSeg = norm.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
-        return !string.Equals(firstSeg, "data", StringComparison.OrdinalIgnoreCase)
-               && !string.Equals(firstSeg, "tools", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string NormalizeRelativePath(string rel) =>
-        rel.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
-
-    private static void ApplyStagedFiles(
-        string appRoot,
-        string stageDir,
-        IReadOnlyList<string> relativePaths,
-        string backupDir,
-        List<string> backedUpPaths,
-        List<string> addedPaths)
-    {
-        foreach (string rel in relativePaths)
-        {
-            string src = Path.GetFullPath(Path.Combine(stageDir, rel));
-            string dst = Path.GetFullPath(Path.Combine(appRoot, rel));
-
-            if (!src.StartsWith(stageDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                || !dst.StartsWith(appRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException($"Path traversal blocked: {rel}");
-            }
-
-            if (!File.Exists(src))
-            {
-                throw new FileNotFoundException($"Staged file missing: {src}", src);
-            }
-
-            string? dstParent = Path.GetDirectoryName(dst);
-            if (!string.IsNullOrEmpty(dstParent))
-            {
-                Directory.CreateDirectory(dstParent);
-            }
-
-            if (File.Exists(dst))
-            {
-                if (FilesHaveIdenticalSha256(src, dst))
-                {
-                    continue;
-                }
-
-                string backupFile = Path.Combine(backupDir, rel);
-                string? backupParent = Path.GetDirectoryName(backupFile);
-                if (!string.IsNullOrEmpty(backupParent))
-                {
-                    Directory.CreateDirectory(backupParent);
-                }
-
-                File.Copy(dst, backupFile, overwrite: true);
-                backedUpPaths.Add(rel);
-
-                try
-                {
-                    File.Copy(src, dst, overwrite: true);
-                }
-                catch (IOException)
-                {
-                    // On Windows, a running EXE/DLL can be renamed to .old so the new version takes its path cleanly.
-                    string displaced = dst + ".old";
-                    DeleteFileQuietly(displaced);
-                    File.Move(dst, displaced, overwrite: true);
-                    File.Copy(src, dst, overwrite: true);
-                }
-            }
-            else
-            {
-                addedPaths.Add(rel);
-                File.Copy(src, dst, overwrite: true);
-            }
+            return true;
         }
     }
 
-    private static void RestoreBackup(
-        string appRoot,
-        string backupDir,
-        IReadOnlyList<string> backedUpPaths,
-        IReadOnlyList<string> addedPaths)
-    {
-        foreach (string rel in addedPaths)
-        {
-            DeleteFileQuietly(Path.Combine(appRoot, rel));
-        }
+    private static string FullPath(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
-        foreach (string rel in backedUpPaths)
-        {
-            string backupFile = Path.Combine(backupDir, rel);
-            string dst = Path.Combine(appRoot, rel);
-            if (!File.Exists(backupFile))
-            {
-                continue;
-            }
-
-            try
-            {
-                File.Copy(backupFile, dst, overwrite: true);
-            }
-            catch (IOException)
-            {
-                string displaced = dst + ".old";
-                DeleteFileQuietly(displaced);
-                File.Move(dst, displaced, overwrite: true);
-                File.Copy(backupFile, dst, overwrite: true);
-            }
-        }
-    }
-
-    private static Process? TryLaunchApp(string appRoot, string dataRoot, string launchExe)
-    {
-        if (!File.Exists(launchExe))
-        {
-            return null;
-        }
-
-        string defaultDataRoot = Path.Combine(appRoot, "data");
-        bool needsOverride = !string.Equals(
-            Path.GetFullPath(dataRoot),
-            Path.GetFullPath(defaultDataRoot),
-            StringComparison.OrdinalIgnoreCase);
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = launchExe,
-            WorkingDirectory = appRoot,
-            UseShellExecute = false,
-        };
-        if (needsOverride)
-        {
-            psi.ArgumentList.Add("--data-root");
-            psi.ArgumentList.Add(dataRoot);
-        }
-
-        return Process.Start(psi);
-    }
-
-    private static void WriteRollbackReport(string logsDir, string reason, int restoredCount)
-    {
-        var obj = new JsonObject
-        {
-            ["rolledBackAtUtc"] = DateTimeOffset.UtcNow.ToString("O"),
-            ["reason"] = reason,
-            ["restoredFilesCount"] = restoredCount,
-        };
-        File.WriteAllText(
-            Path.Combine(logsDir, "update_rollback_report.json"),
-            obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
-            Utf8NoBom);
-    }
-
-    private static void CleanupOldRenamedUpdaterBinaries(string appRoot)
-    {
-        foreach (string oldFile in Directory.EnumerateFiles(appRoot, "*.old", SearchOption.TopDirectoryOnly))
-        {
-            DeleteFileQuietly(oldFile);
-        }
-    }
-
-    private static bool FilesHaveIdenticalSha256(string pathA, string pathB)
-    {
-        using var sha = SHA256.Create();
-        byte[] hashA;
-        byte[] hashB;
-        using (FileStream fa = File.OpenRead(pathA))
-        {
-            hashA = sha.ComputeHash(fa);
-        }
-
-        using (FileStream fb = File.OpenRead(pathB))
-        {
-            hashB = sha.ComputeHash(fb);
-        }
-
-        return hashA.AsSpan().SequenceEqual(hashB);
-    }
-
-    private static void DeleteFileQuietly(string path)
-    {
-        try { if (File.Exists(path)) File.Delete(path); } catch { /* best effort */ }
-    }
-
-    private static void DeleteDirectoryQuietly(string dir)
-    {
-        try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
-    }
+    private static string Hash(string appRoot) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(appRoot.ToUpperInvariant())))[..16];
 
     private static string? GetArg(string[] args, string flag)
     {
-        for (int i = 0; i < args.Length - 1; i++)
-        {
-            if (string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase))
-            {
-                return args[i + 1];
-            }
-        }
-
-        return null;
+        int at = Array.IndexOf(args, flag);
+        return at >= 0 && at < args.Length - 1 ? args[at + 1] : null;
     }
 
-    private static bool HasFlag(string[] args, string flag) =>
-        args.Any(a => string.Equals(a, flag, StringComparison.OrdinalIgnoreCase));
+    [LibraryImport("kernel32.dll")]
+    private static partial uint SetErrorMode(uint mode);
+
+    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int MessageBox(nint owner, string text, string caption, uint type);
 }

@@ -42,16 +42,19 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-Write-Host "[build-release] Publishing FluentYTDL.Updater -> $releaseDir..."
+# Not straight into the release: publishing a single file deletes the .NET files it contains from the target folder,
+# and the main program needs its own.
+$updaterDir = Join-Path $repoRoot 'out\dev-build\updater'
+Write-Host "[build-release] Publishing FluentYTDL.Updater -> $updaterDir..."
 dotnet publish (Join-Path $repoRoot 'src\FluentYTDL.Updater\FluentYTDL.Updater.csproj') `
     -c Release `
     -r win-x64 `
     --self-contained `
-    -p:PublishSingleFile=false `
-    -o $releaseDir
+    -o $updaterDir
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
+Copy-Item (Join-Path $updaterDir 'FluentYTDL.Updater.exe') $releaseDir
 
 if (Test-Path $releaseWwwRoot) {
     Remove-Item -Recurse -Force $releaseWwwRoot

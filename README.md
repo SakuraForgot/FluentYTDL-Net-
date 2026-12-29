@@ -42,6 +42,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\pack-portable.ps1
 
 # 5. 解压打好的完整包并启动一次，确认能用
 powershell -ExecutionPolicy Bypass -File .\scripts\test-package.ps1
+
+# 6. 演练软件更新：随机中断、坏版本、正常更新（会反复打开软件窗口）
+powershell -ExecutionPolicy Bypass -File .\scripts\test-update.ps1
 ```
 
 ## 许可证

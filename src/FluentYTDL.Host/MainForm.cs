@@ -756,6 +756,7 @@ internal sealed class MainForm : ModernChromeForm
             string sentinel = Path.Combine(_controller.Paths.DataRoot, ".update_ready");
             string content = $"{{\"pid\":{Environment.ProcessId},\"readyUtc\":\"{DateTimeOffset.UtcNow:O}\"}}";
             File.WriteAllText(sentinel, content, Encoding.UTF8);
+            UnfinishedUpdate.Settle(_controller.Paths);
         }
         catch
         {

@@ -24,6 +24,14 @@ internal static class Program
         }
 
         Directory.CreateDirectory(dataRoot);
+        if (string.Equals(behavior, "hang", StringComparison.OrdinalIgnoreCase))
+        {
+            // Starts but never reports that it is ready. Ends by itself in case nobody stops it.
+            File.WriteAllText(Path.Combine(dataRoot, "started"), string.Empty);
+            Thread.Sleep(TimeSpan.FromSeconds(120));
+            return 0;
+        }
+
         File.WriteAllText(Path.Combine(dataRoot, ".update_ready"), "{\"ready\":true}", new UTF8Encoding(false));
         return 0;
     }
