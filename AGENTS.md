@@ -61,7 +61,7 @@
 ## 构建与提交
 
 - 构建与测试产物只进 `out/`，不得在 `src/`、`tests/` 下留下 `bin/`、`obj/` 或测试报告（见 `README.md`）。`TreatWarningsAsErrors` 开启。
-- 提交前运行 `scripts/run-tests.ps1`，必须全绿（.NET 测试 + tsc --noEmit + `lint-frontend.mjs`）。
+- 提交前运行 `scripts/run-tests.ps1`，必须全绿（.NET 测试 + tsc --noEmit + `lint-frontend.mjs` + `find-unused-frontend.mjs`：没人用的界面文字、引用、导出会报错）。
 - 不推送、不合并到 `main`，除非用户明确要求。
 
 ## 宿主窗口外框（`src/FluentYTDL.Host/Win32WindowChrome.cs`）

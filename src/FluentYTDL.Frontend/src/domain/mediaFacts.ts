@@ -224,7 +224,6 @@ export interface TierFact {
   tier: number
   fps: number | null
   hdr: boolean
-  bestCodec: VideoCodecFamily
   videoBytes: number
 }
 
@@ -245,14 +244,9 @@ export function tierFacts(media: CanonicalMedia | null | undefined): TierFact[] 
       const sorted = sortVideoStreamsDesc(list)
       const fps = Math.max(...sorted.map((v) => v.fps ?? 0)) || null
       const hdr = sorted.some((v) => v.dynamicRange !== 'sdr' && v.dynamicRange !== 'unknown')
-      const bestCodec = sorted[0]?.codecFamily ?? 'unknown'
       const sizes = sorted.map((v) => streamSize(v, dur)).filter((x) => x > 0)
-      return { tier, fps, hdr, bestCodec, videoBytes: sizes.length ? Math.min(...sizes) : 0 }
+      return { tier, fps, hdr, videoBytes: sizes.length ? Math.min(...sizes) : 0 }
     })
-}
-
-export function isHdr(v: VideoStreamFact | undefined): boolean {
-  return !!v && v.dynamicRange !== 'sdr' && v.dynamicRange !== 'unknown'
 }
 
 export interface AudioLanguageFact {

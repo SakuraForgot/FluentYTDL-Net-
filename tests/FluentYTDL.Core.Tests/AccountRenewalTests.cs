@@ -328,9 +328,9 @@ public sealed class AccountRenewalTests
         long future = DateTimeOffset.UtcNow.AddDays(30).ToUnixTimeSeconds();
         return
         [
-            new CookieEntryData(".youtube.com", true, "/", true, future, "LOGIN_INFO", value),
-            new CookieEntryData(".youtube.com", true, "/", true, future, "SAPISID", "sap"),
-            new CookieEntryData(".youtube.com", true, "/", true, future, "SID", "sid"),
+            new CookieEntryData(".youtube.com", "/", true, future, "LOGIN_INFO", value),
+            new CookieEntryData(".youtube.com", "/", true, future, "SAPISID", "sap"),
+            new CookieEntryData(".youtube.com", "/", true, future, "SID", "sid"),
         ];
     }
 

@@ -62,7 +62,6 @@ export interface MediaConfig {
 
 export const DELIVER_VALUES: readonly Deliver[] = ['video', 'vonly', 'audio', 'subs', 'cover']
 export const TIER_VALUES: readonly TierChoice[] = ['best', 2160, 1440, 1080, 720, 480]
-export const AQ_VALUES: readonly AudioQualityPreference[] = ['best', 'standard', 'compact']
 export const SUB_FORMATS: readonly SubtitleOutputFormat[] = ['srt', 'vtt', 'ass', 'lrc', 'original']
 export const COVER_FORMATS: readonly CoverOutputFormat[] = ['jpg', 'png', 'webp', 'original']
 export const VIDEO_CONTAINERS: readonly ContainerKind[] = ['auto', 'mp4', 'mkv', 'webm', 'mov']

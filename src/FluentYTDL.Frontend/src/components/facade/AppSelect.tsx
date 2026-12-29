@@ -116,7 +116,6 @@ function FluentSelect<T extends string | number>({
   onChange,
   label,
   hideLabel,
-  size = 'md',
   align = 'left',
   placeholder,
   disabled,

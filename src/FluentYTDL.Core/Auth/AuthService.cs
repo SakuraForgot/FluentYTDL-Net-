@@ -14,7 +14,6 @@ namespace FluentYTDL.Core.Auth;
 
 public sealed record CookieEntryData(
     string Domain,
-    bool IncludeSubdomains,
     string Path,
     bool IsSecure,
     long ExpiresUnixSeconds,
@@ -22,7 +21,6 @@ public sealed record CookieEntryData(
     string Value);
 
 public sealed record ResolvedExecutionAuth(
-    AccountPlatformKind Platform,
     AccountProfileRecord? SavedProfile,
     bool IsEffectiveGuest,
     bool IsTemporaryGuestMode,
@@ -266,7 +264,6 @@ public sealed class AuthService
 
             parsed.Add(new CookieEntryData(
                 domain,
-                domain.StartsWith('.'),
                 path,
                 isSecure,
                 expires,
@@ -660,7 +657,6 @@ public sealed class AuthService
             : $"{active!.ProfileId}:{active.LoginGeneration}:{sabrIdentityFlag}";
 
         return new ResolvedExecutionAuth(
-            Platform: platform,
             SavedProfile: active,
             IsEffectiveGuest: isGuest,
             IsTemporaryGuestMode: tempAnon,

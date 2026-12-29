@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --port 5190 --strictPort --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "lint": "node ../../scripts/lint-frontend.mjs",
+    "lint": "node ../../scripts/lint-frontend.mjs && node ../../scripts/find-unused-frontend.mjs",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {

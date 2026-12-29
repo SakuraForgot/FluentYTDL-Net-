@@ -191,7 +191,7 @@ public sealed class QualityRestrictionTests
         rig.Reply = _ => Json(2160);
         rig.Runs.Clear();
         long future = DateTimeOffset.UtcNow.AddDays(30).ToUnixTimeSeconds();
-        CookieEntryData[] cookies = [.. new[] { "LOGIN_INFO", "SAPISID", "SID" }.Select(n => new CookieEntryData(".youtube.com", true, "/", true, future, n, "v2"))];
+        CookieEntryData[] cookies = [.. new[] { "LOGIN_INFO", "SAPISID", "SID" }.Select(n => new CookieEntryData(".youtube.com", "/", true, future, n, "v2"))];
         await rig.Auth.ImportCookieTextAsync(AccountPlatformKind.YouTube, "Me", AuthService.FormatNetscapeCookies(cookies), rig.AccountId);
 
         await WaitAsync(() => rig.Snapshot().Count(r => r.StartsWith("load", StringComparison.Ordinal)) == Ids.Length);

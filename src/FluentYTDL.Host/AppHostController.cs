@@ -1624,8 +1624,7 @@ internal sealed class AppHostController : IAsyncDisposable
             Ok: true,
             Data: JsonSerializer.SerializeToElement(data, typeInfo),
             ErrorCode: null,
-            ErrorParameters: null,
-            StateSeq: Interlocked.Increment(ref _pushSeq));
+            ErrorParameters: null);
 
     private IpcResponseEnvelope Fail(string requestId, string errorCode, IReadOnlyDictionary<string, string>? parameters = null) =>
         new(
@@ -1633,8 +1632,7 @@ internal sealed class AppHostController : IAsyncDisposable
             Ok: false,
             Data: null,
             ErrorCode: errorCode,
-            ErrorParameters: parameters,
-            StateSeq: Interlocked.Increment(ref _pushSeq));
+            ErrorParameters: parameters);
 
     private static Task<T> RunOnUiAsync<T>(Form owner, Func<Task<T>> work)
     {

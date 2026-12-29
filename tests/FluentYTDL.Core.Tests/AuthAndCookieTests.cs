@@ -15,8 +15,8 @@ public sealed class AuthAndCookieTests
     {
         string text = AuthService.FormatNetscapeCookies(
         [
-            new CookieEntryData(".youtube.com", true, "/", true, 0, "LOGIN_INFO", "secret_session_token"),
-            new CookieEntryData("www.youtube.com", false, "/", false, 1893456000, "PREF", "f6=400"),
+            new CookieEntryData(".youtube.com", "/", true, 0, "LOGIN_INFO", "secret_session_token"),
+            new CookieEntryData("www.youtube.com", "/", false, 1893456000, "PREF", "f6=400"),
         ]);
 
         Assert.Contains(".youtube.com\tTRUE\t/\tTRUE\t0\tLOGIN_INFO\tsecret_session_token", text);
@@ -109,29 +109,29 @@ public sealed class AuthAndCookieTests
         // SID + SAPISID without LOGIN_INFO must NOT complete interactive capture.
         Assert.False(AuthService.HasCompleteInteractiveYouTubeSession(
         [
-            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "SID", "sid_val"),
-            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "SAPISID", "sapisid_val"),
-            new CookieEntryData(".youtube.com", true, "/", true, now + 120, "YTSESSION-abc", "sess_val"),
+            new CookieEntryData(".youtube.com", "/", true, now + 3600, "SID", "sid_val"),
+            new CookieEntryData(".youtube.com", "/", true, now + 3600, "SAPISID", "sapisid_val"),
+            new CookieEntryData(".youtube.com", "/", true, now + 120, "YTSESSION-abc", "sess_val"),
         ], now));
 
         // LOGIN_INFO alone without core Google/YouTube auth cookie is also incomplete.
         Assert.False(AuthService.HasCompleteInteractiveYouTubeSession(
         [
-            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "LOGIN_INFO", "login_val"),
+            new CookieEntryData(".youtube.com", "/", true, now + 3600, "LOGIN_INFO", "login_val"),
         ], now));
 
         // Expired LOGIN_INFO must be rejected.
         Assert.False(AuthService.HasCompleteInteractiveYouTubeSession(
         [
-            new CookieEntryData(".youtube.com", true, "/", true, now - 10, "LOGIN_INFO", "login_val"),
-            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "SID", "sid_val"),
+            new CookieEntryData(".youtube.com", "/", true, now - 10, "LOGIN_INFO", "login_val"),
+            new CookieEntryData(".youtube.com", "/", true, now + 3600, "SID", "sid_val"),
         ], now));
 
         // Valid LOGIN_INFO on .youtube.com + core cookie on .youtube.com or .google.com succeeds.
         Assert.True(AuthService.HasCompleteInteractiveYouTubeSession(
         [
-            new CookieEntryData(".youtube.com", true, "/", true, now + 3600, "LOGIN_INFO", "login_val"),
-            new CookieEntryData(".google.com", true, "/", true, now + 3600, "__Secure-1PSID", "psid_val"),
+            new CookieEntryData(".youtube.com", "/", true, now + 3600, "LOGIN_INFO", "login_val"),
+            new CookieEntryData(".google.com", "/", true, now + 3600, "__Secure-1PSID", "psid_val"),
         ], now));
     }
 
@@ -156,9 +156,9 @@ public sealed class AuthAndCookieTests
             AccountPlatformKind.YouTube,
             "InteractiveYT",
             [
-                new CookieEntryData(".youtube.com", true, "/", true, future, "LOGIN_INFO", "valid_login"),
-                new CookieEntryData(".youtube.com", true, "/", true, 0, "YSC", "session_ysc"),
-                new CookieEntryData(".youtube.com", true, "/", true, past, "SID", "expired_sid"),
+                new CookieEntryData(".youtube.com", "/", true, future, "LOGIN_INFO", "valid_login"),
+                new CookieEntryData(".youtube.com", "/", true, 0, "YSC", "session_ysc"),
+                new CookieEntryData(".youtube.com", "/", true, past, "SID", "expired_sid"),
             ]);
 
         Assert.True(saved.Success);

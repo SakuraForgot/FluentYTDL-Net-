@@ -18,6 +18,6 @@ internal static class ToolDownloads
             destinationPath,
             onProgress is null
                 ? null
-                : p => onProgress(new ToolDownloadProgressPayload(kind, "downloading", p.DownloadedBytes, p.TotalBytes, p.ProgressRatio, p.SpeedBytesPerSec)),
+                : p => onProgress(new ToolDownloadProgressPayload(kind, "downloading", p.DownloadedBytes, p.TotalBytes, p.SpeedBytesPerSec)),
             ct);
 }

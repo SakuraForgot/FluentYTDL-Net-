@@ -214,7 +214,6 @@ internal static class AccountBrowser
                 string path = string.IsNullOrEmpty(c.Path) ? "/" : c.Path;
                 deduped[$"{c.Domain}|{path}|{c.Name}"] = new CookieEntryData(
                     c.Domain,
-                    c.Domain.StartsWith('.'),
                     path,
                     c.IsSecure,
                     expires,

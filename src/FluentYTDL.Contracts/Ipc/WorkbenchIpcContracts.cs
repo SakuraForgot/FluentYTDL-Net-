@@ -261,8 +261,6 @@ public sealed record TitlebarRectsPayload(
 /// <summary>How dark (0 to 1) the page is behind a modal dialog.</summary>
 public sealed record PageDimPayload(double Amount);
 
-public sealed record WindowActionPayload(string Action);
-
 public sealed record ExternalUrlNotificationPayload(
     IReadOnlyList<string> Urls,
     string Source);

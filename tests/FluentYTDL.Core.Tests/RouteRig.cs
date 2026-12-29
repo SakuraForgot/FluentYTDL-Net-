@@ -91,7 +91,7 @@ internal sealed class RouteRig : IAsyncDisposable
         long future = DateTimeOffset.UtcNow.AddDays(30).ToUnixTimeSeconds();
         CookieEntryData[] cookies =
         [
-            .. new[] { "LOGIN_INFO", "SAPISID", "SID" }.Select(n => new CookieEntryData(".youtube.com", true, "/", true, future, n, "v")),
+            .. new[] { "LOGIN_INFO", "SAPISID", "SID" }.Select(n => new CookieEntryData(".youtube.com", "/", true, future, n, "v")),
         ];
         rig.AccountId = (await auth.ImportCookieTextAsync(AccountPlatformKind.YouTube, "Me", AuthService.FormatNetscapeCookies(cookies))).ProfileId!;
         return rig;

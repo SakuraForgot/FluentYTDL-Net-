@@ -5,7 +5,6 @@ import {
   type AuthOperationResponse,
   type BatchParseResult,
   type CheckToolUpdatesRequest,
-  type CustomArgsValidationResult,
   type EnqueueBatchItem,
   type EnqueueBatchRequest,
   type EnqueueBatchResponse,
@@ -65,7 +64,6 @@ import {
   type UpdateSettingsRequest,
   type UpdateSettingsResponse,
 } from '../../contracts/generated'
-import { HostRpcError } from '../hostBridge'
 import {
   AURORA,
   authStatus,
@@ -414,11 +412,6 @@ export function triggerMockRateLimit(): void {
 function mockArgsWarnings(args: string): string[] {
   const codes: Record<string, string> = { '--exec': 'blocked_unsafe_flag', '--cookies': 'blocked_isolation_flag', '--proxy': 'managed_flag_warning' }
   return args.split(/\s+/).filter((a) => a in codes).map((a) => `${codes[a]}:${a}`)
-}
-
-export function openMockFirstRunWizard(): void {
-  stateSettings = { ...stateSettings, welcomeGuideShownForVersion: '' }
-  push('settings.updated', stateSettings)
 }
 
 function wait(ms: number): Promise<void> {

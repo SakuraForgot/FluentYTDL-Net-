@@ -1,6 +1,5 @@
 import type {
   AccountAuthStatus,
-  AccountPlatformKind,
   AccountProfileRecord,
   AppSettings,
   AudioStreamFact,

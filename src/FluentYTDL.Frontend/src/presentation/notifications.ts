@@ -51,22 +51,3 @@ export function presentNotification(n: NotificationRecord): PresentedNotificatio
     isRead: n.isRead,
   }
 }
-
-export function groupNotifications(list: readonly NotificationRecord[]): {
-  today: PresentedNotification[]
-  earlier: PresentedNotification[]
-} {
-  const now = new Date()
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  const today: PresentedNotification[] = []
-  const earlier: PresentedNotification[] = []
-
-  for (const item of list) {
-    const ts = Date.parse(item.createdAtUtc)
-    const mapped = presentNotification(item)
-    if (Number.isFinite(ts) && ts >= todayStart) today.push(mapped)
-    else earlier.push(mapped)
-  }
-
-  return { today, earlier }
-}

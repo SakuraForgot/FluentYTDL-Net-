@@ -76,7 +76,7 @@ public sealed class IncompleteFileTests
     public void StoppingATaskThatJustEnded_DoesNothing()
     {
         var record = new TaskRecord("t", "u", "u", "youtube", null, "T", null, null, TaskStatusKind.Downloading, null, 0, null, null, null, null, "{}", null, null, null, 0, 0, null, []);
-        var exec = new ActiveTaskExecution(record, new CancellationTokenSource(), holdsConcurrencySlot: false, isResume: false);
+        var exec = new ActiveTaskExecution(record, new CancellationTokenSource(), holdsConcurrencySlot: false);
         exec.Cts.Dispose();
         exec.Cancel();
     }

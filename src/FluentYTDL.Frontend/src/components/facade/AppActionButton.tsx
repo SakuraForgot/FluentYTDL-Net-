@@ -8,10 +8,6 @@ export interface AppActionButtonProps {
   onAction: () => unknown
   onActionError?: (err: unknown) => void
   pendingLabel?: ReactNode
-  successLabel?: ReactNode
-  errorLabel?: ReactNode
-  resetAfter?: number
-  resetKey?: unknown
   icon?: ReactNode
   iconPosition?: 'start' | 'end'
   material?: 'clear' | 'tinted'

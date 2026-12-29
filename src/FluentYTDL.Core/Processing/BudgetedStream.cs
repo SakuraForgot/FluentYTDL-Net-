@@ -25,10 +25,6 @@ public sealed class BudgetedStream : Stream
         _leaveOpen = leaveOpen;
     }
 
-    public long TotalBytesRead => _bytesRead;
-
-    public bool BudgetExceeded => _bytesRead > _maxReadBytes;
-
     public override bool CanRead => _inner.CanRead;
     public override bool CanSeek => _inner.CanSeek;
     public override bool CanWrite => false;

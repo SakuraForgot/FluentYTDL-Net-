@@ -2,7 +2,7 @@ export { ActionBar, ActionBarSlot } from './ActionBar'
 export { AppAccordion, type AccordionTileItem } from './AppAccordion'
 export { AppActionButton, type AppActionButtonProps } from './AppActionButton'
 export { AppButton, type AppButtonProps } from './AppButton'
-export { AppButtonGroup, AppButtonGroupItem, AppButtonGroupSeparator, AppButtonGroupText } from './AppButtonGroup'
+export { AppButtonGroup, AppButtonGroupItem } from './AppButtonGroup'
 export { AppCard, type AppCardProps } from './AppCard'
 export { AppCheckbox, type AppCheckboxProps } from './AppCheckbox'
 export { AppDataTable, type TableColumn } from './AppDataTable'
@@ -22,8 +22,6 @@ export {
   AppPopover,
   AppPopoverClose,
   AppPopoverContent,
-  AppPopoverDescription,
-  AppPopoverTitle,
   AppPopoverTrigger,
 } from './AppPopover'
 export { AppProgressBar } from './AppProgressBar'

@@ -9,6 +9,5 @@ public sealed record ToolDownloadProgressPayload(
     string Phase,
     long DownloadedBytes,
     long? TotalBytes,
-    double? ProgressRatio,
     double? SpeedBytesPerSec,
     YtDlpChannelKind? YtDlpCore = null);

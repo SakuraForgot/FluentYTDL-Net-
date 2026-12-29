@@ -26,8 +26,6 @@ public sealed class RouteAttempts
         AccountRemoved = accountRemoved;
     }
 
-    public IReadOnlyList<RouteStep> Steps => _steps;
-
     public RouteStep Current => _steps[_index];
 
     public bool Switched => _index > 0;

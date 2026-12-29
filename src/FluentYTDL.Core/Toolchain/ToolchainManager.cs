@@ -17,9 +17,7 @@ using SharpCompress.Readers;
 namespace FluentYTDL.Core.Toolchain;
 
 internal sealed record DenoValidationResult(
-    bool Exists,
     bool Compatible,
-    string? Version,
     string StatusCode,
     string Detail);
 
@@ -160,29 +158,25 @@ public sealed class ToolchainManager
         string denoPath = GetDenoPath();
         if (!File.Exists(denoPath))
         {
-            return new DenoValidationResult(false, false, null, ContractCodeCatalog.IpcErrors.PotRuntimeMissing, "Missing deno.exe");
+            return new DenoValidationResult(false, ContractCodeCatalog.IpcErrors.PotRuntimeMissing, "Missing deno.exe");
         }
 
         ToolStatusRecord probe = await ProbeBinaryAsync(ExternalToolKind.Deno, denoPath, ["--version"], ct).ConfigureAwait(false);
         if (!probe.Compatible || string.IsNullOrWhiteSpace(probe.Version))
         {
-            return new DenoValidationResult(true, false, probe.Version, ContractCodeCatalog.IpcErrors.PotRuntimeInvalid, probe.Note ?? "Deno failed probe");
+            return new DenoValidationResult(false, ContractCodeCatalog.IpcErrors.PotRuntimeInvalid, probe.Note ?? "Deno failed probe");
         }
 
         if (!PotBundleManager.IsDenoVersionInPotRange(probe.Version))
         {
             return new DenoValidationResult(
-                true,
                 false,
-                probe.Version,
                 ContractCodeCatalog.IpcErrors.PotRuntimeIncompatible,
                 $"Deno {probe.Version} outside required [{PotBundleManager.MinimumDenoVersion}, {PotBundleManager.MaximumExclusiveDenoVersion})");
         }
 
         return new DenoValidationResult(
             true,
-            true,
-            probe.Version,
             "pot_healthy",
             $"{AppPaths.StripExtendedLengthPrefix(denoPath)} (v{probe.Version})");
     }
@@ -376,7 +370,7 @@ public sealed class ToolchainManager
                 $"Invalid expected SHA-256 format: '{expectedSha256}'.");
         }
 
-        EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "verifying", 0, null, null, null), core);
+        EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "verifying", 0, null, null), core);
         string actualPackageSha = await ComputeFileSha256HexAsync(sourcePackagePath, ct).ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(normalizedExpected)
             && !string.Equals(actualPackageSha, normalizedExpected, StringComparison.OrdinalIgnoreCase))
@@ -423,7 +417,7 @@ public sealed class ToolchainManager
             }
             else if (ext is ".zip" or ".7z")
             {
-                EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "extracting", 0, null, null, null), core);
+                EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "extracting", 0, null, null), core);
                 ExtractArchiveSafely(sourcePackagePath, stagingDir);
                 string? locatedExe = Directory.EnumerateFiles(stagingDir, primaryName, SearchOption.AllDirectories).FirstOrDefault();
                 if (locatedExe is null)
@@ -490,7 +484,7 @@ public sealed class ToolchainManager
                             await _updateLock.WaitAsync().ConfigureAwait(false);
                             try
                             {
-                                EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null, null), core);
+                                EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null), core);
                                 await CommitStagedToolFilesAsync(
                                     kind,
                                     targetDir,
@@ -509,7 +503,7 @@ public sealed class ToolchainManager
                         catch (Exception ex)
                         {
                             _observability?.Log(TraceLogLevel.Error, "toolchain.deferred", $"Deferred {kind} commit failed: {ex.Message}");
-                            EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "failed", 0, null, null, null), core);
+                            EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "failed", 0, null, null), core);
                         }
                         finally
                         {
@@ -536,7 +530,7 @@ public sealed class ToolchainManager
 
                 try
                 {
-                    EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null, null), core);
+                    EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null), core);
                     await CommitStagedToolFilesAsync(
                         kind,
                         targetDir,
@@ -552,7 +546,7 @@ public sealed class ToolchainManager
                 }
             }
 
-            EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null, null), core);
+            EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "installing", 0, null, null), core);
             await CommitStagedToolFilesAsync(
                 kind,
                 targetDir,
@@ -850,7 +844,7 @@ public sealed class ToolchainManager
             _observability?.Log(TraceLogLevel.Info, "pot.download", $"Plugin SHA-256 verified ({actualPluginSha[..12]}...); downloading tag archive {sourceUrl}");
             await downloader.DownloadFileAsync(ExternalToolKind.PotProvider, new Uri(sourceUrl), downloadedSourceZip, EmitDownloadProgress, ct).ConfigureAwait(false);
 
-            EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "extracting", 0, null, null, null));
+            EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "extracting", 0, null, null));
             string extractedSourceDir = Path.Combine(stageRoot, "source");
             PotBundleManager.ExtractUpstreamSourceZip(downloadedSourceZip, extractedSourceDir);
 
@@ -876,7 +870,7 @@ public sealed class ToolchainManager
 
             PotBundleManager.VerifyAndCopyReleasePlugin(downloadedPluginZip, extractedSourceDir, candidatePluginZip);
 
-            EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "preparing", 0, null, null, null));
+            EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "preparing", 0, null, null));
             await BuildAndPreAcceptCandidateAsync(
                 deno,
                 stageRoot,
@@ -890,7 +884,7 @@ public sealed class ToolchainManager
                 runDenoInstall: true,
                 ct).ConfigureAwait(false);
 
-            EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "installing", 0, null, null, null));
+            EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "installing", 0, null, null));
             (ToolStatusRecord result, bool ownershipTransferred) = await ActivatePreparedPotBundleAsync(
                 stageRoot,
                 candidatePotDir,
@@ -1306,7 +1300,7 @@ public sealed class ToolchainManager
             catch (Exception ex)
             {
                 _observability?.Log(TraceLogLevel.Error, "pot.deferred", $"Deferred POT commit failed: {ex.Message}");
-                EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "failed", 0, null, null, null));
+                EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "failed", 0, null, null));
             }
             finally
             {

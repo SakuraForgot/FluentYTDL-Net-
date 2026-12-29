@@ -11,7 +11,7 @@ import type {
 } from '@/contracts/generated'
 import { useI18n } from '@/i18n'
 import { presentInspectionConflict, presentRpcError } from '@/presentation/diagnostics'
-import { enumLabel, languageName } from '@/presentation/enums'
+import { languageName } from '@/presentation/enums'
 import { formatBytes, formatClock, formatMbps } from '@/presentation/format'
 import { taskPrimaryArtifact } from '@/presentation/tasks'
 import { droppedFilePath, invokeCommand } from '@/services/hostBridge'

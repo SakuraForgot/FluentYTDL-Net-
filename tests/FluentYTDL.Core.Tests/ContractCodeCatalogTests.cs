@@ -188,14 +188,9 @@ public sealed partial class ContractCodeCatalogTests
             Assert.DoesNotMatch(@"AddNotificationAsync\(\s*[^,()]+,\s*""", src);
         }
 
-        Assert.Subset(ContractCodeCatalog.PlaylistStreamErrorCodes.ToHashSet(), Captures(host, @"TotalSoFar:\s*totalCount,\s*""([a-z_]+)"""));
-
         string auth = ReadSource("FluentYTDL.Core", "Auth", "AuthService.cs");
         HashSet<string> cookie = Captures(auth, @"CookieImportResult\(false,\s*null,\s*0,\s*""([^""]+)""", @"return \(\[\],\s*""([^""]+)""\)");
         Assert.Equal(ContractCodeCatalog.CookieImportErrorCodes.ToHashSet(), cookie);
-
-        string gate = ReadSource("FluentYTDL.Core", "Extraction", "NetworkGatekeeper.cs");
-        Assert.Subset(ContractCodeCatalog.GatekeeperReasonCodes.ToHashSet(), Captures(gate, @"reasonCode\s*=\s*""([^""]+)"""));
     }
 
     [Fact]

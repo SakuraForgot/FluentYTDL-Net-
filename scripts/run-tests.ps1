@@ -25,7 +25,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-Write-Host '[run-tests] Running frontend UI/i18n lint (lint-frontend.mjs)...'
+Write-Host '[run-tests] Running frontend lint (lint-frontend.mjs, find-unused-frontend.mjs)...'
 npm --prefix $frontendDir run lint
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE

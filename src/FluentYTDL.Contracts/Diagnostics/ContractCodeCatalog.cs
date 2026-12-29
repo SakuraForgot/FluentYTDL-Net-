@@ -309,7 +309,7 @@ public static class ContractCodeCatalog
 
     /// <summary>
     /// The task waits because YouTube holds back a better picture. Also the reason of the download pause after
-    /// several such tasks in a row (<see cref="GatekeeperReasonCodes"/>).
+    /// several such tasks in a row (<c>GatekeeperStatusDto.ReasonCode</c>).
     /// </summary>
     public const string QualityRestricted = "quality_restricted";
 
@@ -465,14 +465,6 @@ public static class ContractCodeCatalog
     /// <summary>Parameter names attached to an IPC error whose code is a <see cref="DiagnosisCodes"/> value.</summary>
     public static readonly IReadOnlyList<string> IpcDiagnosisErrorParameters = Sorted("category", "extraNotes", "fixAction", "message");
 
-    /// <summary>
-    /// Literal <c>PlaylistStreamBatchPayload.ErrorCode</c> values. Extraction failures use a <see cref="DiagnosisCodes"/> value.
-    /// </summary>
-    public static readonly IReadOnlyList<string> PlaylistStreamErrorCodes = Sorted("cancelled");
-
-    /// <summary><c>GatekeeperStatusDto.ReasonCode</c> values.</summary>
-    public static readonly IReadOnlyList<string> GatekeeperReasonCodes = Sorted(QualityRestricted, "rate_limited_429");
-
     /// <summary><c>CookieImportResult.ErrorCode</c> values (AuthService).</summary>
     public static readonly IReadOnlyList<string> CookieImportErrorCodes = Sorted(
         "cookie_import_empty",
@@ -492,7 +484,6 @@ public static class ContractCodeCatalog
     [
         new(nameof(PlanDiagnosticCodes), "PLAN_DIAGNOSTIC_CODES", "PlanDiagnosticCode", PlanDiagnosticCodes),
         new(nameof(PlanBlockedReasonCodes), "PLAN_BLOCKED_REASON_CODES", "PlanBlockedReasonCode", PlanBlockedReasonCodes),
-        new(nameof(ContainerReasonCodes), "CONTAINER_REASON_CODES", "ContainerReasonCode", ContainerReasonCodes),
         new(nameof(SuggestedActionCodes), "SUGGESTED_ACTION_CODES", "SuggestedActionCode", SuggestedActionCodes),
         new(nameof(DiagnosisCodes), "DIAGNOSIS_CODES", "DiagnosisCode", DiagnosisCodes),
         new(nameof(DiagnosisNoteCodes), "DIAGNOSIS_NOTE_CODES", "DiagnosisNoteCode", DiagnosisNoteCodes),
@@ -502,8 +493,6 @@ public static class ContractCodeCatalog
         new(nameof(TaskStatusDetailCodes), "TASK_STATUS_DETAIL_CODES", "TaskStatusDetailCode", TaskStatusDetailCodes),
         new(nameof(PostProcessWarningCodes), "POST_PROCESS_WARNING_CODES", "PostProcessWarningCode", PostProcessWarningCodes),
         new(nameof(IpcErrorCodes), "IPC_ERROR_CODES", "IpcErrorCode", IpcErrorCodes),
-        new(nameof(PlaylistStreamErrorCodes), "PLAYLIST_STREAM_ERROR_CODES", "PlaylistStreamErrorCode", PlaylistStreamErrorCodes),
-        new(nameof(GatekeeperReasonCodes), "GATEKEEPER_REASON_CODES", "GatekeeperReasonCode", GatekeeperReasonCodes),
         new(nameof(CookieImportErrorCodes), "COOKIE_IMPORT_ERROR_CODES", "CookieImportErrorCode", CookieImportErrorCodes),
         new(nameof(ToolchainStatusCodes), "TOOLCHAIN_STATUS_CODES", "ToolchainStatusCode", ToolchainStatusCodes),
         new(nameof(CustomArgsWarningCodes), "CUSTOM_ARGS_WARNING_CODES", "CustomArgsWarningCode", CustomArgsWarningCodes),

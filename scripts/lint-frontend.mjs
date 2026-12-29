@@ -124,9 +124,6 @@ checkCodeGroup('POST_PROCESS_WARNING_CODES', (c) => [`postWarn.${c}`])
 checkCodeGroup('CUSTOM_ARGS_WARNING_CODES', (c) => [`argsWarning.${c}`])
 checkCodeGroup('IPC_ERROR_CODES', (c) => [`ipcError.${c}`])
 checkCodeGroup('COOKIE_IMPORT_ERROR_CODES', (c) => [`cookieError.${c}`])
-checkCodeGroup('CONTAINER_REASON_CODES', (c) => [`containerReason.${c}`])
-checkCodeGroup('GATEKEEPER_REASON_CODES', (c) => [`gatekeeperReason.${c}`])
-checkCodeGroup('PLAYLIST_STREAM_ERROR_CODES', (c) => [`streamError.${c}`])
 checkCodeGroup('TOOLCHAIN_STATUS_CODES', (c) => [`toolchainStatus.${c}`])
 
 const FORBIDDEN_JARGON = [
@@ -152,9 +149,6 @@ const USER_FACING_PREFIXES = [
   'argsWarning.',
   'ipcError.',
   'cookieError.',
-  'containerReason.',
-  'gatekeeperReason.',
-  'streamError.',
   'toolchainStatus.',
 ]
 for (const [langName, map] of [['zh-CN.ts', zhMap], ['en-US.ts', enMap]]) {

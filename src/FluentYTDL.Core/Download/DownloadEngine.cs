@@ -117,8 +117,6 @@ public sealed class DownloadEngine : IAsyncDisposable
 
     public int ActiveCount => _activeTasks.Count;
 
-    public int MaxConcurrency => _concurrencyLimiter.CurrentMax;
-
     public void SetMaxConcurrency(int maxConcurrent) =>
         _concurrencyLimiter.SetMaxConcurrency(maxConcurrent);
 
@@ -288,42 +286,6 @@ public sealed class DownloadEngine : IAsyncDisposable
         }
 
         return records;
-    }
-
-    public bool CancelTask(string taskId)
-    {
-        (bool ok, _) = CancelTaskAsync(taskId).ConfigureAwait(false).GetAwaiter().GetResult();
-        return ok;
-    }
-
-    public bool PauseTask(string taskId)
-    {
-        (bool ok, _) = PauseTaskAsync(taskId).ConfigureAwait(false).GetAwaiter().GetResult();
-        return ok;
-    }
-
-    public bool ResumePausedInFlightTask(string taskId)
-    {
-        lock (_lifecycleLock)
-        {
-            if (!_activeTasks.TryGetValue(taskId, out ActiveTaskExecution? exec))
-            {
-                return false;
-            }
-
-            if (TryResumeSuspendedExecutionLocked(exec, out TaskRecord? resumed, out bool shouldAcquireSlot))
-            {
-                if (shouldAcquireSlot)
-                {
-                    _concurrencyLimiter.AcquireUnchecked();
-                }
-
-                _ = _state.PersistAsync(resumed!);
-                return true;
-            }
-
-            return false;
-        }
     }
 
     public async Task<(bool Accepted, TaskRecord? UpdatedTask)> PauseTaskAsync(
@@ -917,8 +879,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                         exec = new ActiveTaskExecution(
                             activeWork.InitialRecord,
                             linkedCts,
-                            holdsConcurrencySlot: true,
-                            isResume: activeWork.IsResume);
+                            holdsConcurrencySlot: true);
                         _activeTasks[activeWork.InitialRecord.Id] = exec;
                     }
                 }

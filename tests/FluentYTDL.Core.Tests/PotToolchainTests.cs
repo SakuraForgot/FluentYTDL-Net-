@@ -85,9 +85,7 @@ public sealed class PotToolchainTests
             Hooks = new PotRuntimeHooks
             {
                 ValidateDenoAsync = _ => Task.FromResult(new DenoValidationResult(
-                    Exists: true,
                     Compatible: expectedCompatible,
-                    Version: candidateVersion,
                     StatusCode: expectedCompatible ? "pot_healthy" : ContractCodeCatalog.IpcErrors.PotRuntimeIncompatible,
                     Detail: $"Deno {candidateVersion}")),
             },
@@ -274,7 +272,7 @@ public sealed class PotToolchainTests
         {
             Hooks = new PotRuntimeHooks
             {
-                ValidateDenoAsync = _ => Task.FromResult(new DenoValidationResult(true, true, "2.9.7", "pot_healthy", "ok")),
+                ValidateDenoAsync = _ => Task.FromResult(new DenoValidationResult(true, "pot_healthy", "ok")),
                 RunOfflinePreAcceptanceAsync = (_, _, _, _, _, _) => Task.CompletedTask,
                 SimulateHardProcessCrashWithoutInProcessRollback = true,
                 OnAfterTargetReplaced = step =>
@@ -373,7 +371,7 @@ public sealed class PotToolchainTests
     private static PotRuntimeHooks CreateHealthyHooks(Func<string, string, string, CancellationToken, Task>? installDeps = null) =>
         new()
         {
-            ValidateDenoAsync = _ => Task.FromResult(new DenoValidationResult(true, true, "2.9.7", "pot_healthy", "ok")),
+            ValidateDenoAsync = _ => Task.FromResult(new DenoValidationResult(true, "pot_healthy", "ok")),
             InstallDependenciesAsync = installDeps,
             RunOfflinePreAcceptanceAsync = (_, _, _, _, _, _) => Task.CompletedTask,
         };

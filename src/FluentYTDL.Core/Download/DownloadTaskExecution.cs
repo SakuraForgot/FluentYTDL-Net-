@@ -22,8 +22,7 @@ internal sealed record QueuedDownloadWork(
 internal sealed class ActiveTaskExecution(
     TaskRecord initial,
     CancellationTokenSource cts,
-    bool holdsConcurrencySlot,
-    bool isResume)
+    bool holdsConcurrencySlot)
 {
     private readonly TaskCompletionSource _finishedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -41,7 +40,6 @@ internal sealed class ActiveTaskExecution(
     public bool IsSuspended { get; set; }
     public TaskStatusKind? SuspendedFromStatus { get; set; }
     public bool HoldsConcurrencySlot { get; set; } = holdsConcurrencySlot;
-    public bool IsResume { get; } = isResume;
     public Task FinishedTask => _finishedTcs.Task;
 
     public void MarkFinished() => _finishedTcs.TrySetResult();

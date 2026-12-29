@@ -1,60 +1,35 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { GlassCounter } from '@/components/liquid-glass'
 import {
-  ArrowDown,
-  Bug,
   Check,
   CheckCircle2,
   ChevronDown,
   Copy,
   Download,
-  FileSearch2,
   FolderOpen,
   ListChecks,
-  MoreHorizontal,
   Pause,
   Play,
   RotateCw,
   Search,
-  SlidersHorizontal,
   Trash2,
-  TriangleAlert,
   X,
-  XCircle,
 } from 'lucide-react'
-import type {
-  ExportBugBundleRequest,
-  ExportPathResponse,
-  PickFileSystemRequest,
-  PickFileSystemResponse,
-  TaskRecord,
-} from '@/contracts/generated'
+import type { TaskRecord } from '@/contracts/generated'
 import { useI18n } from '@/i18n'
-import { taskStreamBadge } from '@/presentation/badges'
 import { concurrencyWarning } from '@/presentation/concurrency'
-import { presentDiagnosis, presentRpcError } from '@/presentation/diagnostics'
-import { formatClock } from '@/presentation/format'
-import {
-  isTaskFileMissing,
-  presentTaskStatus,
-  taskExtensionLabel,
-  taskPlanBadges,
-  taskPrimaryArtifact,
-  taskThumbnailUrl,
-} from '@/presentation/tasks'
-import { invokeCommand } from '@/services/hostBridge'
+import { presentRpcError } from '@/presentation/diagnostics'
+import { taskPrimaryArtifact } from '@/presentation/tasks'
 import { copyLinks } from '@/services/ownClipboard'
 import { useAppStore } from '@/stores/useAppStore'
 import { useSkinStore } from '@/stores/useSkinStore'
 import {
   computeTaskCounts,
   filterTaskList,
-  isTaskActiveStatus,
   useTasksStore,
   type BatchActionKind,
   type TaskFilterGroup,
 } from '@/stores/useTasksStore'
-import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
 import {
   ActionBar,
   AppButton,
@@ -66,15 +41,10 @@ import {
   AppDropdownMenu,
   AppDropdownMenuContent,
   AppDropdownMenuItem,
-  AppDropdownMenuSeparator,
   AppDropdownMenuTrigger,
-  AppInfoBar,
   AppInput,
-  AppProgressBar,
-  AppQualityBadge,
   AppSelect,
   AppTabs,
-  AppThumbnail,
   VirtualRows,
   showToast,
   type SelectOption,
@@ -88,7 +58,6 @@ export function TasksView() {
   const { t } = useI18n()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
-  const openInspectorForFile = useAppStore((s) => s.openInspectorForFile)
   const navigateTo = useAppStore((s) => s.navigateTo)
   const skinMaterial = useSkinStore((s) => s.material)
 
@@ -104,20 +73,11 @@ export function TasksView() {
   const setFilterGroup = useTasksStore((s) => s.setFilterGroup)
   const setSearchQuery = useTasksStore((s) => s.setSearchQuery)
   const setRemoveDialogOpen = useTasksStore((s) => s.setRemoveDialogOpen)
-  const controlTask = useTasksStore((s) => s.controlTask)
   const pauseOrResumeAll = useTasksStore((s) => s.pauseOrResumeAll)
-  const retryLowerQuality = useTasksStore((s) => s.retryLowerQuality)
-  const executeFixAction = useTasksStore((s) => s.executeFixAction)
-  const toggleExpanded = useTasksStore((s) => s.toggleExpanded)
   const toggleSelecting = useTasksStore((s) => s.toggleSelecting)
-  const toggleTaskSelected = useTasksStore((s) => s.toggleTaskSelected)
   const toggleSelectAllFiltered = useTasksStore((s) => s.toggleSelectAllFiltered)
-  const handleRowSelectClick = useTasksStore((s) => s.handleRowSelectClick)
   const runBatchAction = useTasksStore((s) => s.runBatchAction)
-  const requestRemoveTask = useTasksStore((s) => s.requestRemoveTask)
   const confirmRemoveTask = useTasksStore((s) => s.confirmRemoveTask)
-
-  const startReparseFromTask = useWorkbenchStore((s) => s.startReparseFromTask)
 
   const [rememberChoice, setRememberChoice] = useState(false)
   const [barRendered, setBarRendered] = useState(selecting)

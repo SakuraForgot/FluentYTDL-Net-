@@ -489,26 +489,6 @@ internal sealed class MainForm : ModernChromeForm
 
                     break;
                 }
-                case "chrome:windowAction":
-                {
-                    WindowActionPayload? act = payload.Deserialize(AppJsonContext.Default.WindowActionPayload);
-                    switch (act?.Action)
-                    {
-                        case "minimize":
-                            WindowState = FormWindowState.Minimized;
-                            break;
-                        case "toggleMaximize":
-                            WindowState = WindowState == FormWindowState.Maximized
-                                ? FormWindowState.Normal
-                                : FormWindowState.Maximized;
-                            break;
-                        case "close":
-                            Close();
-                            break;
-                    }
-
-                    break;
-                }
                 case "ipc:cancel":
                 {
                     IpcCancelEnvelope? cancel = payload.Deserialize(AppJsonContext.Default.IpcCancelEnvelope);

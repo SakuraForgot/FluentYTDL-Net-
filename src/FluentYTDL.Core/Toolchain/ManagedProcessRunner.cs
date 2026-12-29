@@ -133,66 +133,6 @@ public static class ManagedProcessRunner
         }
     }
 
-    [SupportedOSPlatform("windows")]
-    public static bool TrySuspendProcess(Process process)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return false;
-            }
-
-            uint selfPid = unchecked((uint)Environment.ProcessId);
-            uint rootPid = unchecked((uint)process.Id);
-            List<uint> pids = CollectCandidateProcessIds(process, rootPid, jobHandle: null, selfPid);
-            int suspended = 0;
-            foreach (uint pid in pids)
-            {
-                if (TrySuspendSinglePid(pid))
-                {
-                    suspended++;
-                }
-            }
-
-            return suspended > 0;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    [SupportedOSPlatform("windows")]
-    public static bool TryResumeProcess(Process process)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return false;
-            }
-
-            uint selfPid = unchecked((uint)Environment.ProcessId);
-            uint rootPid = unchecked((uint)process.Id);
-            List<uint> pids = CollectCandidateProcessIds(process, rootPid, jobHandle: null, selfPid);
-            int resumed = 0;
-            foreach (uint pid in pids)
-            {
-                if (TryResumeSinglePid(pid))
-                {
-                    resumed++;
-                }
-            }
-
-            return resumed > 0;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     internal static List<uint> CollectCandidateProcessIds(
         Process rootProcess,
         uint rootPid,

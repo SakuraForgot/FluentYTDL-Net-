@@ -94,26 +94,3 @@ export function formatDate(input: string | null | undefined): string {
 export function formatPercent(ratio: number): string {
   return nf({ style: 'percent', maximumFractionDigits: 0 }).format(Math.max(0, Math.min(1, ratio)))
 }
-
-export function formatCount(n: number): string {
-  return nf({ maximumFractionDigits: 0 }).format(n)
-}
-
-/** Lists joined with the locale's list separator: “中文、英语” / “Chinese, English”. */
-export function formatList(items: readonly string[]): string {
-  return items.join(t('fmt.listSep'))
-}
-
-/** Throttles a numeric display so speeds / ETAs refresh at most 4×/s (spec §6 “数字”). */
-export function createThrottle(ms = 250) {
-  let last = 0
-  let cached: string | null = null
-  return (compute: () => string): string => {
-    const now = performance.now()
-    if (cached === null || now - last >= ms) {
-      cached = compute()
-      last = now
-    }
-    return cached
-  }
-}

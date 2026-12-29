@@ -22,7 +22,6 @@ internal static class DroppedFile
             Ok: true,
             Data: JsonSerializer.SerializeToElement(new DroppedFileResponse(path), AppJsonContext.Default.DroppedFileResponse),
             ErrorCode: null,
-            ErrorParameters: null,
-            StateSeq: 0);
+            ErrorParameters: null);
     }
 }

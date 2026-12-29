@@ -127,15 +127,13 @@ internal static class Program
                 await Task.Delay(600).ConfigureAwait(true);
 
                 IpcResponseEnvelope bootstrapResp = await controller.HandleIpcRequestAsync(
-                    new IpcRequestEnvelope("sc_boot", "app.bootstrap", null, null, null),
+                    new IpcRequestEnvelope("sc_boot", "app.bootstrap", null),
                     mainForm).ConfigureAwait(true);
 
                 IpcResponseEnvelope parseResp = await controller.HandleIpcRequestAsync(
                     new IpcRequestEnvelope(
                         "sc_parse",
                         "url.parse",
-                        null,
-                        null,
                         JsonSerializer.SerializeToElement(
                             new ParseInputRequest("https://www.youtube.com/watch?v=WhWc3b3KhnY&list=PLtest123"),
                             AppJsonContext.Default.ParseInputRequest)),
@@ -270,8 +268,6 @@ internal static class Program
                 payload: {
                   requestId: ids.raw,
                   command: 'plan.resolve',
-                  idempotencyKey: null,
-                  workspaceId: null,
                   payload: {
                     media: null,
                     baseConfig: null,
@@ -303,8 +299,6 @@ internal static class Program
                 payload: {
                   requestId: ids.str,
                   command: 'settings.update',
-                  idempotencyKey: null,
-                  workspaceId: null,
                   payload: {
                     settings: {{settingsJson}},
                     desktopShortcutEnabled: null,

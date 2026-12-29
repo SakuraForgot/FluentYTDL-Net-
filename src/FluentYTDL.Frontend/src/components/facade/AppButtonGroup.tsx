@@ -28,11 +28,3 @@ export function AppButtonGroupItem({ children, className = '', ...rest }: Compon
     </button>
   )
 }
-
-export function AppButtonGroupSeparator() {
-  return <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-[var(--divider)]" />
-}
-
-export function AppButtonGroupText({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <span className={`px-2 text-[12px] text-[var(--text-2)] ${className}`}>{children}</span>
-}

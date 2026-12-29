@@ -1,14 +1,6 @@
-import type {
-  AudioCodecFamily,
-  AudioExtractPreset,
-  AudioTrackRole,
-  ContainerKind,
-  DynamicRangeKind,
-  SubtitleSourceKind,
-  VideoCodecFamily,
-} from '../contracts/generated'
+import type { AudioCodecFamily, AudioTrackRole } from '../contracts/generated'
 import { currentLang, t, td } from '../i18n'
-import type { CoverMode, Deliver, SubMode, TierChoice } from '../domain/mediaConfig'
+import type { TierChoice } from '../domain/mediaConfig'
 
 /**
  * Enum → user copy (spec §9.2). Enum values are never interpolated into templates directly;
@@ -31,16 +23,8 @@ export function enumLabel(enumName: string, value: string | null | undefined): s
   return t('common.unknown')
 }
 
-export const deliverLabel = (d: Deliver): string => enumLabel('Deliver', d)
 export const roleLabel = (r: AudioTrackRole): string => enumLabel('AudioTrackRole', r)
-export const subtitleSourceLabel = (s: SubtitleSourceKind): string => enumLabel('SubtitleSourceKind', s)
-export const dynamicRangeLabel = (d: DynamicRangeKind): string => enumLabel('DynamicRangeKind', d)
-export const containerLabel = (c: ContainerKind): string => enumLabel('ContainerKind', c)
-export const videoCodecLabel = (c: VideoCodecFamily): string => enumLabel('VideoCodecFamily', c)
 export const audioCodecLabel = (c: AudioCodecFamily): string => enumLabel('AudioCodecFamily', c)
-export const audioPresetLabel = (p: AudioExtractPreset): string => enumLabel('AudioExtractPreset', p)
-export const subModeLabel = (m: SubMode): string => enumLabel('SubMode', m)
-export const coverModeLabel = (m: CoverMode): string => enumLabel('CoverMode', m)
 
 export function tierCapLabel(tier: TierChoice): string {
   return tier === 'best' ? t('options.tier.best') : t('options.tier.cap', { tier: tierShortName(tier) })

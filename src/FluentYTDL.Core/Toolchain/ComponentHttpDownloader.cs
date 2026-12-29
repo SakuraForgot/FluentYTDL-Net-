@@ -65,10 +65,6 @@ internal sealed partial class ComponentHttpDownloader
         _segmentSizeOverride = segmentSizeBytes is > 0 ? segmentSizeBytes : null;
     }
 
-    public int MaxConnections => _maxConnections;
-
-    public long MinMultiSegmentBytes => _minMultiSegmentBytes;
-
     public static bool IsAllowedDownloadUri(Uri uri, bool allowLoopback = false)
     {
         if (allowLoopback && uri.IsLoopback && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))

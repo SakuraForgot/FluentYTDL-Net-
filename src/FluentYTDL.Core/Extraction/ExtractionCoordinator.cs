@@ -82,9 +82,6 @@ public sealed partial class ExtractionCoordinator
         _activity = activity;
     }
 
-    public static string StripSabrLinePrefix(string line) =>
-        YouTubeSabrModule.StripOutputLinePrefix(line);
-
     public async Task<CanonicalMedia> ExtractSingleAsync(
         ParsedUrlTarget target,
         bool bypassCache = false,

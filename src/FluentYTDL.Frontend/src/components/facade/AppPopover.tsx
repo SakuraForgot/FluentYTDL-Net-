@@ -3,16 +3,12 @@ import {
   Popover,
   PopoverClose,
   PopoverContent,
-  PopoverDescription,
-  PopoverTitle,
   PopoverTrigger,
 } from '@ui-sdk/react/popover'
 import {
   GlassPopover,
   GlassPopoverClose,
   GlassPopoverContent,
-  GlassPopoverDescription,
-  GlassPopoverTitle,
   GlassPopoverTrigger,
 } from '@/components/liquid-glass/glass-popover'
 import { useSkinStore } from '@/stores/useSkinStore'
@@ -112,28 +108,6 @@ export function AppPopoverContent({
       {children}
     </PopoverContent>
   )
-}
-
-export function AppPopoverTitle({
-  className = '',
-  ...rest
-}: ComponentPropsWithoutRef<typeof GlassPopoverTitle>) {
-  const skinMaterial = useSkinStore((s) => s.material)
-  if (skinMaterial === 'liquid_glass') {
-    return <GlassPopoverTitle className={className} {...rest} />
-  }
-  return <PopoverTitle className={`text-[15px] font-semibold text-[var(--text-1)] ${className}`} {...(rest as ComponentPropsWithoutRef<typeof PopoverTitle>)} />
-}
-
-export function AppPopoverDescription({
-  className = '',
-  ...rest
-}: ComponentPropsWithoutRef<typeof GlassPopoverDescription>) {
-  const skinMaterial = useSkinStore((s) => s.material)
-  if (skinMaterial === 'liquid_glass') {
-    return <GlassPopoverDescription className={className} {...rest} />
-  }
-  return <PopoverDescription className={`text-[14px] text-[var(--text-2)] ${className}`} {...(rest as ComponentPropsWithoutRef<typeof PopoverDescription>)} />
 }
 
 export function AppPopoverClose({

@@ -7,7 +7,7 @@ using FluentYTDL.Core.Runtime;
 
 namespace FluentYTDL.Core.Diagnostics;
 
-public sealed record LoadedPattern(string Kind, string Needle, Regex? Regex)
+public sealed record LoadedPattern(string Needle, Regex? Regex)
 {
     public bool Matches(string line, string lineLower) =>
         Regex is not null ? Regex.IsMatch(line) : lineLower.Contains(Needle, StringComparison.Ordinal);
@@ -287,7 +287,7 @@ public static class ErrorRuleCatalog
             try
             {
                 var compiled = new Regex(value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-                return new LoadedPattern("regex", value, compiled);
+                return new LoadedPattern(value, compiled);
             }
             catch
             {
@@ -296,7 +296,7 @@ public static class ErrorRuleCatalog
         }
 
         return kind == "substr"
-            ? new LoadedPattern("substr", value.ToLowerInvariant(), null)
+            ? new LoadedPattern(value.ToLowerInvariant(), null)
             : null;
     }
 

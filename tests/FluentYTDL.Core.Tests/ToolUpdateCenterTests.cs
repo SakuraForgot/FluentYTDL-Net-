@@ -197,7 +197,7 @@ public sealed class ToolUpdateCenterTests
         public ToolUpdateState State(ToolUpdateTarget target) => Center.Snapshot().Items.Single(i => i.Target == target);
 
         public void Progress(ToolUpdateTarget target, string phase, long bytes = 0, long? total = null) =>
-            Center.OnProgress(new ToolDownloadProgressPayload(target.Kind, phase, bytes, total, null, null, target.YtDlpCore));
+            Center.OnProgress(new ToolDownloadProgressPayload(target.Kind, phase, bytes, total, null, target.YtDlpCore));
 
         public async Task Until(Func<bool> condition)
         {

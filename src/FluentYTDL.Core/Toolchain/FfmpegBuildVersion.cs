@@ -8,7 +8,7 @@ namespace FluentYTDL.Core.Toolchain;
 /// number of commits, commit, day it was built. Only the day is known when a release does not say more.
 /// Release branches (<c>n8.0-16-g…</c>) count from another start and are not read, like builds by others.
 /// </summary>
-internal sealed partial record FfmpegBuildVersion(int? CommitCount, string? Commit, DateOnly? BuildDate)
+internal sealed partial record FfmpegBuildVersion(int? CommitCount, DateOnly? BuildDate)
 {
     /// <summary>A build that started before midnight carries the day before its release.</summary>
     private const int SameBuildDayTolerance = 1;
@@ -33,8 +33,8 @@ internal sealed partial record FfmpegBuildVersion(int? CommitCount, string? Comm
         }
 
         return match.Groups["count"].Success
-            ? new(int.Parse(match.Groups["count"].Value, CultureInfo.InvariantCulture), match.Groups["commit"].Value, date)
-            : new(null, null, date);
+            ? new(int.Parse(match.Groups["count"].Value, CultureInfo.InvariantCulture), date)
+            : new(null, date);
     }
 
     public static VersionOrder Compare(FfmpegBuildVersion installed, FfmpegBuildVersion latest)
@@ -56,6 +56,6 @@ internal sealed partial record FfmpegBuildVersion(int? CommitCount, string? Comm
     /// <summary>Days from this build to <paramref name="later"/>; null when one of the days is not known.</summary>
     public int? DaysUntil(FfmpegBuildVersion later) => later.BuildDate?.DayNumber - BuildDate?.DayNumber;
 
-    [GeneratedRegex(@"^(?:N-(?<count>\d{1,9})-g(?<commit>[0-9a-f]{7,40})(?:-(?<date>20\d{6}))?|(?<date>20\d{6}))$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:N-(?<count>\d{1,9})-g[0-9a-f]{7,40}(?:-(?<date>20\d{6}))?|(?<date>20\d{6}))$", RegexOptions.CultureInvariant)]
     private static partial Regex BuildRegex();
 }

@@ -12,7 +12,7 @@ namespace FluentYTDL.Core.Tests;
 public sealed class ContractSerializationTests
 {
     [Fact]
-    public void PolymorphicOverridesAndIpcEvents_RoundtripViaSourceGeneratedContext()
+    public void PolymorphicOverrides_RoundtripViaSourceGeneratedContext()
     {
         SubtitleSelectionOverride[] variants =
         [
@@ -29,19 +29,6 @@ public sealed class ContractSerializationTests
             Assert.NotNull(roundtripped);
             Assert.Equal(variant.GetType(), roundtripped!.GetType());
         }
-
-        IpcEventEnvelope evt = new TaskProgressBatchEvent(
-            42,
-            [new TaskProgressDelta("t1", "r1", 0.5, 1024, 2048, 512, 2, TaskStage.Fetching)]);
-        string evtJson = JsonSerializer.Serialize(evt, AppJsonContext.Default.IpcEventEnvelope);
-        using JsonDocument doc = JsonDocument.Parse(evtJson);
-        Assert.Equal("task.progress_batch", doc.RootElement.GetProperty("kind").GetString());
-        Assert.Equal(42, doc.RootElement.GetProperty("seq").GetInt64());
-
-        IpcEventEnvelope? evtRoundtrip = JsonSerializer.Deserialize(evtJson, AppJsonContext.Default.IpcEventEnvelope);
-        TaskProgressBatchEvent typedEvt = Assert.IsType<TaskProgressBatchEvent>(evtRoundtrip);
-        Assert.Equal(42, typedEvt.Seq);
-        Assert.Single(typedEvt.Updates);
     }
 
     [Fact]
@@ -62,7 +49,7 @@ public sealed class ContractSerializationTests
         JsonObject? defs = rootNode!["definitions"]?.AsObject();
         Assert.NotNull(defs);
         Assert.True(defs!.ContainsKey(nameof(SubtitleSelectionOverride)));
-        Assert.True(defs.ContainsKey(nameof(IpcEventEnvelope)));
+        Assert.True(defs.ContainsKey(nameof(IpcRequestEnvelope)));
         Assert.True(defs.ContainsKey(nameof(ExecutionPlan)));
     }
 

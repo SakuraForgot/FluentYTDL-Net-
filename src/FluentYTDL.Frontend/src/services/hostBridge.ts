@@ -165,7 +165,7 @@ export function onHostPush<T = unknown>(topic: string, handler: (payload: T, seq
 export function invokeCommandWithHandle<TReq = unknown, TRes = unknown>(
   command: string,
   payload?: TReq,
-  options?: { timeoutMs?: number; workspaceId?: string; idempotencyKey?: string; files?: readonly File[] },
+  options?: { timeoutMs?: number; files?: readonly File[] },
 ): { requestId: string; promise: Promise<TRes> } {
   ensureHostBridgeInitialized()
   requestCounter += 1
@@ -204,8 +204,6 @@ export function invokeCommandWithHandle<TReq = unknown, TRes = unknown>(
     const envelope: IpcRequestEnvelope = {
       requestId,
       command,
-      idempotencyKey: options?.idempotencyKey ?? null,
-      workspaceId: options?.workspaceId ?? null,
       payload: payload ?? null,
     }
 
@@ -218,7 +216,7 @@ export function invokeCommandWithHandle<TReq = unknown, TRes = unknown>(
 export function invokeCommand<TReq = unknown, TRes = unknown>(
   command: string,
   payload?: TReq,
-  options?: { timeoutMs?: number; workspaceId?: string; idempotencyKey?: string; files?: readonly File[] },
+  options?: { timeoutMs?: number; files?: readonly File[] },
 ): Promise<TRes> {
   return invokeCommandWithHandle<TReq, TRes>(command, payload, options).promise
 }
@@ -280,12 +278,5 @@ export function dimHostChrome(amount: number): () => void {
   return () => {
     pageDims.splice(pageDims.indexOf(amount), 1)
     send()
-  }
-}
-
-export function sendWindowAction(action: 'minimize' | 'toggleMaximize' | 'close'): void {
-  const wv = getWebView()
-  if (wv) {
-    postWireMessage(wv, 'chrome:windowAction', { action })
   }
 }

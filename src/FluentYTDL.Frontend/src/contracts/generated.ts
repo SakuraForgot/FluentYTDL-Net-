@@ -21,12 +21,6 @@ export type AccountSignInNextStep = 'import_cookies' | 'proxy_settings';
 
 export type ListExpandDecision = 'enqueue' | 'confirm' | 'pick';
 
-export type TaskBlockingReason = 'none' | 'user_paused' | 'global_rate_limit' | 'auth_required' | 'disk_error' | 'quality_below_floor';
-
-export type TaskLifecycleState = 'queued' | 'running' | 'pausing' | 'paused' | 'cancelling' | 'completed' | 'failed' | 'cancelled' | 'needs_attention';
-
-export type TaskStage = 'preparing' | 'fetching' | 'post_processing' | 'verifying' | 'committing' | 'done';
-
 export type AudioCodecFamily = 'aac' | 'opus' | 'mp3' | 'flac' | 'vorbis' | 'ac3' | 'eac3' | 'unknown';
 
 export type AudioTrackRole = 'original' | 'default' | 'dub' | 'descriptive' | 'unknown';
@@ -134,44 +128,6 @@ export type ExternalToolKind = 'yt_dlp' | 'ffmpeg' | 'ffprobe' | 'deno' | 'atomi
 export type ToolUpdatePhase = 'idle' | 'queued' | 'downloading' | 'verifying' | 'preparing' | 'installing' | 'waiting_for_tasks' | 'failed';
 
 export type ToolUpdateVerdict = 'unknown' | 'up_to_date' | 'optional_update' | 'update';
-
-export type IpcEventEnvelope =
-  | {
-      readonly kind: 'gatekeeper.state_changed';
-      readonly gatekeeperState: GatekeeperSnapshot;
-      readonly seq: number;
-    }
-  | {
-      readonly kind: 'task.lifecycle_changed';
-      readonly task: TaskSnapshotItem;
-      readonly seq: number;
-    }
-  | {
-      readonly kind: 'task.progress_batch';
-      readonly updates: readonly (TaskProgressDelta)[];
-      readonly seq: number;
-    }
-  | {
-      readonly kind: 'workspace.catalog_batch';
-      readonly workspaceId: string;
-      readonly items: readonly (MediaSummary)[];
-      readonly isComplete: boolean;
-      readonly declaredTotalCount: number | null;
-      readonly partialErrorCode: string | null;
-      readonly seq: number;
-    }
-  | {
-      readonly kind: 'workspace.media_loaded';
-      readonly workspaceId: string;
-      readonly media: CanonicalMedia;
-      readonly seq: number;
-    }
-  | {
-      readonly kind: 'workspace.plan_updated';
-      readonly workspaceId: string;
-      readonly plan: ExecutionPlan;
-      readonly seq: number;
-    };
 
 export type AudioExtractOverride =
   | {
@@ -432,16 +388,6 @@ export interface TraceLogEntry {
   readonly message: string;
 }
 
-export interface AccountSnapshotItem {
-  readonly accountId: string;
-  readonly platform: PlatformKind;
-  readonly displayLabel: string;
-  readonly isActive: boolean;
-  readonly isAnonymousMode: boolean;
-  readonly needsReauth: boolean;
-  readonly expiresAtUtc: string | null;
-}
-
 export interface AppBootstrapSnapshot {
   readonly appVersion: string;
   readonly appRoot: string;
@@ -563,12 +509,6 @@ export interface FindKnownVideosResponse {
   readonly deselect: boolean;
 }
 
-export interface GatekeeperSnapshot {
-  readonly isRateLimited: boolean;
-  readonly cooldownUntilUtc: string | null;
-  readonly affectedTaskCount: number;
-}
-
 export interface GatekeeperStatusDto {
   readonly pausedByRateLimit: boolean;
   readonly reasonCode: string | null;
@@ -610,8 +550,6 @@ export interface IpcCancelEnvelope {
 export interface IpcRequestEnvelope {
   readonly requestId: string;
   readonly command: string;
-  readonly idempotencyKey: string | null;
-  readonly workspaceId: string | null;
   readonly payload: JsonValue | null;
 }
 
@@ -621,7 +559,6 @@ export interface IpcResponseEnvelope {
   readonly data: JsonValue | null;
   readonly errorCode: string | null;
   readonly errorParameters: Readonly<Record<string, string>> | null;
-  readonly stateSeq: number;
 }
 
 export interface LegacyImportResult {
@@ -725,14 +662,6 @@ export interface StartPlaylistStreamRequest {
   readonly bypassCache: boolean;
 }
 
-export interface StateSnapshotEnvelope {
-  readonly snapshotSeq: number;
-  readonly workspaces: readonly (WorkspaceSnapshotItem)[];
-  readonly tasks: readonly (TaskSnapshotItem)[];
-  readonly gatekeeperState: GatekeeperSnapshot;
-  readonly accounts: readonly (AccountSnapshotItem)[];
-}
-
 export interface SwitchAccountProfileRequest {
   readonly platform: AccountPlatformKind;
   readonly profileId: string;
@@ -754,31 +683,6 @@ export interface TaskControlResponse {
   readonly updatedTask: TaskRecord | null;
   readonly deletedFiles: number;
   readonly errorMessage: string | null;
-}
-
-export interface TaskProgressDelta {
-  readonly taskId: string;
-  readonly runId: string;
-  readonly progressRatio: number;
-  readonly downloadedBytes: number;
-  readonly totalBytes: number | null;
-  readonly speedBytesPerSec: number | null;
-  readonly etaSeconds: number | null;
-  readonly stage: TaskStage;
-}
-
-export interface TaskSnapshotItem {
-  readonly taskId: string;
-  readonly runId: string;
-  readonly title: string;
-  readonly canonicalUrl: string;
-  readonly state: TaskLifecycleState;
-  readonly stage: TaskStage;
-  readonly blockingReason: TaskBlockingReason;
-  readonly progressRatio: number;
-  readonly outputPath: string | null;
-  readonly errorCode: string | null;
-  readonly updatedAtUtc: string;
 }
 
 export interface TitlebarRectsPayload {
@@ -824,21 +728,9 @@ export interface VideoPreviewResponse {
   readonly thumbnailUrl: string | null;
 }
 
-export interface WindowActionPayload {
-  readonly action: string;
-}
-
 export interface WindowStatePayload {
   readonly isMaximized: boolean;
   readonly isActive: boolean;
-}
-
-export interface WorkspaceSnapshotItem {
-  readonly workspaceId: string;
-  readonly target: ParsedUrlTarget;
-  readonly media: CanonicalMedia | null;
-  readonly plan: ExecutionPlan | null;
-  readonly isBusy: boolean;
 }
 
 export interface AudioStreamFact {
@@ -1556,15 +1448,6 @@ export const PLAN_BLOCKED_REASON_CODES = [
 ] as const;
 export type PlanBlockedReasonCode = (typeof PLAN_BLOCKED_REASON_CODES)[number];
 
-export const CONTAINER_REASON_CODES = [
-  'audio_multistream',
-  'subtitle_ass_styling',
-  'subtitle_container_unset',
-  'subtitle_multi_lang',
-  'subtitle_webm_incompatible',
-] as const;
-export type ContainerReasonCode = (typeof CONTAINER_REASON_CODES)[number];
-
 export const SUGGESTED_ACTION_CODES = [
   'enable_pot',
   'exit_guest_mode',
@@ -1773,17 +1656,6 @@ export const IPC_ERROR_CODES = [
   'webview_host_unavailable',
 ] as const;
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number];
-
-export const PLAYLIST_STREAM_ERROR_CODES = [
-  'cancelled',
-] as const;
-export type PlaylistStreamErrorCode = (typeof PLAYLIST_STREAM_ERROR_CODES)[number];
-
-export const GATEKEEPER_REASON_CODES = [
-  'quality_restricted',
-  'rate_limited_429',
-] as const;
-export type GatekeeperReasonCode = (typeof GATEKEEPER_REASON_CODES)[number];
 
 export const COOKIE_IMPORT_ERROR_CODES = [
   'cookie_import_empty',
