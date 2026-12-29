@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- The only place that says which version this is. A release tag has to be "v" + this. -->
-    <Version>4.0.0-beta.1</Version>
+    <Version>4.0.0-beta.2</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
