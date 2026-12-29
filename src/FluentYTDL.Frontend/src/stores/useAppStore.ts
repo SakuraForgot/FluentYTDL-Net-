@@ -426,8 +426,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         toolsInUserPath: snap.toolsInUserPath,
         systemAccentColor: snap.systemAccentColor,
         systemPrefersDark: snap.systemPrefersDark,
-        welcomeWizardOpen:
-          snap.windowRoute === 'main' && snap.settings.welcomeGuideShownForVersion !== snap.appVersion,
+        // Once is enough: an update does not make someone a new user.
+        welcomeWizardOpen: snap.windowRoute === 'main' && !snap.settings.welcomeGuideShownForVersion,
       })
 
       useTasksStore.getState().setInitialTasks(snap.initialTasks.items)

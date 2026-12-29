@@ -123,8 +123,8 @@ export default function App() {
               <AppCard className="p-3">
                 <NotificationItemsList
                   maxHeightClass="max-h-none"
-                  onSelect={(aboutTasks) => {
-                    if (aboutTasks) void showTasksInMainWindow()
+                  onSelect={(opens) => {
+                    if (opens === 'tasks') void showTasksInMainWindow()
                   }}
                 />
               </AppCard>

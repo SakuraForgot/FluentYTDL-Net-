@@ -1,6 +1,6 @@
-import type { NotificationRecord } from '../contracts/generated'
+import type { AppUpdateFailureReason, NotificationRecord } from '../contracts/generated'
 import { hasMessage, t, td } from '../i18n'
-import { reportUnmapped } from './enums'
+import { enumLabel, reportUnmapped } from './enums'
 import { formatWhen } from './format'
 
 export interface PresentedNotification {
@@ -12,6 +12,8 @@ export interface PresentedNotification {
   actionLabel: string | null
   messageCode: string
   taskId: string | null
+  /** The page that says more about it. */
+  opens: 'tasks' | 'components' | null
   isRead: boolean
 }
 
@@ -19,10 +21,15 @@ export function presentNotification(n: NotificationRecord): PresentedNotificatio
   const known = hasMessage(`notify.${n.messageCode}.title`)
   if (!known) reportUnmapped('notification', n.messageCode)
 
-  const title = (known ? td(`notify.${n.messageCode}.title`, n.parameters) : undefined) ?? t('notify._fallback.title')
-  const rawBody = known ? td(`notify.${n.messageCode}.body`, n.parameters) : undefined
+  const aboutAppUpdate = n.messageCode.startsWith('app_update_')
+  const parameters = aboutAppUpdate && n.parameters.reason
+    ? { ...n.parameters, reason: enumLabel('AppUpdateFailureReason', n.parameters.reason as AppUpdateFailureReason) }
+    : n.parameters
+
+  const title = (known ? td(`notify.${n.messageCode}.title`, parameters) : undefined) ?? t('notify._fallback.title')
+  const rawBody = known ? td(`notify.${n.messageCode}.body`, parameters) : undefined
   const body = rawBody || n.parameters.title || ''
-  const actionLabel = known ? td(`notify.${n.messageCode}.action`, n.parameters) ?? null : null
+  const actionLabel = known ? td(`notify.${n.messageCode}.action`, parameters) ?? null : null
 
   const kind: PresentedNotification['kind'] =
     n.messageCode === 'task_completed'
@@ -40,6 +47,7 @@ export function presentNotification(n: NotificationRecord): PresentedNotificatio
     actionLabel,
     messageCode: n.messageCode,
     taskId: n.parameters.taskId || null,
+    opens: aboutAppUpdate ? 'components' : n.parameters.taskId || n.messageCode === 'quality_shelved' ? 'tasks' : null,
     isRead: n.isRead,
   }
 }

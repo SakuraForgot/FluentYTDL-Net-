@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FluentYTDL.Contracts.AppUpdate;
 using FluentYTDL.Contracts.Auth;
 using FluentYTDL.Contracts.Diagnostics;
 using FluentYTDL.Contracts.Ipc;
@@ -59,6 +60,8 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(ToolReleaseCheckResult))]
 [JsonSerializable(typeof(PotDiagnosticStatus))]
 [JsonSerializable(typeof(ToolUpdatesSnapshot))]
+[JsonSerializable(typeof(AppUpdateState))]
+[JsonSerializable(typeof(CheckAppUpdateRequest))]
 [JsonSerializable(typeof(AccountAuthStatus))]
 [JsonSerializable(typeof(CookieImportResult))]
 [JsonSerializable(typeof(MediaInspectionReport))]

@@ -2,7 +2,7 @@ import { AlertTriangle, Bell, CheckCircle2, Info, X, XCircle } from 'lucide-reac
 import { useAppStore } from '@/stores/useAppStore'
 import { useSkinStore } from '@/stores/useSkinStore'
 import { useI18n } from '@/i18n'
-import { presentNotification } from '@/presentation/notifications'
+import { presentNotification, type PresentedNotification } from '@/presentation/notifications'
 import { OpenDetachedButton } from '@/components/shell/OpenDetachedButton'
 import {
   AppButton,
@@ -16,8 +16,8 @@ export function NotificationItemsList({
   onSelect,
   maxHeightClass = 'max-h-[380px]',
 }: {
-  /** Told whether the notification is about something in the task list. */
-  onSelect?: (aboutTasks: boolean) => void
+  /** Told which page says more about the notification. */
+  onSelect?: (opens: PresentedNotification['opens']) => void
   maxHeightClass?: string
 }) {
   const { t } = useI18n()
@@ -53,7 +53,7 @@ export function NotificationItemsList({
             <div key={item.id} className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => onSelect?.(Boolean(ui.taskId) || ui.messageCode === 'quality_shelved')}
+                onClick={() => onSelect?.(ui.opens)}
                 className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 app-inset border border-current/10 bg-current/[0.04] p-3 text-left transition-colors hover:bg-current/[0.08]"
               >
                 <span className={`grid size-8 shrink-0 place-items-center app-inset ${iconTone}`}>
@@ -151,9 +151,10 @@ export function NotificationFlyout() {
         </div>
 
         <NotificationItemsList
-          onSelect={(aboutTasks) => {
+          onSelect={(opens) => {
             setOpen(false)
-            if (aboutTasks) navigateTo('tasks')
+            if (opens === 'tasks') navigateTo('tasks')
+            else if (opens === 'components') navigateTo('settings', 'components')
           }}
         />
 

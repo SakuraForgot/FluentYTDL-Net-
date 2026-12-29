@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using FluentYTDL.Contracts.AppUpdate;
 using FluentYTDL.Contracts.Auth;
 using FluentYTDL.Contracts.Diagnostics;
 using FluentYTDL.Contracts.Ipc;
@@ -60,6 +61,7 @@ public static class TypeScriptContractEmitter
         typeof(ToolReleaseCheckResult),
         typeof(PotDiagnosticStatus),
         typeof(ToolUpdatesSnapshot),
+        typeof(AppUpdateState),
         typeof(AccountAuthStatus),
         typeof(CookieImportResult),
         typeof(MediaInspectionReport),
@@ -106,6 +108,7 @@ public static class TypeScriptContractEmitter
         typeof(PickFileSystemResponse),
         typeof(CheckToolUpdatesRequest),
         typeof(StartToolUpdatesRequest),
+        typeof(CheckAppUpdateRequest),
         typeof(ImportLocalToolRequest),
         typeof(InspectMediaFileRequest),
         typeof(ExportMediaReportRequest),
@@ -261,6 +264,7 @@ public static class TypeScriptContractEmitter
         sb.Append("export const DEGRADED_STATUS_DETAIL_PREFIX = ").Append(TsString(ContractCodeCatalog.DegradedStatusDetailPrefix)).AppendLine(";");
         sb.Append("export const ACCOUNTS_CHANGED_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.AccountsChanged)).AppendLine(";");
         sb.Append("export const SYSTEM_ACCENT_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.SystemAccent)).AppendLine(";");
+        sb.Append("export const APP_UPDATE_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.AppUpdateChanged)).AppendLine(";");
         sb.Append("export const TOOL_UPDATES_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.ToolUpdatesChanged)).AppendLine(";");
     }
 

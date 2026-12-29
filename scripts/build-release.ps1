@@ -93,6 +93,7 @@ Get-ChildItem -Path $releaseDir -Recurse -File | ForEach-Object {
     }
 }
 $manifestObj = [ordered]@{
+    version = $version
     generatedAtUtc = [DateTimeOffset]::UtcNow.ToString('O')
     files = $managedFiles
 } | ConvertTo-Json -Depth 4

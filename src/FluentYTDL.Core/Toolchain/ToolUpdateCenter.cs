@@ -62,6 +62,17 @@ public sealed class ToolUpdateCenter : IAsyncDisposable
 
     public event Action<ToolUpdatesSnapshot>? Changed;
 
+    public bool IsRunning
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _entries.Values.Any(e => e.Running is not null);
+            }
+        }
+    }
+
     public ToolUpdatesSnapshot Snapshot()
     {
         lock (_lock)

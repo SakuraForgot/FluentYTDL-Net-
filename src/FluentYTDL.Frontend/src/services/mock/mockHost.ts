@@ -85,6 +85,7 @@ import {
 } from './mockData'
 import { changePresets, syncPresets } from './mockPresets'
 import { cascade, resolvePlan } from './mockPlanner'
+import { createMockAppUpdate } from './mockAppUpdate'
 import { createMockToolUpdates } from './mockToolUpdates'
 
 type PushCallback = (topic: string, data: unknown) => void
@@ -103,6 +104,7 @@ const stateLogs: TraceLogEntry[] = initialLogs()
 let tickerStarted = false
 const cancelledRequests = new Set<string>()
 const mockToolUpdates = createMockToolUpdates({ get: () => stateTools, set: (tools) => { stateTools = tools }, push })
+const mockAppUpdate = createMockAppUpdate(() => stateSettings, push)
 const mediaCache = new Map<string, ReturnType<typeof mediaForSummary>>()
 let uid = 200
 
@@ -740,6 +742,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         startMenuShortcutExists: stateSettings.startMenuShortcutEnabled,
         toolsInUserPath: stateSettings.addToolsToUserPath,
       }
+      mockAppUpdate.settingsChanged()
       return res as TRes
     }
 
@@ -822,6 +825,12 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
 
     case 'toolchain.inspect':
       return stateTools as TRes
+
+    case 'app_update.check':
+    case 'app_update.prepare':
+    case 'app_update.cancel':
+    case 'app_update.restart':
+      return (await mockAppUpdate.run(command)) as TRes
 
     case 'toolchain.check_updates':
       return (await mockToolUpdates.check(payload as CheckToolUpdatesRequest)) as TRes

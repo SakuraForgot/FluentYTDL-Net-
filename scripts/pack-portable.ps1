@@ -60,6 +60,15 @@ $managed = (Get-Content (Join-Path $appDir 'app-files.manifest.json') -Raw -Enco
 [System.IO.File]::WriteAllLines($listFile, [string[]](@($managed) + 'app-files.manifest.json'))
 New-Package $update @('-C', $appDir, '-T', $listFile) $program '^(data|tools)/'
 
+# Read by AppReleaseFinder in older versions of the program: only add to it, and see KnownFormat there before changing it.
+$updateFile = Get-Item (Join-Path $releaseRoot $update)
+$manifest = [ordered]@{
+    format = 1
+    version = $version
+    package = [ordered]@{ file = $update; size = $updateFile.Length; sha256 = (Get-FileHash $updateFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+}
+[System.IO.File]::WriteAllText((Join-Path $releaseRoot 'update-manifest.json'), ($manifest | ConvertTo-Json) + "`n")
+
 $sums = foreach ($name in $full, $update) {
     "$((Get-FileHash (Join-Path $releaseRoot $name) -Algorithm SHA256).Hash.ToLowerInvariant()) *$name"
 }

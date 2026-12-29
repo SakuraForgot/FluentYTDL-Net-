@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using FluentYTDL.Contracts.AppUpdate;
 using FluentYTDL.Contracts.Auth;
 using FluentYTDL.Contracts.Diagnostics;
 using FluentYTDL.Contracts.Ipc;
@@ -14,6 +15,7 @@ using FluentYTDL.Contracts.Serialization;
 using FluentYTDL.Contracts.Settings;
 using FluentYTDL.Contracts.Tasks;
 using FluentYTDL.Contracts.Toolchain;
+using FluentYTDL.Core.AppUpdate;
 using FluentYTDL.Core.Auth;
 using FluentYTDL.Core.Diagnostics;
 using FluentYTDL.Core.Download;
@@ -89,6 +91,18 @@ internal sealed class AppHostController : IAsyncDisposable
         Sessions.Changed += platform => _ = PushAccountsAsync(platform);
         ToolUpdates = new ToolUpdateCenter(Toolchain, target => RefreshAndBroadcastToolchainAsync(NeedsPotCheck(target.Kind), _disposeCts.Token), Observability);
         ToolUpdates.Changed += OnToolUpdatesChanged;
+        AppUpdates = new AppUpdateCenter(
+            Paths,
+            Settings,
+            new AppUpdateHooks(
+                AppVersion,
+                UpdaterProgram.CanInstall(Paths),
+                FirstCheckAfter: TimeSpan.FromSeconds(30),
+                IsBusy: () => Downloads.ActiveCount > 0 || Activity.ActiveWorkCount > 0 || ToolUpdates.IsRunning,
+                stageDir => UpdaterProgram.Install(Paths, stageDir),
+                (severity, code, parameters) => _ = AddNotificationAsync(severity, code, parameters)),
+            Observability);
+        AppUpdates.Changed += OnAppUpdateChanged;
         Downloads.TaskUpdated += OnDownloadTaskUpdated;
         Downloads.TasksShelved += OnTasksShelved;
         Observability.EntryLogged += OnObservabilityEntryLogged;
@@ -110,6 +124,7 @@ internal sealed class AppHostController : IAsyncDisposable
     public ComponentActivityCoordinator Activity { get; }
     public ToolchainManager Toolchain { get; }
     private ToolUpdateCenter ToolUpdates { get; }
+    private AppUpdateCenter AppUpdates { get; }
     public PotSupervisor Pot { get; }
     public AuthService Auth { get; }
     public AccountSessionManager Sessions { get; }
@@ -152,6 +167,10 @@ internal sealed class AppHostController : IAsyncDisposable
 
         _cachedTools = await Toolchain.InspectAllToolsAsync(ct).ConfigureAwait(false);
         KeepUserPathCurrent();
+        if (!HeadlessMode)
+        {
+            AppUpdates.Start();
+        }
 
         if (cfg.PotEnabled && !HeadlessMode)
         {
@@ -425,6 +444,8 @@ internal sealed class AppHostController : IAsyncDisposable
                 "toolchain.inspect" => await HandleInspectToolchainAsync(req, ct).ConfigureAwait(false),
                 "toolchain.check_updates" or "toolchain.start_updates" or "toolchain.cancel_update" =>
                     Ok(req.RequestId, await ToolUpdateCommands.RunAsync(ToolUpdates, req, ct).ConfigureAwait(false), AppJsonContext.Default.ToolUpdatesSnapshot),
+                "app_update.check" or "app_update.prepare" or "app_update.cancel" or "app_update.restart" =>
+                    Ok(req.RequestId, await AppUpdateCommands.RunAsync(AppUpdates, req, ct).ConfigureAwait(false), AppJsonContext.Default.AppUpdateState),
                 "toolchain.import_local" => await HandleImportLocalToolAsync(req, ct).ConfigureAwait(false),
                 "pot.probe" => await HandlePotProbeAsync(req, ct).ConfigureAwait(false),
                 "pot.invalidate_cache" => await HandlePotInvalidateCacheAsync(req, ct).ConfigureAwait(false),
@@ -1523,6 +1544,15 @@ internal sealed class AppHostController : IAsyncDisposable
     private void OnToolUpdatesChanged(ToolUpdatesSnapshot updates) =>
         BroadcastPush(ContractCodeCatalog.PushTopics.ToolUpdatesChanged, updates, AppJsonContext.Default.ToolUpdatesSnapshot);
 
+    private void OnAppUpdateChanged(AppUpdateState state)
+    {
+        BroadcastPush(ContractCodeCatalog.PushTopics.AppUpdateChanged, state, AppJsonContext.Default.AppUpdateState);
+        if (state.Phase == AppUpdatePhase.Restarting)
+        {
+            PrimaryWindow?.BeginInvoke(PrimaryWindow.ForceExitApplication);
+        }
+    }
+
     private static GatekeeperStatusDto ToGatekeeperDto(GatekeeperStatus s) =>
         new(s.PausedByRateLimit, s.ReasonCode, s.TrippedAtUtc);
 
@@ -1666,6 +1696,7 @@ internal sealed class AppHostController : IAsyncDisposable
         }
         _inflightRequests.Clear();
 
+        await AppUpdates.DisposeAsync().ConfigureAwait(false);
         await ToolUpdates.DisposeAsync().ConfigureAwait(false);
         await Downloads.DisposeAsync().ConfigureAwait(false);
         Gatekeeper.Dispose();

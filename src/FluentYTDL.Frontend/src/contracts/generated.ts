@@ -5,6 +5,10 @@
 
 export type JsonValue = unknown;
 
+export type AppUpdateFailureReason = 'did_not_start' | 'files_not_replaced' | 'interrupted' | 'program_did_not_close' | 'updater_failed';
+
+export type AppUpdatePhase = 'idle' | 'downloading' | 'verifying' | 'ready' | 'restarting' | 'failed';
+
 export type DiagnosticLevelKind = 'error' | 'warning';
 
 export type DiagnosticSeverityKind = 'fatal' | 'recoverable' | 'warning';
@@ -315,6 +319,45 @@ export type VideoSelectionOverride =
   | {
       readonly state: 'inherit';
     };
+
+export interface AppRelease {
+  readonly version: string;
+  readonly notes: string | null;
+  readonly pageUrl: string;
+  readonly publishedAtUtc: string | null;
+  readonly package: AppUpdatePackage | null;
+}
+
+export interface AppUpdateFailure {
+  readonly version: string;
+  readonly reason: AppUpdateFailureReason;
+  readonly atUtc: string;
+}
+
+export interface AppUpdatePackage {
+  readonly downloadUrl: string;
+  readonly fileName: string;
+  readonly size: number;
+  readonly sha256: string;
+}
+
+export interface AppUpdateState {
+  readonly phase: AppUpdatePhase;
+  readonly checking: boolean;
+  readonly checkedAtUtc: string | null;
+  readonly release: AppRelease | null;
+  readonly skipped: boolean;
+  readonly downloadedBytes: number;
+  readonly totalBytes: number | null;
+  readonly speedBytesPerSec: number | null;
+  readonly errorCode: string | null;
+  readonly errorParameters: Readonly<Record<string, string>> | null;
+  readonly lastFailure: AppUpdateFailure | null;
+}
+
+export interface CheckAppUpdateRequest {
+  readonly force: boolean;
+}
 
 export interface AccountAuthStatus {
   readonly activeProfileId: string | null;
@@ -1621,6 +1664,8 @@ export const FIX_ACTION_CODES = [
 export type FixActionCode = (typeof FIX_ACTION_CODES)[number];
 
 export const NOTIFICATION_CODES = [
+  'app_update_available',
+  'app_update_taken_back',
   'quality_shelved',
   'task_attention_needed',
   'task_completed',
@@ -1703,6 +1748,9 @@ export const POST_PROCESS_WARNING_CODES = [
 export type PostProcessWarningCode = (typeof POST_PROCESS_WARNING_CODES)[number];
 
 export const IPC_ERROR_CODES = [
+  'app_update_busy',
+  'app_update_package_damaged',
+  'app_update_rate_limited',
   'invalid_url',
   'ipc_command_failed',
   'ipc_timeout',
@@ -1808,6 +1856,8 @@ export const PLAN_DIAGNOSTIC_PARAMETERS: Readonly<Record<string, readonly string
 };
 
 export const NOTIFICATION_PARAMETERS: Readonly<Record<string, readonly string[]>> = {
+  'app_update_available': ['version'],
+  'app_update_taken_back': ['reason', 'version'],
   'quality_shelved': ['count'],
   'task_attention_needed': ['detail', 'taskId', 'title'],
   'task_completed': ['detail', 'taskId', 'title'],
@@ -1815,6 +1865,9 @@ export const NOTIFICATION_PARAMETERS: Readonly<Record<string, readonly string[]>
 };
 
 export const IPC_ERROR_PARAMETERS: Readonly<Record<string, readonly string[]>> = {
+  'app_update_busy': ['message'],
+  'app_update_package_damaged': ['message'],
+  'app_update_rate_limited': ['message'],
   'invalid_url': [],
   'ipc_command_failed': ['message'],
   'ipc_timeout': [],
@@ -1850,4 +1903,5 @@ export const CONTAINER_UPGRADED_DIAGNOSTIC_PREFIX = 'container_upgraded_';
 export const DEGRADED_STATUS_DETAIL_PREFIX = 'degraded';
 export const ACCOUNTS_CHANGED_PUSH_TOPIC = 'accounts.changed';
 export const SYSTEM_ACCENT_PUSH_TOPIC = 'system.accent';
+export const APP_UPDATE_PUSH_TOPIC = 'app_update.changed';
 export const TOOL_UPDATES_PUSH_TOPIC = 'toolchain.updates_changed';

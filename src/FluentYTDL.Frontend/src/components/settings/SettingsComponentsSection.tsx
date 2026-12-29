@@ -1,5 +1,6 @@
-// The components page: component updates, download routes, and what belongs to the app itself.
+// The components page: the app itself, component updates, download routes, and data of the old version.
 import { useState } from 'react'
+import { GitBranch } from 'lucide-react'
 import type { AppUpdateChannelKind, ImportLegacyDataRequest, LegacyImportResult } from '@/contracts/generated'
 import { useI18n } from '@/i18n'
 import { enumLabel } from '@/presentation/enums'
@@ -17,6 +18,7 @@ import {
   type SelectOption,
 } from '@/components/facade'
 import { useSettingsContext } from './settingsContext'
+import { AppUpdateCard } from './AppUpdateCard'
 import { SettingsDownloadRoutes } from './SettingsDownloadRoutes'
 import { ToolUpdateList } from './ToolUpdateList'
 
@@ -40,20 +42,18 @@ export function SettingsComponentsSection() {
     label: enumLabel('AppUpdateChannelKind', v),
   }))
 
+  // Otherwise someone with a preview would wait for the next one in vain.
+  const previewOnStable = appVersion.includes('-') && settings.appUpdateChannel === 'stable'
+
   return (
     <div className="flex flex-col gap-8">
-      <ToolUpdateList />
-      <SettingsDownloadRoutes />
       <AppSettingGroup title={t('settings.components.appGroup')}>
+        <AppUpdateCard />
 
         <AppSettingCard
-          title={t('settings.components.appVersionTitle', { version: appVersion })}
-          description={t('settings.components.appVersionDesc')}
-        />
-
-        <AppSettingCard
+          icon={<GitBranch className="size-4" />}
           title={t('settings.components.appChannelTitle')}
-          description={t('settings.components.appChannelDesc')}
+          description={t(previewOnStable ? 'settings.components.appChannelPreviewDesc' : 'settings.components.appChannelDesc')}
           saved={savedCard === 'appChan'}
           error={cardErrors.appChan}
         >
@@ -65,7 +65,12 @@ export function SettingsComponentsSection() {
             onChange={(v) => void commitCard('appChan', (d) => ({ ...d, appUpdateChannel: v }))}
           />
         </AppSettingCard>
+      </AppSettingGroup>
 
+      <ToolUpdateList />
+      <SettingsDownloadRoutes />
+
+      <AppSettingGroup title={t('settings.components.legacyGroup')}>
         <AppSettingCard
           title={t('settings.components.legacyTitle')}
           description={t('settings.components.legacyDesc')}

@@ -45,6 +45,10 @@ public static class ContractCodeCatalog
         public const string PotVersionMismatch = "pot_version_mismatch";
         public const string PotYtDlpMissing = "pot_ytdlp_missing";
 
+        public const string AppUpdateBusy = "app_update_busy";
+        public const string AppUpdatePackageDamaged = "app_update_package_damaged";
+        public const string AppUpdateRateLimited = "app_update_rate_limited";
+
         public const string ToolCheckFailed = "tool_check_failed";
         public const string ToolDownloadFailed = "tool_download_failed";
         public const string ToolInstallFailed = "tool_install_failed";
@@ -61,11 +65,17 @@ public static class ContractCodeCatalog
         public const string TaskFailed = "task_failed";
         public const string TaskAttentionNeeded = "task_attention_needed";
         public const string QualityShelved = "quality_shelved";
+        public const string AppUpdateAvailable = "app_update_available";
+        public const string AppUpdateTakenBack = "app_update_taken_back";
 
         public const string ParamTitle = "title";
         public const string ParamTaskId = "taskId";
         public const string ParamDetail = "detail";
         public const string ParamCount = "count";
+        public const string ParamVersion = "version";
+
+        /// <summary>An <see cref="AppUpdate.AppUpdateFailureReason"/>.</summary>
+        public const string ParamReason = "reason";
     }
 
     /// <summary>Host push topics (<c>HostPushEnvelope.Topic</c>) added alongside this catalog.</summary>
@@ -79,6 +89,9 @@ public static class ContractCodeCatalog
 
         /// <summary>Payload: <see cref="Toolchain.ToolUpdatesSnapshot"/>.</summary>
         public const string ToolUpdatesChanged = "toolchain.updates_changed";
+
+        /// <summary>Payload: <see cref="AppUpdate.AppUpdateState"/>.</summary>
+        public const string AppUpdateChanged = "app_update.changed";
     }
 
     // ---- Plan diagnostics ---------------------------------------------------------------------
@@ -246,6 +259,8 @@ public static class ContractCodeCatalog
     /// <summary>Parameter names used by each <c>NotificationRecord.MessageCode</c>.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> NotificationParameters = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
+        [Notifications.AppUpdateAvailable] = SortedArray(Notifications.ParamVersion),
+        [Notifications.AppUpdateTakenBack] = SortedArray(Notifications.ParamVersion, Notifications.ParamReason),
         [Notifications.QualityShelved] = SortedArray(Notifications.ParamCount),
         [Notifications.TaskAttentionNeeded] = SortedArray(Notifications.ParamTitle, Notifications.ParamTaskId, Notifications.ParamDetail),
         [Notifications.TaskCompleted] = SortedArray(Notifications.ParamTitle, Notifications.ParamTaskId, Notifications.ParamDetail),
@@ -360,6 +375,9 @@ public static class ContractCodeCatalog
     /// (extraction failures; parameters <c>message</c>, <c>category</c>, <c>fixAction</c>).
     /// </summary>
     public static readonly IReadOnlyList<string> IpcErrorCodes = Sorted(
+        IpcErrors.AppUpdateBusy,
+        IpcErrors.AppUpdatePackageDamaged,
+        IpcErrors.AppUpdateRateLimited,
         IpcErrors.CommandFailed,
         IpcErrors.InvalidUrl,
         IpcErrors.PotDependencyInstallFailed,
@@ -391,6 +409,9 @@ public static class ContractCodeCatalog
     /// <summary>Parameter names of each literal IPC error code (<c>IpcResponseEnvelope.ErrorParameters</c>).</summary>
     public static readonly IReadOnlyDictionary<string, string[]> IpcErrorParameters = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
+        [IpcErrors.AppUpdateBusy] = ["message"],
+        [IpcErrors.AppUpdatePackageDamaged] = ["message"],
+        [IpcErrors.AppUpdateRateLimited] = ["message"],
         [IpcErrors.CommandFailed] = ["message"],
         [IpcErrors.InvalidUrl] = [],
         [IpcErrors.SettingsBackupInvalid] = [],
