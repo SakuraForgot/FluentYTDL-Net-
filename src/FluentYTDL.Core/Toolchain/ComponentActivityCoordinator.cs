@@ -11,7 +11,7 @@ public sealed class ComponentActivityCoordinator
     private readonly AsyncLocal<int> _workerFlowDepth = new();
 
     private int _activeWorkCount;
-    private bool _activationPending;
+    private int _pendingActivations;
     private TaskCompletionSource _idleSignal;
     private TaskCompletionSource _activationDoneSignal;
 
@@ -46,7 +46,7 @@ public sealed class ComponentActivityCoordinator
         {
             lock (_sync)
             {
-                return _activationPending;
+                return _pendingActivations > 0;
             }
         }
     }
@@ -87,7 +87,7 @@ public sealed class ComponentActivityCoordinator
             Task? waitActivation = null;
             lock (_sync)
             {
-                if (!_activationPending)
+                if (_pendingActivations == 0)
                 {
                     if (_activeWorkCount == 0 && _idleSignal.Task.IsCompleted)
                     {
@@ -107,16 +107,15 @@ public sealed class ComponentActivityCoordinator
 
     /// <summary>
     /// Blocks new top-level work from starting and returns a task that completes once all currently
-    /// active tasks have exited. Disposing the returned handle resumes queued tasks.
+    /// active tasks have exited. Queued tasks resume once every returned handle is disposed.
     /// </summary>
     public IDisposable BeginExclusiveActivation(out Task waitForIdleTask)
     {
         bool mustWait;
         lock (_sync)
         {
-            if (!_activationPending)
+            if (_pendingActivations++ == 0)
             {
-                _activationPending = true;
                 if (_activationDoneSignal.Task.IsCompleted)
                 {
                     _activationDoneSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -155,8 +154,11 @@ public sealed class ComponentActivityCoordinator
     {
         lock (_sync)
         {
-            _activationPending = false;
-            _activationDoneSignal.TrySetResult();
+            // Several components can wait for the same idle moment; new work starts after the last one.
+            if (--_pendingActivations == 0)
+            {
+                _activationDoneSignal.TrySetResult();
+            }
         }
     }
 
