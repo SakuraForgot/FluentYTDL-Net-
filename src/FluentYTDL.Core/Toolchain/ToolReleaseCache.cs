@@ -76,12 +76,6 @@ internal sealed class ToolReleaseCache(AppPaths paths)
         return new ReleaseCacheStore(new Dictionary<string, CachedReleaseEntry>(StringComparer.OrdinalIgnoreCase));
     }
 
-    private void Save(ReleaseCacheStore cache)
-    {
-        Directory.CreateDirectory(paths.ConfigDir);
-        string json = JsonSerializer.Serialize(cache, CacheJsonOpts);
-        string tmp = paths.UpdateCacheFilePath + ".tmp";
-        File.WriteAllText(tmp, json, Utf8NoBom);
-        File.Move(tmp, paths.UpdateCacheFilePath, overwrite: true);
-    }
+    private void Save(ReleaseCacheStore cache) =>
+        RememberedFile.TryReplace(paths.UpdateCacheFilePath, JsonSerializer.Serialize(cache, CacheJsonOpts));
 }
