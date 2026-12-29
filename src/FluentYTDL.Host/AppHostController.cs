@@ -1157,8 +1157,6 @@ internal sealed class AppHostController : IAsyncDisposable
         ToolStatusRecord updated = await Toolchain.DownloadAndApplyToolUpdateAsync(
             kind,
             body.Channel,
-            body.DownloadUrl,
-            body.ExpectedSha256,
             ct).ConfigureAwait(false);
         await RefreshAndBroadcastToolchainAsync(kind is ExternalToolKind.PotProvider or ExternalToolKind.Deno or ExternalToolKind.YtDlp, ct).ConfigureAwait(false);
         return Ok(req.RequestId, updated, AppJsonContext.Default.ToolStatusRecord);

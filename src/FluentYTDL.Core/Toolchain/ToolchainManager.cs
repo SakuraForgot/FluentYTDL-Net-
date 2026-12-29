@@ -258,19 +258,13 @@ public sealed class ToolchainManager
             && ffmpegStatus.Compatible
             && ffprobeStatus.Exists
             && ffprobeStatus.Compatible
-            && !ToolVersions.TryParseYtDlpFfmpegBuildDate(ffmpegStatus.Version, out _))
+            && FfmpegBuildVersion.TryParse(ffmpegStatus.Version) is null)
         {
             return ffmpegStatus with { StatusCode = "ffmpeg_third_party_build" };
         }
 
         return ffmpegStatus;
     }
-
-    public Task<ToolReleaseCheckResult> CheckYtDlpUpdateAsync(
-        YtDlpChannelKind channel,
-        bool forceRefresh = false,
-        CancellationToken ct = default) =>
-        CheckToolUpdateAsync(ExternalToolKind.YtDlp, channel, forceRefresh, ct);
 
     public async Task<ToolReleaseCheckResult> CheckToolUpdateAsync(
         ExternalToolKind kind,
@@ -301,57 +295,26 @@ public sealed class ToolchainManager
         return ToolUpdateDecision.Decide(kind, target.ChannelKey, release, installed);
     }
 
-    public Task<ToolStatusRecord> DownloadAndApplyYtDlpUpdateAsync(
-        YtDlpChannelKind channel,
-        string? explicitDownloadUrl = null,
-        CancellationToken ct = default) =>
-        DownloadAndApplyToolUpdateAsync(ExternalToolKind.YtDlp, channel, explicitDownloadUrl, explicitExpectedSha256: null, ct);
-
+    /// <summary>Installs the newest release. It is looked up again here: what a page showed earlier may be gone by now.</summary>
     public async Task<ToolStatusRecord> DownloadAndApplyToolUpdateAsync(
         ExternalToolKind kind,
         YtDlpChannelKind channel = YtDlpChannelKind.Sabr,
-        string? explicitDownloadUrl = null,
-        string? explicitExpectedSha256 = null,
         CancellationToken ct = default)
     {
         if (kind == ExternalToolKind.PotProvider)
         {
-            return await DownloadAndApplyPotUpdateAsync(explicitDownloadUrl, ct).ConfigureAwait(false);
+            return await DownloadAndApplyPotUpdateAsync(ct).ConfigureAwait(false);
         }
 
-        (_, _, string channelKey, string cacheKey) = ToolReleaseChecker.ResolveTarget(kind, channel, SabrPolicy);
-        string? dlUrl = explicitDownloadUrl;
-        string? expectedSha = ReleaseAssets.NormalizeSha256OrNull(explicitExpectedSha256);
-
-        if (string.IsNullOrWhiteSpace(dlUrl))
-        {
-            ToolReleaseCheckResult check = await CheckToolUpdateAsync(kind, channel, forceRefresh: true, ct).ConfigureAwait(false);
-            if (check.LatestIncompatible)
-            {
-                throw new ToolchainException(
-                    ContractCodeCatalog.IpcErrors.PotRuntimeIncompatible,
-                    $"Latest {kind} release '{check.LatestVersion}' is outside compatible range.");
-            }
-
-            dlUrl = check.DownloadUrl;
-            expectedSha ??= ReleaseAssets.NormalizeSha256OrNull(check.ExpectedSha256);
-        }
-        else if (string.IsNullOrWhiteSpace(expectedSha))
-        {
-            ReleaseCacheStore cache = _releaseCache.Load();
-            if (cache.Entries.TryGetValue(cacheKey, out CachedReleaseEntry? cachedEntry)
-                && string.Equals(cachedEntry.AssetDownloadUrl, dlUrl, StringComparison.Ordinal))
-            {
-                expectedSha = ReleaseAssets.NormalizeSha256OrNull(cachedEntry.ExpectedSha256);
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(dlUrl))
+        ToolReleaseTarget target = ToolReleaseChecker.ResolveTarget(kind, channel, SabrPolicy);
+        ToolReleaseLookup release = await _releaseChecker.LookUpAsync(kind, channel, target, SabrPolicy, forceRefresh: true, ct).ConfigureAwait(false);
+        ValidateDenoCompatibilityIfNeeded(kind, release.LatestVersion);
+        if (string.IsNullOrWhiteSpace(release.DownloadUrl))
         {
             throw new InvalidOperationException($"No downloadable asset URL resolved for '{kind}' ({channel}).");
         }
 
-        Uri uri = new(dlUrl);
+        Uri uri = new(release.DownloadUrl);
         string ext = Path.GetExtension(uri.AbsolutePath);
         if (string.IsNullOrWhiteSpace(ext))
         {
@@ -367,8 +330,8 @@ public sealed class ToolchainManager
                 kind,
                 channel,
                 stageFile,
-                expectedSha,
-                manifestChannel: kind == ExternalToolKind.YtDlp ? channelKey : "stable",
+                release.ExpectedSha256,
+                new ToolInstallManifest(null, target.ChannelKey, null, null, $"{target.Owner}/{target.Repo}", release.ReleaseTag, release.PublishedAtUtc),
                 ct).ConfigureAwait(false);
         }
         finally
@@ -388,14 +351,14 @@ public sealed class ToolchainManager
         string? expectedSha256 = null,
         CancellationToken ct = default,
         YtDlpChannelKind core = YtDlpChannelKind.Stable) =>
-        InstallToolInternalAsync(kind, core, sourcePackagePath, expectedSha256, manifestChannel: "local", ct);
+        InstallToolInternalAsync(kind, core, sourcePackagePath, expectedSha256, new ToolInstallManifest(null, "local", null, null), ct);
 
     private async Task<ToolStatusRecord> InstallToolInternalAsync(
         ExternalToolKind kind,
         YtDlpChannelKind core,
         string sourcePackagePath,
         string? expectedSha256,
-        string manifestChannel,
+        ToolInstallManifest origin,
         CancellationToken ct)
     {
         if (!File.Exists(sourcePackagePath))
@@ -509,7 +472,7 @@ public sealed class ToolchainManager
                 {
                     string pendingLabel = !string.IsNullOrWhiteSpace(stagedProbe.Version)
                         ? stagedProbe.Version!
-                        : manifestChannel;
+                        : origin.Channel!;
                     _pendingToolVersions[PendingKey(kind, core)] = pendingLabel;
                     _observability?.Log(
                         TraceLogLevel.Info,
@@ -531,9 +494,7 @@ public sealed class ToolchainManager
                                     targetDir,
                                     stagingDir,
                                     stagedMoves,
-                                    stagedProbe.Version,
-                                    manifestChannel,
-                                    actualPackageSha,
+                                    origin with { Version = stagedProbe.Version, PackageSha256 = actualPackageSha },
                                     CancellationToken.None).ConfigureAwait(false);
                             }
                             finally
@@ -566,7 +527,7 @@ public sealed class ToolchainManager
                     {
                         StatusCode = "tool_pending_apply",
                         PendingVersion = pendingLabel,
-                        Channel = kind == ExternalToolKind.YtDlp ? manifestChannel : currentStatus.Channel,
+                        Channel = kind == ExternalToolKind.YtDlp ? origin.Channel : currentStatus.Channel,
                     };
                 }
 
@@ -578,9 +539,7 @@ public sealed class ToolchainManager
                         targetDir,
                         stagingDir,
                         stagedMoves,
-                        stagedProbe.Version,
-                        manifestChannel,
-                        actualPackageSha,
+                        origin with { Version = stagedProbe.Version, PackageSha256 = actualPackageSha },
                         ct).ConfigureAwait(false);
                     return await ProbeBinaryAsync(kind, Path.Combine(targetDir, primaryName), [ToolVersions.GetVersionFlag(kind)], ct).ConfigureAwait(false);
                 }
@@ -596,9 +555,7 @@ public sealed class ToolchainManager
                 targetDir,
                 stagingDir,
                 stagedMoves,
-                stagedProbe.Version,
-                manifestChannel,
-                actualPackageSha,
+                origin with { Version = stagedProbe.Version, PackageSha256 = actualPackageSha },
                 ct).ConfigureAwait(false);
             return await ProbeBinaryAsync(kind, Path.Combine(targetDir, primaryName), [ToolVersions.GetVersionFlag(kind)], ct).ConfigureAwait(false);
         }
@@ -633,9 +590,7 @@ public sealed class ToolchainManager
         string targetDir,
         string stagingDir,
         IReadOnlyList<(string SourcePath, string DestPath)> stagedMoves,
-        string? installedVersion,
-        string manifestChannel,
-        string packageSha256,
+        ToolInstallManifest installed,
         CancellationToken ct)
     {
         string journalPath = Path.Combine(_paths.TempDir, ".install-journal.json");
@@ -656,12 +611,7 @@ public sealed class ToolchainManager
 
         if (kind != ExternalToolKind.PotProvider)
         {
-            ToolInstallManifest.Write(
-                targetDir,
-                installedVersion,
-                kind == ExternalToolKind.YtDlp ? manifestChannel : "stable",
-                packageSha256,
-                DateTimeOffset.UtcNow);
+            (installed with { InstalledAtUtc = DateTimeOffset.UtcNow }).Write(targetDir);
         }
 
         DeleteFileQuietly(journalPath);
@@ -792,7 +742,7 @@ public sealed class ToolchainManager
     {
         if (!File.Exists(GetDenoPath()))
         {
-            await DownloadAndApplyToolUpdateAsync(ExternalToolKind.Deno, YtDlpChannelKind.Sabr, explicitDownloadUrl: null, explicitExpectedSha256: null, ct).ConfigureAwait(false);
+            await DownloadAndApplyToolUpdateAsync(ExternalToolKind.Deno, ct: ct).ConfigureAwait(false);
         }
 
         DenoValidationResult deno = await ValidateDenoForPotAsync(ct).ConfigureAwait(false);
@@ -820,13 +770,11 @@ public sealed class ToolchainManager
             ?? PotBundleManager.TryReadPackageVersion(Path.Combine(AppPaths.StripExtendedLengthPrefix(GetPotServerDir()), "package.json"));
 
         return await DownloadAndApplyPotUpdateAsync(
-            explicitDownloadUrl: null,
             ct,
             targetVersionTag: currentVer).ConfigureAwait(false);
     }
 
     private async Task<ToolStatusRecord> DownloadAndApplyPotUpdateAsync(
-        string? explicitDownloadUrl,
         CancellationToken ct,
         string? targetVersionTag = null)
     {
@@ -856,17 +804,13 @@ public sealed class ToolchainManager
         if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(rawTag) || string.IsNullOrWhiteSpace(pluginUrl))
         {
             ToolReleaseCheckResult check = await CheckToolUpdateAsync(ExternalToolKind.PotProvider, YtDlpChannelKind.Sabr, forceRefresh: true, ct).ConfigureAwait(false);
-            pluginUrl = !string.IsNullOrWhiteSpace(explicitDownloadUrl) ? explicitDownloadUrl : check.DownloadUrl;
+            pluginUrl = check.DownloadUrl;
             version = check.LatestVersion;
 
             ReleaseCacheStore cache = _releaseCache.Load();
             cache.Entries.TryGetValue("pot_provider:stable", out CachedReleaseEntry? cachedEntry);
             rawTag = cachedEntry?.RawTag ?? version;
             expectedPluginSha = check.ExpectedSha256 ?? cachedEntry?.ExpectedSha256;
-        }
-        else if (!string.IsNullOrWhiteSpace(explicitDownloadUrl))
-        {
-            pluginUrl = explicitDownloadUrl;
         }
 
         if (string.IsNullOrWhiteSpace(pluginUrl) || string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(rawTag))

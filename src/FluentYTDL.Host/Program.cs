@@ -396,7 +396,7 @@ internal static class Program
                 .ConfigureAwait(false);
 
             ToolStatusRecord updated = await toolchain
-                .DownloadAndApplyToolUpdateAsync(ExternalToolKind.PotProvider, YtDlpChannelKind.Sabr, null)
+                .DownloadAndApplyToolUpdateAsync(ExternalToolKind.PotProvider)
                 .ConfigureAwait(false);
 
             bool started = await pot.EnsureStartedAsync().ConfigureAwait(false);

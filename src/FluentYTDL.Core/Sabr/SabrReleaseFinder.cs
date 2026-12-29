@@ -44,15 +44,7 @@ internal sealed class SabrReleaseFinder(
                 DateTimeOffset now = DateTimeOffset.UtcNow;
                 cache.Entries[cacheKey] = prev with { CheckedAtUtc = now };
                 releaseCache.Save(cache);
-                return new ToolReleaseLookup(
-                    prev.LatestTag,
-                    prev.AssetDownloadUrl,
-                    prev.HtmlUrl,
-                    prev.ExpectedSha256,
-                    RateLimited: false,
-                    RateLimitResetSeconds: null,
-                    FromCache: true,
-                    now);
+                return prev.ToLookup(now);
             }
 
             if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
@@ -158,14 +150,16 @@ internal sealed class SabrReleaseFinder(
 
             string? etag = resp.Headers.ETag?.ToString();
             DateTimeOffset checkedAt = DateTimeOffset.UtcNow;
-            cache.Entries[cacheKey] = new CachedReleaseEntry(
+            var found = new CachedReleaseEntry(
                 chosen.Version,
                 chosen.DownloadUrl,
                 chosen.HtmlUrl,
                 etag,
                 checkedAt,
                 chosen.RawTag,
-                expectedSha);
+                expectedSha,
+                chosen.BuildTimeUtc == DateTimeOffset.MinValue ? null : chosen.BuildTimeUtc);
+            cache.Entries[cacheKey] = found;
             releaseCache.Save(cache);
 
             observability?.Log(
@@ -173,15 +167,7 @@ internal sealed class SabrReleaseFinder(
                 "toolchain.check",
                 $"SABR release selected: tag={chosen.RawTag ?? "none"}, ver={chosen.Version ?? "none"}, sha={expectedSha?[..12] ?? "none"}");
 
-            return new ToolReleaseLookup(
-                chosen.Version,
-                chosen.DownloadUrl,
-                chosen.HtmlUrl,
-                expectedSha,
-                RateLimited: false,
-                RateLimitResetSeconds: null,
-                FromCache: false,
-                checkedAt);
+            return found.ToLookup(checkedAt, fromCache: false);
         }
         finally
         {

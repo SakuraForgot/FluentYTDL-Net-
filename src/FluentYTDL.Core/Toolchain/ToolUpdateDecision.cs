@@ -1,4 +1,3 @@
-using System.Globalization;
 using FluentYTDL.Contracts.Toolchain;
 
 namespace FluentYTDL.Core.Toolchain;
@@ -16,7 +15,8 @@ internal sealed record InstalledToolState(
 /// <summary>Decides whether the online release should replace the installed one. No disk or network access.</summary>
 internal static class ToolUpdateDecision
 {
-    public const int FfmpegFreshnessWindowDays = 30;
+    /// <summary>FFmpeg is built every day; only a build this much newer is worth 200 MB without being asked for.</summary>
+    public const int FfmpegOptionalDays = 30;
 
     public static ToolReleaseCheckResult Decide(
         ExternalToolKind kind,
@@ -24,232 +24,135 @@ internal static class ToolUpdateDecision
         ToolReleaseLookup release,
         InstalledToolState installed)
     {
-        (string? latestVersion, string? dlUrl, string? htmlUrl, _, bool rateLimited, int? rateLimitResetSeconds, bool fromCache, DateTimeOffset checkedAt) = release;
-        string? currentVer = installed.Version;
-        string? normalizedExpectedSha = ReleaseAssets.NormalizeSha256OrNull(release.ExpectedSha256);
+        var result = new ToolReleaseCheckResult(
+            kind,
+            channelKey,
+            installed.Version,
+            release.LatestVersion,
+            UpdateAvailable: false,
+            release.DownloadUrl,
+            release.HtmlUrl,
+            RateLimited: false,
+            RateLimitResetSeconds: null,
+            release.FromCache,
+            release.CheckedAtUtc,
+            LatestIncompatible: false,
+            StatusCode: installed.PotStatusCode,
+            ReleaseAssets.NormalizeSha256OrNull(release.ExpectedSha256),
+            ToolUpdateVerdict.Unknown,
+            release.ReleaseTag,
+            release.PublishedAtUtc);
 
-        if (rateLimited)
+        if (release.RateLimited)
         {
-            return new ToolReleaseCheckResult(
-                kind,
-                channelKey,
-                currentVer,
-                latestVersion,
-                UpdateAvailable: false,
-                DownloadUrl: null,
-                htmlUrl,
-                RateLimited: true,
-                rateLimitResetSeconds,
-                fromCache,
-                checkedAt,
-                LatestIncompatible: false,
-                StatusCode: "toolchain_rate_limited",
-                ExpectedSha256: normalizedExpectedSha);
+            return result with
+            {
+                DownloadUrl = null,
+                RateLimited = true,
+                RateLimitResetSeconds = release.RateLimitResetSeconds,
+                StatusCode = "toolchain_rate_limited",
+            };
         }
 
-        if (kind == ExternalToolKind.Deno && !string.IsNullOrWhiteSpace(latestVersion) && !PotBundleManager.IsDenoVersionInPotRange(latestVersion))
+        if (kind == ExternalToolKind.Deno
+            && !string.IsNullOrWhiteSpace(release.LatestVersion)
+            && !PotBundleManager.IsDenoVersionInPotRange(release.LatestVersion))
         {
-            return new ToolReleaseCheckResult(
-                kind,
-                channelKey,
-                currentVer,
-                latestVersion,
-                UpdateAvailable: false,
-                DownloadUrl: null,
-                htmlUrl,
-                RateLimited: false,
-                RateLimitResetSeconds: null,
-                fromCache,
-                checkedAt,
-                LatestIncompatible: true,
-                StatusCode: "deno_release_incompatible",
-                ExpectedSha256: null);
+            return result with { DownloadUrl = null, LatestIncompatible = true, StatusCode = "deno_release_incompatible", ExpectedSha256 = null };
         }
-
-        string? statusCode = installed.PotStatusCode;
 
         if (installed.PendingApply)
         {
-            return new ToolReleaseCheckResult(
-                kind,
-                channelKey,
-                currentVer,
-                latestVersion,
-                UpdateAvailable: false,
-                DownloadUrl: null,
-                htmlUrl,
-                RateLimited: false,
-                RateLimitResetSeconds: null,
-                fromCache,
-                checkedAt,
-                LatestIncompatible: false,
-                StatusCode: "tool_pending_apply",
-                ExpectedSha256: normalizedExpectedSha);
+            return result with { DownloadUrl = null, StatusCode = "tool_pending_apply" };
         }
 
-        ToolInstallManifest? manifest = installed.Manifest;
-
-        if (kind == ExternalToolKind.Ffmpeg && !string.IsNullOrWhiteSpace(currentVer))
+        if (string.IsNullOrWhiteSpace(installed.Version))
         {
-            if (!installed.FfprobeHealthy)
-            {
-                return new ToolReleaseCheckResult(
-                    kind,
-                    channelKey,
-                    currentVer,
-                    latestVersion,
-                    UpdateAvailable: !string.IsNullOrWhiteSpace(dlUrl),
-                    dlUrl,
-                    htmlUrl,
-                    RateLimited: false,
-                    RateLimitResetSeconds: null,
-                    fromCache,
-                    checkedAt,
-                    LatestIncompatible: false,
-                    StatusCode: "ffmpeg_ffprobe_missing",
-                    ExpectedSha256: normalizedExpectedSha);
-            }
-
-            if (!ToolVersions.TryParseYtDlpFfmpegBuildDate(currentVer, out DateOnly installedBuildDate))
-            {
-                return new ToolReleaseCheckResult(
-                    kind,
-                    channelKey,
-                    currentVer,
-                    latestVersion,
-                    UpdateAvailable: false,
-                    DownloadUrl: null,
-                    htmlUrl,
-                    RateLimited: false,
-                    RateLimitResetSeconds: null,
-                    fromCache,
-                    checkedAt,
-                    LatestIncompatible: false,
-                    StatusCode: "ffmpeg_third_party_build",
-                    ExpectedSha256: normalizedExpectedSha);
-            }
-
-            if (!string.IsNullOrWhiteSpace(normalizedExpectedSha)
-                && !string.IsNullOrWhiteSpace(manifest?.PackageSha256)
-                && string.Equals(manifest.Version, currentVer, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(manifest.PackageSha256, normalizedExpectedSha, StringComparison.OrdinalIgnoreCase))
-            {
-                return new ToolReleaseCheckResult(
-                    kind,
-                    channelKey,
-                    currentVer,
-                    latestVersion,
-                    UpdateAvailable: false,
-                    dlUrl,
-                    htmlUrl,
-                    RateLimited: false,
-                    RateLimitResetSeconds: null,
-                    fromCache,
-                    checkedAt,
-                    LatestIncompatible: false,
-                    StatusCode: null,
-                    ExpectedSha256: normalizedExpectedSha);
-            }
-
-            if (!string.IsNullOrWhiteSpace(latestVersion)
-                && DateOnly.TryParseExact(latestVersion.Trim(), "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly remoteBuildDate))
-            {
-                if (remoteBuildDate <= installedBuildDate)
-                {
-                    return new ToolReleaseCheckResult(
-                        kind,
-                        channelKey,
-                        currentVer,
-                        latestVersion,
-                        UpdateAvailable: false,
-                        dlUrl,
-                        htmlUrl,
-                        RateLimited: false,
-                        RateLimitResetSeconds: null,
-                        fromCache,
-                        checkedAt,
-                        LatestIncompatible: false,
-                        StatusCode: null,
-                        ExpectedSha256: normalizedExpectedSha);
-                }
-
-                int ageDays = remoteBuildDate.DayNumber - installedBuildDate.DayNumber;
-                if (ageDays < FfmpegFreshnessWindowDays)
-                {
-                    return new ToolReleaseCheckResult(
-                        kind,
-                        channelKey,
-                        currentVer,
-                        latestVersion,
-                        UpdateAvailable: false,
-                        dlUrl,
-                        htmlUrl,
-                        RateLimited: false,
-                        RateLimitResetSeconds: null,
-                        fromCache,
-                        checkedAt,
-                        LatestIncompatible: false,
-                        StatusCode: "ffmpeg_fresh_within_window",
-                        ExpectedSha256: normalizedExpectedSha);
-                }
-            }
+            return WithVerdict(result, ToolUpdateVerdict.Update);
         }
 
-        if (kind == ExternalToolKind.YtDlp && string.Equals(channelKey, "sabr", StringComparison.OrdinalIgnoreCase))
+        if (kind == ExternalToolKind.Ffmpeg)
         {
-            string? sabrInstalledChannel = manifest?.Channel;
-            bool sabrChannelChanged = !string.IsNullOrWhiteSpace(sabrInstalledChannel)
-                && !string.Equals(sabrInstalledChannel, channelKey, StringComparison.OrdinalIgnoreCase);
-
-            if (!string.IsNullOrWhiteSpace(normalizedExpectedSha))
-            {
-                bool shaMatches = !string.IsNullOrWhiteSpace(installed.ExeSha256)
-                    && string.Equals(installed.ExeSha256, normalizedExpectedSha, StringComparison.OrdinalIgnoreCase);
-                bool sabrUpdateAvailable = (!shaMatches || sabrChannelChanged) && !string.IsNullOrWhiteSpace(dlUrl);
-                string? displayLatest = shaMatches && !string.IsNullOrWhiteSpace(currentVer)
-                    ? currentVer
-                    : latestVersion;
-
-                return new ToolReleaseCheckResult(
-                    kind,
-                    channelKey,
-                    currentVer,
-                    displayLatest,
-                    sabrUpdateAvailable,
-                    dlUrl,
-                    htmlUrl,
-                    RateLimited: false,
-                    RateLimitResetSeconds: null,
-                    fromCache,
-                    checkedAt,
-                    LatestIncompatible: false,
-                    StatusCode: statusCode,
-                    ExpectedSha256: normalizedExpectedSha);
-            }
+            return DecideFfmpeg(result, installed);
         }
 
-        string? installedChannel = kind == ExternalToolKind.YtDlp ? manifest?.Channel : null;
-        bool channelChanged = kind == ExternalToolKind.YtDlp
-            && !string.IsNullOrWhiteSpace(installedChannel)
-            && !string.Equals(installedChannel, channelKey, StringComparison.OrdinalIgnoreCase);
-
-        bool updateAvailable = (ToolVersions.IsToolUpdateAvailable(kind, currentVer, latestVersion) || channelChanged)
-            && !string.IsNullOrWhiteSpace(dlUrl);
-
-        return new ToolReleaseCheckResult(
-            kind,
-            channelKey,
-            currentVer,
-            latestVersion,
-            updateAvailable,
-            dlUrl,
-            htmlUrl,
-            RateLimited: false,
-            RateLimitResetSeconds: null,
-            fromCache,
-            checkedAt,
-            LatestIncompatible: false,
-            StatusCode: statusCode,
-            ExpectedSha256: normalizedExpectedSha);
+        VersionOrder order = OrderOf(result, installed);
+        // The program and the release of a SABR build can name different days for the same file.
+        return WithVerdict(order == VersionOrder.Same ? result with { LatestVersion = installed.Version } : result, ToVerdict(order));
     }
+
+    private static ToolReleaseCheckResult DecideFfmpeg(ToolReleaseCheckResult result, InstalledToolState installed)
+    {
+        if (!installed.FfprobeHealthy)
+        {
+            return WithVerdict(result with { StatusCode = "ffmpeg_ffprobe_missing" }, ToolUpdateVerdict.Update);
+        }
+
+        if (FfmpegBuildVersion.TryParse(installed.Version) is not { } have)
+        {
+            return result with { DownloadUrl = null, StatusCode = "ffmpeg_third_party_build" };
+        }
+
+        // Others build FFmpeg with the same numbering, so only the record of the installation tells whose build it is.
+        result = result with { StatusCode = installed.Manifest?.Source is null ? "ffmpeg_source_unconfirmed" : null };
+        ToolUpdateVerdict verdict = ToVerdict(OrderOf(result, installed));
+        bool recent = FfmpegBuildVersion.TryParse(result.LatestVersion) is { } offered && have.DaysUntil(offered) < FfmpegOptionalDays;
+        return WithVerdict(result, verdict == ToolUpdateVerdict.Update && recent ? ToolUpdateVerdict.OptionalUpdate : verdict);
+    }
+
+    private static VersionOrder OrderOf(ToolReleaseCheckResult result, InstalledToolState installed)
+    {
+        ToolInstallManifest? manifest = installed.Manifest;
+        // The record only counts for the file it was written for.
+        bool recorded = manifest is not null && string.Equals(manifest.Version, installed.Version, StringComparison.OrdinalIgnoreCase);
+        DateTimeOffset? installedPublished = recorded ? manifest!.PublishedAtUtc : null;
+
+        if (result.Kind == ExternalToolKind.YtDlp)
+        {
+            // Every core has its own folder; another build in it is one the user put there.
+            if (!string.IsNullOrWhiteSpace(manifest?.Channel) && !string.Equals(manifest.Channel, result.Channel, StringComparison.OrdinalIgnoreCase))
+            {
+                return VersionOrder.Newer;
+            }
+
+            // The day in the number of a SABR build is no use: there can be several, and an older source can be built later.
+            if (string.Equals(result.Channel, "sabr", StringComparison.OrdinalIgnoreCase) && result.ExpectedSha256 is not null)
+            {
+                return string.Equals(installed.ExeSha256, result.ExpectedSha256, StringComparison.OrdinalIgnoreCase)
+                    ? VersionOrder.Same
+                    : ByPublishing(installedPublished, result.LatestPublishedAtUtc) ?? VersionOrder.Newer;
+            }
+        }
+
+        if (recorded && result.ExpectedSha256 is not null
+            && string.Equals(manifest!.PackageSha256, result.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            return VersionOrder.Same;
+        }
+
+        VersionOrder order = ToolVersions.Compare(result.Kind, installed.Version, result.LatestVersion);
+        return order == VersionOrder.Unknown
+            ? ByPublishing(installedPublished, result.LatestPublishedAtUtc) ?? VersionOrder.Unknown
+            : order;
+    }
+
+    private static VersionOrder? ByPublishing(DateTimeOffset? installed, DateTimeOffset? latest) =>
+        installed is null || latest is null ? null
+        : latest > installed ? VersionOrder.Newer
+        : latest < installed ? VersionOrder.Older
+        : VersionOrder.Same;
+
+    private static ToolUpdateVerdict ToVerdict(VersionOrder order) => order switch
+    {
+        VersionOrder.Newer => ToolUpdateVerdict.Update,
+        VersionOrder.Unknown => ToolUpdateVerdict.Unknown,
+        _ => ToolUpdateVerdict.UpToDate,
+    };
+
+    private static ToolReleaseCheckResult WithVerdict(ToolReleaseCheckResult result, ToolUpdateVerdict verdict) => result with
+    {
+        // Nothing to download is no update, whatever the numbers say.
+        Verdict = string.IsNullOrWhiteSpace(result.DownloadUrl) && verdict != ToolUpdateVerdict.UpToDate ? ToolUpdateVerdict.Unknown : verdict,
+        UpdateAvailable = verdict == ToolUpdateVerdict.Update && !string.IsNullOrWhiteSpace(result.DownloadUrl),
+    };
 }

@@ -1105,6 +1105,12 @@ const enUS = {
     RestrictedQualityAction: { shelve: 'Put aside, do not download', download: 'Download the best available' },
     OptionalMetadataKind: { description: 'Description', keywords: 'Tags and categories', source_link: 'Video link' },
     RouteIdentityKind: { guest: 'Without cookies (visitor)', account: 'With cookies (account)' },
+    ToolUpdateVerdict: {
+      unknown: 'Cannot tell',
+      up_to_date: 'Up to date',
+      optional_update: 'Optional update',
+      update: 'Update available',
+    },
     YtDlpChannelKind: { sabr: 'SABR fix', stable: 'Official stable', nightly: 'Official nightly', master: 'Official master' },
     AccountPlatformKind: { youtube: 'YouTube', x: 'X' },
     AccountSignInNextStep: { import_cookies: 'Import cookies', proxy_settings: 'Proxy settings' },
@@ -1675,7 +1681,7 @@ const enUS = {
   toolchainStatus: {
     deno_release_incompatible: 'New release not yet compatible',
     ffmpeg_ffprobe_missing: 'ffprobe executable is missing',
-    ffmpeg_fresh_within_window: 'Build is within 30-day freshness window',
+    ffmpeg_source_unconfirmed: 'Source not confirmed',
     ffmpeg_third_party_build: 'Third-party build; automatic checks disabled',
     pot_healthy: 'Working normally',
     pot_missing: 'Component missing',

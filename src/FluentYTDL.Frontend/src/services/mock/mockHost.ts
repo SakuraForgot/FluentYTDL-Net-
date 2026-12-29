@@ -848,6 +848,9 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
           latestIncompatible: false,
           statusCode: null,
           expectedSha256: null,
+          verdict: latest === current ? 'up_to_date' : 'update',
+          latestReleaseTag: latest,
+          latestPublishedAtUtc: null,
         }
         return res as TRes
       }
@@ -873,6 +876,9 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         latestIncompatible: false,
         statusCode: null,
         expectedSha256: null,
+        verdict: current === meta.latest ? 'up_to_date' : 'update',
+        latestReleaseTag: meta.latest,
+        latestPublishedAtUtc: null,
       }
       return res as TRes
     }

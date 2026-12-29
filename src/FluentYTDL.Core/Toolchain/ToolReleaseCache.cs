@@ -12,7 +12,21 @@ internal sealed record CachedReleaseEntry(
     string? ETag,
     DateTimeOffset CheckedAtUtc,
     string? RawTag = null,
-    string? ExpectedSha256 = null);
+    string? ExpectedSha256 = null,
+    DateTimeOffset? PublishedAtUtc = null)
+{
+    public ToolReleaseLookup ToLookup(DateTimeOffset checkedAtUtc, bool fromCache = true) => new(
+        LatestTag,
+        AssetDownloadUrl,
+        HtmlUrl,
+        ExpectedSha256,
+        RateLimited: false,
+        RateLimitResetSeconds: null,
+        fromCache,
+        checkedAtUtc,
+        RawTag,
+        PublishedAtUtc);
+}
 
 internal sealed record ReleaseCacheStore(
     [property: JsonPropertyName("entries")] Dictionary<string, CachedReleaseEntry> Entries);

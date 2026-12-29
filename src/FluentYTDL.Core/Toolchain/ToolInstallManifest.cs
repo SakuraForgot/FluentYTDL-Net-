@@ -3,12 +3,16 @@ using System.Text.Json;
 
 namespace FluentYTDL.Core.Toolchain;
 
-/// <summary>What is installed in a tool's folder: version, channel and package hash, kept in <c>manifest.json</c>.</summary>
+/// <summary>What is installed in a tool's folder and which release it came from, kept in <c>manifest.json</c>.</summary>
+/// <param name="Source">The GitHub repository it was downloaded from; null for a file the user chose and for older records.</param>
 internal sealed record ToolInstallManifest(
     string? Version,
     string? Channel,
     string? PackageSha256,
-    DateTimeOffset? InstalledAtUtc)
+    DateTimeOffset? InstalledAtUtc,
+    string? Source = null,
+    string? ReleaseTag = null,
+    DateTimeOffset? PublishedAtUtc = null)
 {
     public static ToolInstallManifest? TryRead(string? toolDir)
     {
@@ -27,26 +31,21 @@ internal sealed record ToolInstallManifest(
         {
             using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(manifestPath));
             JsonElement root = doc.RootElement;
-            string? version = root.TryGetProperty("version", out JsonElement vEl) && vEl.ValueKind == JsonValueKind.String
-                ? vEl.GetString()?.Trim()
-                : null;
-            string? channel = root.TryGetProperty("channel", out JsonElement cEl) && cEl.ValueKind == JsonValueKind.String
-                ? cEl.GetString()?.Trim().ToLowerInvariant()
-                : null;
-            string? packageSha256 = root.TryGetProperty("packageSha256", out JsonElement sEl) && sEl.ValueKind == JsonValueKind.String
-                ? ReleaseAssets.NormalizeSha256OrNull(sEl.GetString())
-                : null;
-            DateTimeOffset? installedAtUtc = root.TryGetProperty("installedAtUtc", out JsonElement dEl)
-                && dEl.ValueKind == JsonValueKind.String
-                && DateTimeOffset.TryParse(dEl.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset parsedAt)
-                ? parsedAt
-                : null;
-
             return new ToolInstallManifest(
-                string.IsNullOrWhiteSpace(version) ? null : version,
-                string.IsNullOrWhiteSpace(channel) ? null : channel,
-                packageSha256,
-                installedAtUtc);
+                Text("version"),
+                Text("channel")?.ToLowerInvariant(),
+                ReleaseAssets.NormalizeSha256OrNull(Text("packageSha256")),
+                Time("installedAtUtc"),
+                Text("source"),
+                Text("releaseTag"),
+                Time("publishedAtUtc"));
+
+            string? Text(string name) => ReleaseAssets.ReadString(root, name)?.Trim() is { Length: > 0 } text ? text : null;
+
+            DateTimeOffset? Time(string name) =>
+                DateTimeOffset.TryParse(Text(name), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset time)
+                    ? time
+                    : null;
         }
         catch
         {
@@ -54,37 +53,34 @@ internal sealed record ToolInstallManifest(
         }
     }
 
-    public static void Write(
-        string toolDir,
-        string? version,
-        string channelKey,
-        string? packageSha256 = null,
-        DateTimeOffset? installedAtUtc = null)
+    public void Write(string toolDir)
     {
         try
         {
             Directory.CreateDirectory(toolDir);
-            string manifestPath = Path.Combine(toolDir, "manifest.json");
             using var ms = new MemoryStream();
             using (var writer = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
             {
                 writer.WriteStartObject();
-                if (!string.IsNullOrWhiteSpace(version))
-                {
-                    writer.WriteString("version", version);
-                }
-                writer.WriteString("channel", channelKey);
-                if (!string.IsNullOrWhiteSpace(packageSha256))
-                {
-                    writer.WriteString("packageSha256", packageSha256.ToLowerInvariant());
-                }
-                if (installedAtUtc is { } ts)
-                {
-                    writer.WriteString("installedAtUtc", ts.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
-                }
+                Text("version", Version);
+                Text("channel", Channel);
+                Text("packageSha256", PackageSha256?.ToLowerInvariant());
+                Text("installedAtUtc", InstalledAtUtc?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+                Text("source", Source);
+                Text("releaseTag", ReleaseTag);
+                Text("publishedAtUtc", PublishedAtUtc?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
                 writer.WriteEndObject();
+
+                void Text(string name, string? value)
+                {
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        writer.WriteString(name, value);
+                    }
+                }
             }
-            File.WriteAllBytes(manifestPath, ms.ToArray());
+
+            File.WriteAllBytes(Path.Combine(toolDir, "manifest.json"), ms.ToArray());
         }
         catch
         {

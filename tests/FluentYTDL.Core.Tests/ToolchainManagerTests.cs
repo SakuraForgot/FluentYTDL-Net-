@@ -16,7 +16,7 @@ namespace FluentYTDL.Core.Tests;
 public sealed class ToolchainManagerTests
 {
     [Theory]
-    [InlineData(ExternalToolKind.AtomicParsley, "AtomicParsley version: 20240608.083822.0 1ed9031faaea5c75f88b2135d04b29ef24766788 (utf16)", "20240608.083822")]
+    [InlineData(ExternalToolKind.AtomicParsley, "AtomicParsley version: 20240608.083822.0 1ed9031faaea5c75f88b2135d04b29ef24766788 (utf16)", "20240608.083822.1ed9031")]
     [InlineData(ExternalToolKind.Deno, "deno 2.9.7 (stable, release, x86_64-pc-windows-msvc)", "2.9.7")]
     [InlineData(ExternalToolKind.Ffmpeg, "ffmpeg version N-125100-g10e9f273ee-20260618 Copyright (c) 2000-2026", "N-125100-g10e9f273ee-20260618")]
     [InlineData(ExternalToolKind.Ffprobe, "ffprobe version 7.1-essentials_build-www.gyan.dev Copyright (c) 2007-2024", "7.1-essentials_build-www.gyan.dev")]
@@ -27,26 +27,6 @@ public sealed class ToolchainManagerTests
     {
         string? parsed = ToolVersions.ParseVersionLine(kind, firstLine);
         Assert.Equal(expectedVersion, parsed);
-    }
-
-    [Theory]
-    [InlineData(ExternalToolKind.AtomicParsley, "20240608.083822", "20240608.083822", false)]
-    [InlineData(ExternalToolKind.AtomicParsley, "20240608.083822.0", "20240608.083822", false)]
-    [InlineData(ExternalToolKind.AtomicParsley, "20240608.083822", "20250101.000000", true)]
-    [InlineData(ExternalToolKind.AtomicParsley, null, "20240608.083822", true)]
-    [InlineData(ExternalToolKind.Deno, "2.9.7", "2.9.7", false)]
-    [InlineData(ExternalToolKind.Deno, "2.10.0", "2.9.7", false)]
-    [InlineData(ExternalToolKind.Deno, "2.9.7", "2.10.0", true)]
-    [InlineData(ExternalToolKind.Ffmpeg, "N-125100-g10e9f273ee-20260618", "20260618", false)]
-    [InlineData(ExternalToolKind.Ffmpeg, "N-125100-g10e9f273ee-20260618", "20260701", true)]
-    public void IsToolUpdateAvailable_ComparesCompanionVersionsWithoutFalseLoops(
-        ExternalToolKind kind,
-        string? current,
-        string? latest,
-        bool expectedAvailable)
-    {
-        bool actual = ToolVersions.IsToolUpdateAvailable(kind, current, latest);
-        Assert.Equal(expectedAvailable, actual);
     }
 
     [Fact]
@@ -93,7 +73,7 @@ public sealed class ToolchainManagerTests
         Assert.Equal("https://api.github.com/repos/wez/atomicparsley/releases/latest", requestedUri?.ToString());
         Assert.Equal(ExternalToolKind.AtomicParsley, res.Kind);
         Assert.Equal("stable", res.Channel);
-        Assert.Equal("20240608.083822", res.LatestVersion);
+        Assert.Equal("20240608.083822.1ed9031", res.LatestVersion);
         Assert.Equal("https://example.invalid/AtomicParsleyWindows.zip", res.DownloadUrl);
         Assert.True(res.UpdateAvailable);
         Assert.False(res.RateLimited);
@@ -106,7 +86,7 @@ public sealed class ToolchainManagerTests
         using var handler = new StubHttpMessageHandler(_ =>
         {
             const string payload = """
-                {
+                [{
                   "tag_name": "autobuild-2026-06-18-17-15",
                   "name": "Latest Auto-Build (2026-06-18 17:15)",
                   "html_url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/tag/autobuild-2026-06-18-17-15",
@@ -120,7 +100,7 @@ public sealed class ToolchainManagerTests
                       "browser_download_url": "https://example.invalid/ffmpeg-master-latest-win64-gpl.zip"
                     }
                   ]
-                }
+                }]
                 """;
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -475,7 +455,7 @@ public sealed class ToolchainManagerTests
         const string remoteZipDigest = "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd";
 
         using var handler = new StubHttpMessageHandler(_ => JsonResponse($$"""
-            {
+            [{
               "tag_name": "latest",
               "name": "Latest Auto-Build (2026-11-16 12:00)",
               "html_url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/tag/latest",
@@ -486,7 +466,7 @@ public sealed class ToolchainManagerTests
                   "browser_download_url": "https://example.invalid/ffmpeg-master-latest-win64-gpl.zip"
                 }
               ]
-            }
+            }]
             """));
         using var http = new HttpClient(handler);
 
@@ -516,18 +496,18 @@ public sealed class ToolchainManagerTests
         await File.WriteAllBytesAsync(ffprobeExe, "MZ-ffprobe"u8.ToArray());
         ToolReleaseCheckResult staleCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);
         Assert.True(staleCheck.UpdateAvailable);
-        Assert.Null(staleCheck.StatusCode);
+        Assert.Equal("ffmpeg_source_unconfirmed", staleCheck.StatusCode);
 
-        // 3. Within 30-day window (20261101 vs 20261116 = 15 days) -> ffmpeg_fresh_within_window, no update prompt.
+        // 3. Within 30-day window (20261101 vs 20261116 = 15 days) -> optional, no update prompt.
         currentFfLine = "ffmpeg version N-125100-g10e9f273ee-20261101 Copyright (c) 2000-2026";
         ToolReleaseCheckResult freshCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);
         Assert.False(freshCheck.UpdateAvailable);
-        Assert.Equal("ffmpeg_fresh_within_window", freshCheck.StatusCode);
+        Assert.Equal(ToolUpdateVerdict.OptionalUpdate, freshCheck.Verdict);
 
-        // 4. Same build date with matching packageSha256 in manifest -> up to date (null status code).
+        // 4. Same build date with matching packageSha256 in manifest -> up to date.
         await File.WriteAllTextAsync(
             Path.Combine(ffDir, "manifest.json"),
-            $$"""{"version":"N-125100-g10e9f273ee-20261101","channel":"stable","packageSha256":"{{remoteZipDigest}}"}""");
+            $$"""{"version":"N-125100-g10e9f273ee-20261101","channel":"stable","source":"yt-dlp/FFmpeg-Builds","packageSha256":"{{remoteZipDigest}}"}""");
         ToolReleaseCheckResult manifestMatched = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);
         Assert.False(manifestMatched.UpdateAvailable);
         Assert.Null(manifestMatched.StatusCode);
@@ -541,7 +521,6 @@ public sealed class ToolchainManagerTests
         })
         {
             currentFfLine = thirdPartyLine;
-            Assert.False(ToolVersions.IsToolUpdateAvailable(ExternalToolKind.Ffmpeg, ToolVersions.ParseVersionLine(ExternalToolKind.Ffmpeg, thirdPartyLine), "20261116"));
             IReadOnlyList<ToolStatusRecord> tools = await manager.InspectAllToolsAsync();
             Assert.Equal("ffmpeg_third_party_build", tools.Single(t => t.Kind == ExternalToolKind.Ffmpeg).StatusCode);
             ToolReleaseCheckResult thirdCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);

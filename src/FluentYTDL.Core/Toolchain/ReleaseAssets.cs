@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentYTDL.Contracts.Diagnostics;
@@ -61,6 +62,18 @@ internal static partial class ReleaseAssets
 
         return matchedUrl;
     }
+
+    public static string? ReadString(JsonElement element, string property) =>
+        element.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    public static DateTimeOffset? ReadPublishedAt(JsonElement release) =>
+        DateTimeOffset.TryParse(
+            ReadString(release, "published_at"),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out DateTimeOffset publishedAt)
+            ? publishedAt
+            : null;
 
     public static string? FindNamedAssetUrl(JsonElement root, string assetName)
     {

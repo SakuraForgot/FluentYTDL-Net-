@@ -1105,6 +1105,12 @@ const zhCN = {
     RestrictedQualityAction: { shelve: '先搁置，不下载', download: '下载能拿到的最高画质' },
     OptionalMetadataKind: { description: '视频简介', keywords: '标签和分类', source_link: '视频链接' },
     RouteIdentityKind: { guest: '不带 Cookie（访客）', account: '带 Cookie（账号）' },
+    ToolUpdateVerdict: {
+      unknown: '无法判断',
+      up_to_date: '已是最新',
+      optional_update: '可选更新',
+      update: '可以更新',
+    },
     YtDlpChannelKind: { sabr: 'SABR 修复版', stable: '官方稳定版', nightly: '官方每夜版', master: '官方主线版' },
     AccountPlatformKind: { youtube: 'YouTube', x: 'X' },
     AccountSignInNextStep: { import_cookies: '导入 Cookie', proxy_settings: '代理设置' },
@@ -1677,7 +1683,7 @@ const zhCN = {
   toolchainStatus: {
     deno_release_incompatible: '新版本暂不兼容',
     ffmpeg_ffprobe_missing: '缺少 ffprobe 组件',
-    ffmpeg_fresh_within_window: '30 天内已属最新构建',
+    ffmpeg_source_unconfirmed: '来源未确认',
     ffmpeg_third_party_build: '第三方构建，不自动检查更新',
     pot_healthy: '运行正常',
     pot_missing: '未安装组件',

@@ -21,7 +21,9 @@ internal sealed record ToolReleaseLookup(
     bool RateLimited,
     int? RateLimitResetSeconds,
     bool FromCache,
-    DateTimeOffset CheckedAtUtc);
+    DateTimeOffset CheckedAtUtc,
+    string? ReleaseTag = null,
+    DateTimeOffset? PublishedAtUtc = null);
 
 /// <summary>
 /// Finds the newest online release of a tool: from the cache for 24 hours, then GitHub, then the mirror.
@@ -44,7 +46,7 @@ internal sealed class ToolReleaseChecker(
     {
         ExternalToolKind.YtDlp => ResolveYtDlpTarget(channel, sabrPolicy),
         ExternalToolKind.Deno => new("denoland", "deno", "stable", "deno:stable"),
-        ExternalToolKind.Ffmpeg => new("yt-dlp", "FFmpeg-Builds", "stable", "ffmpeg:stable"),
+        ExternalToolKind.Ffmpeg => new("yt-dlp", "FFmpeg-Builds", "stable", "ffmpeg:builds"),
         ExternalToolKind.AtomicParsley => new("wez", "atomicparsley", "stable", "atomic_parsley:stable"),
         ExternalToolKind.PotProvider => new("Brainicism", "bgutil-ytdlp-pot-provider", "stable", "pot_provider:stable"),
         _ => throw new NotSupportedException($"Online release check is not supported for tool '{kind}'."),
@@ -65,15 +67,7 @@ internal sealed class ToolReleaseChecker(
             && cache.Entries.TryGetValue(cacheKey, out CachedReleaseEntry? cached)
             && cached.CheckedAtUtc > DateTimeOffset.UtcNow.AddHours(-24))
         {
-            return new ToolReleaseLookup(
-                cached.LatestTag,
-                cached.AssetDownloadUrl,
-                cached.HtmlUrl,
-                cached.ExpectedSha256,
-                RateLimited: false,
-                RateLimitResetSeconds: null,
-                FromCache: true,
-                cached.CheckedAtUtc);
+            return cached.ToLookup(cached.CheckedAtUtc);
         }
 
         bool isSabrChannel = kind == ExternalToolKind.YtDlp
@@ -86,7 +80,7 @@ internal sealed class ToolReleaseChecker(
             return await sabrReleases.LookUpAsync(owner, repo, cacheKey, cache, ct).ConfigureAwait(false);
         }
 
-        string apiUrl = $"{GitHubApiBaseUrl}/repos/{owner}/{repo}/releases/latest";
+        string apiUrl = $"{GitHubApiBaseUrl}/repos/{owner}/{repo}/releases{(kind == ExternalToolKind.Ffmpeg ? FfmpegReleases.ListQuery : "/latest")}";
         cache.Entries.TryGetValue(cacheKey, out CachedReleaseEntry? prev);
 
         observability?.Log(TraceLogLevel.Info, "toolchain.check", $"Checking {kind} release at {apiUrl}");
@@ -112,15 +106,7 @@ internal sealed class ToolReleaseChecker(
                     DateTimeOffset now = DateTimeOffset.UtcNow;
                     cache.Entries[cacheKey] = prev with { CheckedAtUtc = now };
                     releaseCache.Save(cache);
-                    return new ToolReleaseLookup(
-                        prev.LatestTag,
-                        prev.AssetDownloadUrl,
-                        prev.HtmlUrl,
-                        prev.ExpectedSha256,
-                        RateLimited: false,
-                        RateLimitResetSeconds: null,
-                        FromCache: true,
-                        now);
+                    return prev.ToLookup(now);
                 }
 
                 if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
@@ -139,7 +125,7 @@ internal sealed class ToolReleaseChecker(
                         await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false),
                         cancellationToken: ct).ConfigureAwait(false);
 
-                    JsonElement root = doc.RootElement;
+                    JsonElement root = kind == ExternalToolKind.Ffmpeg ? FfmpegReleases.PickNewest(doc.RootElement) : doc.RootElement;
                     string? rawTag = root.TryGetProperty("tag_name", out JsonElement tagEl) ? tagEl.GetString() : null;
                     string? releaseName = root.TryGetProperty("name", out JsonElement nameEl) ? nameEl.GetString() : null;
                     string? htmlUrl = root.TryGetProperty("html_url", out JsonElement htmlEl) ? htmlEl.GetString() : null;
@@ -154,8 +140,8 @@ internal sealed class ToolReleaseChecker(
                     }
                     else
                     {
-                        latestVersion = ToolVersions.NormalizeRemoteVersion(kind, rawTag, releaseName);
                         dlUrl = ReleaseAssets.FindMatchingAssetUrl(kind, root, out expectedSha, out string? checksumAssetUrl, out string? matchedAssetName);
+                        latestVersion = ToolVersions.NormalizeRemoteVersion(kind, rawTag, releaseName, matchedAssetName);
                         if (string.IsNullOrWhiteSpace(expectedSha) && !string.IsNullOrWhiteSpace(checksumAssetUrl))
                         {
                             expectedSha = await ReleaseAssets.TryFetchAssetSha256FromChecksumFileAsync(http, kind, checksumAssetUrl, matchedAssetName, ct).ConfigureAwait(false);
@@ -164,7 +150,8 @@ internal sealed class ToolReleaseChecker(
 
                     string? etag = resp.Headers.ETag?.ToString();
                     DateTimeOffset checkedAt = DateTimeOffset.UtcNow;
-                    cache.Entries[cacheKey] = new CachedReleaseEntry(latestVersion, dlUrl, htmlUrl, etag, checkedAt, rawTag, expectedSha);
+                    var found = new CachedReleaseEntry(latestVersion, dlUrl, htmlUrl, etag, checkedAt, rawTag, expectedSha, ReleaseAssets.ReadPublishedAt(root));
+                    cache.Entries[cacheKey] = found;
                     releaseCache.Save(cache);
 
                     observability?.Log(
@@ -172,15 +159,7 @@ internal sealed class ToolReleaseChecker(
                         "toolchain.check",
                         $"{kind} remote={latestVersion ?? "none"}, url={!string.IsNullOrWhiteSpace(dlUrl)}, sha={!string.IsNullOrWhiteSpace(expectedSha)}");
 
-                    return new ToolReleaseLookup(
-                        latestVersion,
-                        dlUrl,
-                        htmlUrl,
-                        expectedSha,
-                        RateLimited: false,
-                        RateLimitResetSeconds: null,
-                        FromCache: false,
-                        checkedAt);
+                    return found.ToLookup(checkedAt, fromCache: false);
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -393,27 +372,21 @@ internal sealed class ToolReleaseChecker(
             // Security: Reconstruct official GitHub download URL rather than trusting arbitrary mirror asset URLs.
             string reconstructedDlUrl =
                 $"{GitHubDownloadBaseUrl}/{owner}/{repo}/releases/download/{Uri.EscapeDataString(rawTag)}/{Uri.EscapeDataString(matchedAssetName)}";
-            string? latestVersion = ToolVersions.NormalizeRemoteVersion(kind, rawTag, releaseName);
+            string? latestVersion = ToolVersions.NormalizeRemoteVersion(kind, rawTag, releaseName, matchedAssetName);
 
-            cache.Entries[cacheKey] = new CachedReleaseEntry(
+            var found = new CachedReleaseEntry(
                 latestVersion,
                 reconstructedDlUrl,
                 htmlUrl,
                 ETag: null,
                 CheckedAtUtc: now,
                 RawTag: rawTag,
-                ExpectedSha256: expectedSha);
+                ExpectedSha256: expectedSha,
+                PublishedAtUtc: ReleaseAssets.ReadPublishedAt(root));
+            cache.Entries[cacheKey] = found;
             releaseCache.Save(cache);
 
-            return new ToolReleaseLookup(
-                latestVersion,
-                reconstructedDlUrl,
-                htmlUrl,
-                expectedSha,
-                RateLimited: false,
-                RateLimitResetSeconds: null,
-                FromCache: false,
-                now);
+            return found.ToLookup(now, fromCache: false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

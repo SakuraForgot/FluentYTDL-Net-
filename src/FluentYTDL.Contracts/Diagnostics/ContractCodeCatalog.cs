@@ -414,7 +414,7 @@ public static class ContractCodeCatalog
     public static readonly IReadOnlyList<string> ToolchainStatusCodes = Sorted(
         "deno_release_incompatible",
         "ffmpeg_ffprobe_missing",
-        "ffmpeg_fresh_within_window",
+        "ffmpeg_source_unconfirmed",
         "ffmpeg_third_party_build",
         "pot_healthy",
         "pot_missing",

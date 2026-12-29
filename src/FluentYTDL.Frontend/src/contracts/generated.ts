@@ -127,6 +127,8 @@ export type TaskStreamKind = 'video' | 'audio' | 'muxed' | 'subtitle' | 'cover';
 
 export type ExternalToolKind = 'yt_dlp' | 'ffmpeg' | 'ffprobe' | 'deno' | 'atomic_parsley' | 'pot_provider';
 
+export type ToolUpdateVerdict = 'unknown' | 'up_to_date' | 'optional_update' | 'update';
+
 export type IpcEventEnvelope =
   | {
       readonly kind: 'gatekeeper.state_changed';
@@ -1437,6 +1439,9 @@ export interface ToolReleaseCheckResult {
   readonly latestIncompatible: boolean;
   readonly statusCode: string | null;
   readonly expectedSha256: string | null;
+  readonly verdict: ToolUpdateVerdict;
+  readonly latestReleaseTag: string | null;
+  readonly latestPublishedAtUtc: string | null;
 }
 
 export interface ToolStatusRecord {
@@ -1733,7 +1738,7 @@ export type CookieImportErrorCode = (typeof COOKIE_IMPORT_ERROR_CODES)[number];
 export const TOOLCHAIN_STATUS_CODES = [
   'deno_release_incompatible',
   'ffmpeg_ffprobe_missing',
-  'ffmpeg_fresh_within_window',
+  'ffmpeg_source_unconfirmed',
   'ffmpeg_third_party_build',
   'pot_healthy',
   'pot_missing',

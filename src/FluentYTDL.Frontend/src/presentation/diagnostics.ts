@@ -390,7 +390,7 @@ export function presentCompanionToolDescription(
   if (!tool.compatible) {
     return t('settings.components.companionIncompatible', { version: ver })
   }
-  if (rel?.statusCode === 'ffmpeg_fresh_within_window') {
+  if (rel?.verdict === 'optional_update') {
     return t('settings.components.ffmpegFreshStatus', { version: ver })
   }
   if (rel?.updateAvailable && rel.latestVersion) {
