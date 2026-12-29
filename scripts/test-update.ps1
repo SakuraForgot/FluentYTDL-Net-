@@ -173,3 +173,6 @@ finally {
     Start-Sleep -Milliseconds 500
     Remove-Item -Recurse -Force $testDir -ErrorAction SilentlyContinue
 }
+
+# Only reached when everything went well. taskkill leaves an error code behind when a program had just ended by itself.
+exit 0

@@ -903,17 +903,10 @@ public sealed class DownloadEngine : IAsyncDisposable
                 continue;
             }
 
-            await _gatekeeper.WaitIfPausedAsync(shutdownToken).ConfigureAwait(false);
-            IDisposable? activityLease = _activity is not null
-                ? await _activity.AcquireTopLevelLeaseAsync(shutdownToken).ConfigureAwait(false)
-                : null;
+            IDisposable? activityLease = await WaitForTurnAsync(shutdownToken).ConfigureAwait(false);
             bool spawned = false;
-            bool slotAcquired = false;
             try
             {
-                await _concurrencyLimiter.WaitAsync(shutdownToken).ConfigureAwait(false);
-                slotAcquired = true;
-
                 ActiveTaskExecution? exec = null;
                 QueuedDownloadWork? activeWork = null;
                 lock (_lifecycleLock)
@@ -946,14 +939,42 @@ public sealed class DownloadEngine : IAsyncDisposable
             {
                 if (!spawned)
                 {
-                    if (slotAcquired)
-                    {
-                        _concurrencyLimiter.Release();
-                    }
-
+                    _concurrencyLimiter.Release();
                     activityLease?.Dispose();
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Takes a concurrency slot while downloads are not paused. A pause often begins with the end of the task whose slot
+    /// this one gets, so it is looked at again then. Nothing is held during a pause: components may be updated in it.
+    /// </summary>
+    private async Task<IDisposable?> WaitForTurnAsync(CancellationToken ct)
+    {
+        while (true)
+        {
+            await _gatekeeper.WaitIfPausedAsync(ct).ConfigureAwait(false);
+            IDisposable? activityLease = _activity is not null
+                ? await _activity.AcquireTopLevelLeaseAsync(ct).ConfigureAwait(false)
+                : null;
+            try
+            {
+                await _concurrencyLimiter.WaitAsync(ct).ConfigureAwait(false);
+            }
+            catch
+            {
+                activityLease?.Dispose();
+                throw;
+            }
+
+            if (!_gatekeeper.CurrentStatus.PausedByRateLimit)
+            {
+                return activityLease;
+            }
+
+            _concurrencyLimiter.Release();
+            activityLease?.Dispose();
         }
     }
 

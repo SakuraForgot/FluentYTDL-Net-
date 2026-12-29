@@ -7,6 +7,7 @@ using FluentYTDL.Contracts.Serialization;
 using FluentYTDL.Contracts.Settings;
 using FluentYTDL.Contracts.Tasks;
 using FluentYTDL.Core.Auth;
+using FluentYTDL.Core.Download;
 using FluentYTDL.Core.Media;
 using FluentYTDL.Core.Extraction;
 using FluentYTDL.Core.Planning;
@@ -179,6 +180,10 @@ public sealed class QualityRestrictionTests
         rig.Gate.Resume();
         await WaitAsync(() => rig.Gate.PausedByQuality);
         Assert.Empty(summaries);
+
+        // The next one was already waiting for its turn when the pause began. It must not start either.
+        await Task.Delay(300);
+        Assert.Equal(QualityShelf.PauseAfter, rig.Snapshot().Count);
 
         // Reading a video still works while downloads are held back.
         await rig.ExtractAsync(Video());
