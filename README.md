@@ -39,6 +39,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\get-tools.ps1
 
 # 4. 构建并打包到 out/release/：完整包、更新包（不带组件）和 SHA256SUMS.txt
 powershell -ExecutionPolicy Bypass -File .\scripts\pack-portable.ps1
+
+# 5. 解压打好的完整包并启动一次，确认能用
+powershell -ExecutionPolicy Bypass -File .\scripts\test-package.ps1
 ```
 
 ## 许可证

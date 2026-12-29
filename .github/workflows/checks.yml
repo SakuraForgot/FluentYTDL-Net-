@@ -1,0 +1,71 @@
+# Runs on every push: all checks, and a release package that is built and started once.
+# Nothing is published here. The packages are thrown away with the machine.
+name: Checks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: powershell
+
+jobs:
+  tests:
+    name: Tests
+    # A pull request from a branch of this repository was already checked when it was pushed.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      # SHA-256 repositories need v6.0.3 or newer.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install frontend packages
+        run: npm ci --prefix src/FluentYTDL.Frontend
+      - name: Run all checks
+        run: .\scripts\run-tests.ps1
+      - name: Generated contracts are up to date
+        run: |
+          .\scripts\gen-contracts.ps1
+          git diff --exit-code
+          if ($LASTEXITCODE -ne 0) { throw 'Run scripts\gen-contracts.ps1 and commit the result.' }
+
+  package:
+    name: Package
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install frontend packages
+        run: npm ci --prefix src/FluentYTDL.Frontend
+      - name: Build the packages
+        run: .\scripts\pack-portable.ps1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Start the full package once
+        run: .\scripts\test-package.ps1
