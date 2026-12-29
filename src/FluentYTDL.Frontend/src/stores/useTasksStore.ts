@@ -1,8 +1,6 @@
 import { create } from 'zustand'
 import type {
-  ApplyOnlineYtDlpUpdateRequest,
   BatchParseResult,
-  CheckToolUpdateRequest,
   EffectiveIntent,
   EnqueueSingleRequest,
   ParseInputRequest,
@@ -11,13 +9,12 @@ import type {
   TaskPageResult,
   TaskRecord,
   TaskStatusKind,
-  ToolReleaseCheckResult,
-  ToolStatusRecord,
 } from '../contracts/generated'
 import { invokeCommand, onHostPush } from '../services/hostBridge'
 import { copyLinks } from '../services/ownClipboard'
 import { configFromIntent, configToLayer } from '../domain/mediaConfig'
 import { isOldClipTask, taskGroupOf, taskPrimaryArtifact, type TaskGroup } from '../presentation/tasks'
+import { updateToolAndWait } from './toolUpdates'
 import { useAppStore } from './useAppStore'
 
 export type TaskFilterGroup = 'all' | TaskGroup
@@ -320,21 +317,8 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       case 'update_component': {
         try {
           const channel = (JSON.parse(task.effectiveIntentJson) as EffectiveIntent).ytDlpCore ?? 'stable'
-          const check = await invokeCommand<CheckToolUpdateRequest, ToolReleaseCheckResult>('toolchain.check_ytdlp', {
-            channel,
-            forceRefresh: false,
-            toolKind: 'yt_dlp',
-          })
-          await invokeCommand<ApplyOnlineYtDlpUpdateRequest, ToolStatusRecord>(
-            'toolchain.update_ytdlp_online',
-            {
-              channel,
-              downloadUrl: check.downloadUrl,
-              toolKind: 'yt_dlp',
-              expectedSha256: check.expectedSha256 ?? null,
-            },
-            { timeoutMs: 120_000 },
-          )
+          const result = await updateToolAndWait({ kind: 'yt_dlp', ytDlpCore: channel })
+          if (result?.phase === 'failed' || result?.release?.verdict === 'update') throw new Error('not updated')
           await appStore.refreshTools()
           await get().controlTask(task.id, 'retry')
           return 'retried'

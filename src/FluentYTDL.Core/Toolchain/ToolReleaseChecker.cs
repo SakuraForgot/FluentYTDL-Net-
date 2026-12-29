@@ -104,8 +104,7 @@ internal sealed class ToolReleaseChecker(
                 if (resp.StatusCode == HttpStatusCode.NotModified && prev is not null)
                 {
                     DateTimeOffset now = DateTimeOffset.UtcNow;
-                    cache.Entries[cacheKey] = prev with { CheckedAtUtc = now };
-                    releaseCache.Save(cache);
+                    releaseCache.Put(cacheKey, prev with { CheckedAtUtc = now });
                     return prev.ToLookup(now);
                 }
 
@@ -151,8 +150,7 @@ internal sealed class ToolReleaseChecker(
                     string? etag = resp.Headers.ETag?.ToString();
                     DateTimeOffset checkedAt = DateTimeOffset.UtcNow;
                     var found = new CachedReleaseEntry(latestVersion, dlUrl, htmlUrl, etag, checkedAt, rawTag, expectedSha, ReleaseAssets.ReadPublishedAt(root));
-                    cache.Entries[cacheKey] = found;
-                    releaseCache.Save(cache);
+                    releaseCache.Put(cacheKey, found);
 
                     observability?.Log(
                         TraceLogLevel.Info,
@@ -383,8 +381,7 @@ internal sealed class ToolReleaseChecker(
                 RawTag: rawTag,
                 ExpectedSha256: expectedSha,
                 PublishedAtUtc: ReleaseAssets.ReadPublishedAt(root));
-            cache.Entries[cacheKey] = found;
-            releaseCache.Save(cache);
+            releaseCache.Put(cacheKey, found);
 
             return found.ToLookup(now, fromCache: false);
         }

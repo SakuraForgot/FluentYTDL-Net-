@@ -45,6 +45,10 @@ public static class ContractCodeCatalog
         public const string PotVersionMismatch = "pot_version_mismatch";
         public const string PotYtDlpMissing = "pot_ytdlp_missing";
 
+        public const string ToolCheckFailed = "tool_check_failed";
+        public const string ToolDownloadFailed = "tool_download_failed";
+        public const string ToolInstallFailed = "tool_install_failed";
+
         // Synthesised by the frontend IPC bridge, never by the Host.
         public const string WebViewHostUnavailable = "webview_host_unavailable";
         public const string Timeout = "ipc_timeout";
@@ -73,8 +77,8 @@ public static class ContractCodeCatalog
         /// <summary>Payload: <see cref="Auth.AccountAuthStatus"/> of the platform whose accounts changed.</summary>
         public const string AccountsChanged = "accounts.changed";
 
-        /// <summary>Payload: <see cref="Toolchain.ToolDownloadProgressPayload"/>.</summary>
-        public const string ToolchainProgress = "toolchain.progress";
+        /// <summary>Payload: <see cref="Toolchain.ToolUpdatesSnapshot"/>.</summary>
+        public const string ToolUpdatesChanged = "toolchain.updates_changed";
     }
 
     // ---- Plan diagnostics ---------------------------------------------------------------------
@@ -378,6 +382,9 @@ public static class ContractCodeCatalog
         IpcErrors.RequestCancelled,
         IpcErrors.SettingsBackupInvalid,
         IpcErrors.Timeout,
+        IpcErrors.ToolCheckFailed,
+        IpcErrors.ToolDownloadFailed,
+        IpcErrors.ToolInstallFailed,
         IpcErrors.UnknownCommand,
         IpcErrors.WebViewHostUnavailable);
 
@@ -406,6 +413,9 @@ public static class ContractCodeCatalog
         [IpcErrors.PotYtDlpMissing] = ["message"],
         [IpcErrors.RequestCancelled] = [],
         [IpcErrors.Timeout] = [],
+        [IpcErrors.ToolCheckFailed] = ["message"],
+        [IpcErrors.ToolDownloadFailed] = ["message"],
+        [IpcErrors.ToolInstallFailed] = ["message"],
         [IpcErrors.UnknownCommand] = ["command"],
         [IpcErrors.WebViewHostUnavailable] = [],
     };

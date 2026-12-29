@@ -59,7 +59,7 @@ public static class TypeScriptContractEmitter
         typeof(ToolStatusRecord),
         typeof(ToolReleaseCheckResult),
         typeof(PotDiagnosticStatus),
-        typeof(ToolDownloadProgressPayload),
+        typeof(ToolUpdatesSnapshot),
         typeof(AccountAuthStatus),
         typeof(CookieImportResult),
         typeof(MediaInspectionReport),
@@ -104,8 +104,8 @@ public static class TypeScriptContractEmitter
         typeof(AuthOperationResponse),
         typeof(PickFileSystemRequest),
         typeof(PickFileSystemResponse),
-        typeof(CheckToolUpdateRequest),
-        typeof(ApplyOnlineYtDlpUpdateRequest),
+        typeof(CheckToolUpdatesRequest),
+        typeof(StartToolUpdatesRequest),
         typeof(ImportLocalToolRequest),
         typeof(InspectMediaFileRequest),
         typeof(ExportMediaReportRequest),
@@ -261,7 +261,7 @@ public static class TypeScriptContractEmitter
         sb.Append("export const DEGRADED_STATUS_DETAIL_PREFIX = ").Append(TsString(ContractCodeCatalog.DegradedStatusDetailPrefix)).AppendLine(";");
         sb.Append("export const ACCOUNTS_CHANGED_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.AccountsChanged)).AppendLine(";");
         sb.Append("export const SYSTEM_ACCENT_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.SystemAccent)).AppendLine(";");
-        sb.Append("export const TOOLCHAIN_PROGRESS_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.ToolchainProgress)).AppendLine(";");
+        sb.Append("export const TOOL_UPDATES_PUSH_TOPIC = ").Append(TsString(ContractCodeCatalog.PushTopics.ToolUpdatesChanged)).AppendLine(";");
     }
 
     private static string TsString(string value) =>

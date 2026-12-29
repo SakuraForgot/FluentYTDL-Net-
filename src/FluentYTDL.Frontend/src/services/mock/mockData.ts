@@ -243,15 +243,15 @@ export function authStatus(platform: 'youtube' | 'x'): AccountAuthStatus {
 }
 
 export const TOOLS: ToolStatusRecord[] = [
-  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\stable\\yt-dlp.exe', exists: true, version: '2026.10.24', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: 'stable', ytDlpCore: 'stable' },
-  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\nightly\\yt-dlp.exe', exists: false, version: null, compatible: false, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: 'nightly' },
-  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\master\\yt-dlp.exe', exists: false, version: null, compatible: false, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: 'master' },
-  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\sabr\\yt-dlp.exe', exists: true, version: '2026.10.24', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: 'sabr', ytDlpCore: 'sabr' },
-  { kind: 'ffmpeg', executablePath: 'C:\\FluentYTDL\\tools\\ffmpeg.exe', exists: true, version: '7.1', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null },
-  { kind: 'ffprobe', executablePath: 'C:\\FluentYTDL\\tools\\ffprobe.exe', exists: true, version: '7.1', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null },
-  { kind: 'deno', executablePath: 'C:\\FluentYTDL\\tools\\deno.exe', exists: true, version: '2.9.7', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null },
-  { kind: 'atomic_parsley', executablePath: 'C:\\FluentYTDL\\tools\\AtomicParsley.exe', exists: true, version: '20240608.083822', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null },
-  { kind: 'pot_provider', executablePath: 'C:\\FluentYTDL\\tools\\pot-provider\\server\\src\\main.ts', exists: true, version: '2.0.2', compatible: true, note: null, statusCode: 'pot_healthy', pendingVersion: null, channel: null, ytDlpCore: null },
+  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\stable\\yt-dlp.exe', exists: true, version: '2026.10.24', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: 'stable', ytDlpCore: 'stable', releaseTag: null },
+  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\nightly\\yt-dlp.exe', exists: false, version: null, compatible: false, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: 'nightly', releaseTag: null },
+  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\master\\yt-dlp.exe', exists: false, version: null, compatible: false, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: 'master', releaseTag: null },
+  { kind: 'yt_dlp', executablePath: 'C:\\FluentYTDL\\tools\\yt-dlp\\sabr\\yt-dlp.exe', exists: true, version: '2026.10.24', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: 'sabr', ytDlpCore: 'sabr', releaseTag: null },
+  { kind: 'ffmpeg', executablePath: 'C:\\FluentYTDL\\tools\\ffmpeg.exe', exists: true, version: 'N-127276-g8e9db1f152-20261010', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null, releaseTag: null },
+  { kind: 'ffprobe', executablePath: 'C:\\FluentYTDL\\tools\\ffprobe.exe', exists: true, version: 'N-127276-g8e9db1f152-20261010', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null, releaseTag: null },
+  { kind: 'deno', executablePath: 'C:\\FluentYTDL\\tools\\deno.exe', exists: true, version: '2.9.7', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null, releaseTag: null },
+  { kind: 'atomic_parsley', executablePath: 'C:\\FluentYTDL\\tools\\AtomicParsley.exe', exists: true, version: '20240608.083822.0 1ed9031', compatible: true, note: null, statusCode: null, pendingVersion: null, channel: null, ytDlpCore: null, releaseTag: null },
+  { kind: 'pot_provider', executablePath: 'C:\\FluentYTDL\\tools\\pot-provider\\server\\src\\main.ts', exists: true, version: '2.0.2', compatible: true, note: null, statusCode: 'pot_healthy', pendingVersion: null, channel: null, ytDlpCore: null, releaseTag: null },
 ]
 
 export const POT: PotDiagnosticStatus = {

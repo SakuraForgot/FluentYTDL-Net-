@@ -27,6 +27,7 @@ public enum ExternalToolKind
 
 /// <param name="Channel">What the installed files say they are: a yt-dlp core's name, or <c>local</c> for an imported file.</param>
 /// <param name="YtDlpCore">Which of the four yt-dlp cores this is; null for other tools.</param>
+/// <param name="ReleaseTag">The GitHub release it was installed from, when that was recorded.</param>
 public sealed record ToolStatusRecord(
     ExternalToolKind Kind,
     string ExecutablePath,
@@ -37,7 +38,8 @@ public sealed record ToolStatusRecord(
     string? StatusCode = null,
     string? PendingVersion = null,
     string? Channel = null,
-    YtDlpChannelKind? YtDlpCore = null);
+    YtDlpChannelKind? YtDlpCore = null,
+    string? ReleaseTag = null);
 
 /// <summary>What to tell the user about the newest release of a tool.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ToolUpdateVerdict>))]
@@ -92,12 +94,3 @@ public sealed record PotDiagnosticStatus(
     IReadOnlyList<PotProbeStepRecord> ProbeSteps,
     string? StatusCode = null,
     string? PendingVersion = null);
-
-public sealed record ToolDownloadProgressPayload(
-    ExternalToolKind Kind,
-    string Phase,
-    long DownloadedBytes,
-    long? TotalBytes,
-    double? ProgressRatio,
-    double? SpeedBytesPerSec,
-    YtDlpChannelKind? YtDlpCore = null);

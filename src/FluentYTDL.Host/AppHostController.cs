@@ -87,7 +87,8 @@ internal sealed class AppHostController : IAsyncDisposable
         Downloads = new DownloadEngine(Paths, Settings, Database, Auth, Toolchain, Pot, Extractor, PostProcessor, Diagnostics, Observability, Gatekeeper, Activity) { Sessions = Sessions };
 
         Sessions.Changed += platform => _ = PushAccountsAsync(platform);
-        Toolchain.DownloadProgressChanged += OnToolDownloadProgressChanged;
+        ToolUpdates = new ToolUpdateCenter(Toolchain, target => RefreshAndBroadcastToolchainAsync(NeedsPotCheck(target.Kind), _disposeCts.Token), Observability);
+        ToolUpdates.Changed += OnToolUpdatesChanged;
         Downloads.TaskUpdated += OnDownloadTaskUpdated;
         Downloads.TasksShelved += OnTasksShelved;
         Observability.EntryLogged += OnObservabilityEntryLogged;
@@ -108,6 +109,7 @@ internal sealed class AppHostController : IAsyncDisposable
     public DiagnosticsEngine Diagnostics { get; }
     public ComponentActivityCoordinator Activity { get; }
     public ToolchainManager Toolchain { get; }
+    private ToolUpdateCenter ToolUpdates { get; }
     public PotSupervisor Pot { get; }
     public AuthService Auth { get; }
     public AccountSessionManager Sessions { get; }
@@ -422,8 +424,8 @@ internal sealed class AppHostController : IAsyncDisposable
                 "auth.set_sabr" => await HandleToggleSabrAsync(req, ct).ConfigureAwait(false),
                 "gatekeeper.resume" => HandleGatekeeperResume(req),
                 "toolchain.inspect" => await HandleInspectToolchainAsync(req, ct).ConfigureAwait(false),
-                "toolchain.check_ytdlp" or "toolchain.check_tool" => await HandleCheckYtDlpAsync(req, ct).ConfigureAwait(false),
-                "toolchain.update_ytdlp_online" or "toolchain.update_tool_online" => await HandleUpdateYtDlpOnlineAsync(req, ct).ConfigureAwait(false),
+                "toolchain.check_updates" or "toolchain.start_updates" or "toolchain.cancel_update" =>
+                    Ok(req.RequestId, await ToolUpdateCommands.RunAsync(ToolUpdates, req, ct).ConfigureAwait(false), AppJsonContext.Default.ToolUpdatesSnapshot),
                 "toolchain.import_local" => await HandleImportLocalToolAsync(req, ct).ConfigureAwait(false),
                 "pot.probe" => await HandlePotProbeAsync(req, ct).ConfigureAwait(false),
                 "pot.invalidate_cache" => await HandlePotInvalidateCacheAsync(req, ct).ConfigureAwait(false),
@@ -1142,32 +1144,19 @@ internal sealed class AppHostController : IAsyncDisposable
         return Ok(req.RequestId, _cachedTools, AppJsonContext.Default.IReadOnlyListToolStatusRecord);
     }
 
-    private async Task<IpcResponseEnvelope> HandleCheckYtDlpAsync(IpcRequestEnvelope req, CancellationToken ct)
-    {
-        CheckToolUpdateRequest body = DeserializePayload(req, AppJsonContext.Default.CheckToolUpdateRequest);
-        ExternalToolKind kind = body.ToolKind ?? ExternalToolKind.YtDlp;
-        ToolReleaseCheckResult result = await Toolchain.CheckToolUpdateAsync(kind, body.Channel, body.ForceRefresh, ct).ConfigureAwait(false);
-        return Ok(req.RequestId, result, AppJsonContext.Default.ToolReleaseCheckResult);
-    }
-
-    private async Task<IpcResponseEnvelope> HandleUpdateYtDlpOnlineAsync(IpcRequestEnvelope req, CancellationToken ct)
-    {
-        ApplyOnlineYtDlpUpdateRequest body = DeserializePayload(req, AppJsonContext.Default.ApplyOnlineYtDlpUpdateRequest);
-        ExternalToolKind kind = body.ToolKind ?? ExternalToolKind.YtDlp;
-        ToolStatusRecord updated = await Toolchain.DownloadAndApplyToolUpdateAsync(
-            kind,
-            body.Channel,
-            ct).ConfigureAwait(false);
-        await RefreshAndBroadcastToolchainAsync(kind is ExternalToolKind.PotProvider or ExternalToolKind.Deno or ExternalToolKind.YtDlp, ct).ConfigureAwait(false);
-        return Ok(req.RequestId, updated, AppJsonContext.Default.ToolStatusRecord);
-    }
-
     private async Task<IpcResponseEnvelope> HandleImportLocalToolAsync(IpcRequestEnvelope req, CancellationToken ct)
     {
         ImportLocalToolRequest body = DeserializePayload(req, AppJsonContext.Default.ImportLocalToolRequest);
-        ToolStatusRecord updated = await Toolchain.ImportLocalToolAsync(body.ToolKind, body.FilePath, ct: ct, core: body.Channel).ConfigureAwait(false);
-        await RefreshAndBroadcastToolchainAsync(body.ToolKind is ExternalToolKind.PotProvider or ExternalToolKind.Deno or ExternalToolKind.YtDlp, ct).ConfigureAwait(false);
-        return Ok(req.RequestId, updated, AppJsonContext.Default.ToolStatusRecord);
+        try
+        {
+            ToolStatusRecord updated = await Toolchain.ImportLocalToolAsync(body.ToolKind, body.FilePath, ct: ct, core: body.Channel).ConfigureAwait(false);
+            await RefreshAndBroadcastToolchainAsync(NeedsPotCheck(body.ToolKind), ct).ConfigureAwait(false);
+            return Ok(req.RequestId, updated, AppJsonContext.Default.ToolStatusRecord);
+        }
+        finally
+        {
+            _ = ToolUpdates.RecheckAsync(_disposeCts.Token);
+        }
     }
 
     private async Task<IpcResponseEnvelope> HandlePotProbeAsync(IpcRequestEnvelope req, CancellationToken ct)
@@ -1193,10 +1182,21 @@ internal sealed class AppHostController : IAsyncDisposable
 
     private async Task<IpcResponseEnvelope> HandlePotRepairAsync(IpcRequestEnvelope req, CancellationToken ct)
     {
-        await Toolchain.RepairPotAsync(ct).ConfigureAwait(false);
-        await RefreshAndBroadcastToolchainAsync(refreshPot: true, ct).ConfigureAwait(false);
-        return Ok(req.RequestId, _cachedPotStatus!, AppJsonContext.Default.PotDiagnosticStatus);
+        try
+        {
+            await Toolchain.RepairPotAsync(ct).ConfigureAwait(false);
+            await RefreshAndBroadcastToolchainAsync(refreshPot: true, ct).ConfigureAwait(false);
+            return Ok(req.RequestId, _cachedPotStatus!, AppJsonContext.Default.PotDiagnosticStatus);
+        }
+        finally
+        {
+            _ = ToolUpdates.RecheckAsync(_disposeCts.Token);
+        }
     }
+
+    /// <summary>The verification component runs on Deno and plugs into yt-dlp.</summary>
+    private static bool NeedsPotCheck(ExternalToolKind changed) =>
+        changed is ExternalToolKind.PotProvider or ExternalToolKind.Deno or ExternalToolKind.YtDlp;
 
     private async Task RefreshAndBroadcastToolchainAsync(bool refreshPot, CancellationToken ct)
     {
@@ -1219,8 +1219,11 @@ internal sealed class AppHostController : IAsyncDisposable
         }
     }
 
-    private Task OnDeferredPotCommitCompletedAsync() =>
-        RefreshAndBroadcastToolchainAsync(refreshPot: true, _disposeCts.Token);
+    private async Task OnDeferredPotCommitCompletedAsync()
+    {
+        await RefreshAndBroadcastToolchainAsync(refreshPot: true, _disposeCts.Token).ConfigureAwait(false);
+        await ToolUpdates.RecheckAsync(_disposeCts.Token).ConfigureAwait(false);
+    }
 
     private async Task<IpcResponseEnvelope> HandleMediaInspectAsync(IpcRequestEnvelope req, CancellationToken ct)
     {
@@ -1518,11 +1521,8 @@ internal sealed class AppHostController : IAsyncDisposable
     private void OnGatekeeperStatusChanged(GatekeeperStatus status) =>
         BroadcastPush("gatekeeper.changed", ToGatekeeperDto(status), AppJsonContext.Default.GatekeeperStatusDto);
 
-    private void OnToolDownloadProgressChanged(ToolDownloadProgressPayload payload) =>
-        BroadcastPush(
-            ContractCodeCatalog.PushTopics.ToolchainProgress,
-            payload,
-            AppJsonContext.Default.ToolDownloadProgressPayload);
+    private void OnToolUpdatesChanged(ToolUpdatesSnapshot updates) =>
+        BroadcastPush(ContractCodeCatalog.PushTopics.ToolUpdatesChanged, updates, AppJsonContext.Default.ToolUpdatesSnapshot);
 
     private static GatekeeperStatusDto ToGatekeeperDto(GatekeeperStatus s) =>
         new(s.PausedByRateLimit, s.ReasonCode, s.TrippedAtUtc);
@@ -1667,6 +1667,7 @@ internal sealed class AppHostController : IAsyncDisposable
         }
         _inflightRequests.Clear();
 
+        await ToolUpdates.DisposeAsync().ConfigureAwait(false);
         await Downloads.DisposeAsync().ConfigureAwait(false);
         Gatekeeper.Dispose();
         Pot.Dispose();

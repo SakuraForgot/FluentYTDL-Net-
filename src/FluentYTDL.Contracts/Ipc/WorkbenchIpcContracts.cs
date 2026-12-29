@@ -215,17 +215,6 @@ public sealed record PickFileSystemResponse(
     bool Cancelled,
     string? SelectedPath);
 
-public sealed record CheckToolUpdateRequest(
-    YtDlpChannelKind Channel = YtDlpChannelKind.Stable,
-    bool ForceRefresh = false,
-    ExternalToolKind? ToolKind = null);
-
-public sealed record ApplyOnlineYtDlpUpdateRequest(
-    YtDlpChannelKind Channel = YtDlpChannelKind.Stable,
-    string? DownloadUrl = null,
-    ExternalToolKind? ToolKind = null,
-    string? ExpectedSha256 = null);
-
 /// <param name="Channel">Which yt-dlp core the file replaces; not read for other tools.</param>
 public sealed record ImportLocalToolRequest(
     ExternalToolKind ToolKind,

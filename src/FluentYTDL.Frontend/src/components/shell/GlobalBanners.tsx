@@ -4,7 +4,7 @@ import { useQuickDownloadStore } from '@/stores/useQuickDownloadStore'
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore'
 import { useI18n } from '@/i18n'
 import { enumLabel } from '@/presentation/enums'
-import { formatRemaining } from '@/presentation/format'
+import { formatPercent, formatRemaining } from '@/presentation/format'
 import { AppButton, AppInfoBar } from '@/components/facade'
 import { ListSizePrompt } from '@/components/workbench/ListSizePrompt'
 import { useClipboardAction } from './useClipboardAction'
@@ -17,7 +17,7 @@ export function GlobalBanners() {
   const resumeGatekeeper = useAppStore((s) => s.resumeGatekeeper)
   const dismissRateLimitBanner = useAppStore((s) => s.dismissRateLimitBanner)
   const tools = useAppStore((s) => s.tools)
-  const coreDownload = useAppStore((s) => s.coreDownload)
+  const toolUpdates = useAppStore((s) => s.toolUpdates)
   const navigateTo = useAppStore((s) => s.navigateTo)
   const clipboardPrompt = useAppStore((s) => s.clipboardPrompt)
   const dismissClipboardPrompt = useAppStore((s) => s.dismissClipboardPrompt)
@@ -32,7 +32,11 @@ export function GlobalBanners() {
 
   useClipboardAction()
 
-  const showCoreDownload = coreDownload !== null && activeTab !== 'settings'
+  // A task needs a core that is not there yet; the settings page shows it in the list.
+  const coreDownload = toolUpdates?.items.find(
+    (i) => i.phase === 'downloading' && i.target.kind === 'yt_dlp' && !tools.some((x) => x.exists && x.ytDlpCore === i.target.ytDlpCore),
+  )
+  const showCoreDownload = coreDownload !== undefined && activeTab !== 'settings'
 
   const showRateLimit = useMemo(() => {
     if (!gatekeeper.pausedByRateLimit) return false
@@ -105,11 +109,11 @@ export function GlobalBanners() {
       {showCoreDownload && (
         <AppInfoBar
           tone="info"
-          title={t('settings.cores.downloadingTitle', { core: enumLabel('YtDlpChannelKind', coreDownload.ytDlpCore ?? 'stable') })}
+          title={t('settings.cores.downloadingTitle', { core: enumLabel('YtDlpChannelKind', coreDownload.target.ytDlpCore ?? 'stable') })}
           message={
-            coreDownload.progressRatio === null
-              ? t('settings.cores.downloadingBody')
-              : `${t('settings.cores.downloadingBody')} ${Math.round(coreDownload.progressRatio * 100)}%`
+            coreDownload.totalBytes
+              ? `${t('settings.cores.downloadingBody')} ${formatPercent(coreDownload.downloadedBytes / coreDownload.totalBytes)}`
+              : t('settings.cores.downloadingBody')
           }
         />
       )}

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import {
   ACCOUNTS_CHANGED_PUSH_TOPIC,
-  TOOLCHAIN_PROGRESS_PUSH_TOPIC,
+  TOOL_UPDATES_PUSH_TOPIC,
   SYSTEM_ACCENT_PUSH_TOPIC,
   type AccountAuthStatus,
   type AccountPlatformKind,
@@ -17,7 +17,7 @@ import {
   type NotificationRecord,
   type PotDiagnosticStatus,
   type SystemAppearancePayload,
-  type ToolDownloadProgressPayload,
+  type ToolUpdatesSnapshot,
   type ToolStatusRecord,
   type TraceLogEntry,
   type UpdateSettingsRequest,
@@ -83,8 +83,8 @@ export interface AppState {
   rateLimitRemainingSec: number
   rateLimitDismissedForTrip: string | null
   tools: ToolStatusRecord[]
-  /** A yt-dlp core that is being downloaded right now, asked for by the user or by a task. */
-  coreDownload: ToolDownloadProgressPayload | null
+  /** Updates found and running; null until something was checked or downloaded. */
+  toolUpdates: ToolUpdatesSnapshot | null
   potStatus: PotDiagnosticStatus | null
   notifications: NotificationRecord[]
   logs: TraceLogEntry[]
@@ -225,7 +225,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   rateLimitRemainingSec: 0,
   rateLimitDismissedForTrip: null,
   tools: [],
-  coreDownload: null,
+  toolUpdates: null,
   potStatus: null,
   notifications: [],
   logs: [],
@@ -367,11 +367,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       onHostPush('window.show_tasks', () => get().navigateTo('tasks'))
       onHostPush<ToolStatusRecord[]>('toolchain.updated', (list) => {
-        set({ tools: [...list], coreDownload: null })
+        set({ tools: [...list] })
       })
 
-      onHostPush<ToolDownloadProgressPayload>(TOOLCHAIN_PROGRESS_PUSH_TOPIC, (p) => {
-        if (p.kind === 'yt_dlp') set({ coreDownload: p })
+      onHostPush<ToolUpdatesSnapshot>(TOOL_UPDATES_PUSH_TOPIC, (toolUpdates) => {
+        set({ toolUpdates })
       })
 
       onHostPush<PotDiagnosticStatus>('pot.updated', (next) => {

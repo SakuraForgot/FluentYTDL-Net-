@@ -127,6 +127,8 @@ export type TaskStreamKind = 'video' | 'audio' | 'muxed' | 'subtitle' | 'cover';
 
 export type ExternalToolKind = 'yt_dlp' | 'ffmpeg' | 'ffprobe' | 'deno' | 'atomic_parsley' | 'pot_provider';
 
+export type ToolUpdatePhase = 'idle' | 'queued' | 'downloading' | 'verifying' | 'preparing' | 'installing' | 'waiting_for_tasks' | 'failed';
+
 export type ToolUpdateVerdict = 'unknown' | 'up_to_date' | 'optional_update' | 'update';
 
 export type IpcEventEnvelope =
@@ -422,23 +424,10 @@ export interface AppBootstrapSnapshot {
   readonly systemPrefersDark: boolean;
 }
 
-export interface ApplyOnlineYtDlpUpdateRequest {
-  readonly channel: YtDlpChannelKind;
-  readonly downloadUrl: string | null;
-  readonly toolKind: ExternalToolKind | null;
-  readonly expectedSha256: string | null;
-}
-
 export interface AuthOperationResponse {
   readonly status: AccountAuthStatus;
   readonly importResult: CookieImportResult | null;
   readonly nextStep: AccountSignInNextStep | null;
-}
-
-export interface CheckToolUpdateRequest {
-  readonly channel: YtDlpChannelKind;
-  readonly forceRefresh: boolean;
-  readonly toolKind: ExternalToolKind | null;
 }
 
 export interface DeleteAccountProfileRequest {
@@ -1397,6 +1386,10 @@ export interface TaskStreamProgress {
   readonly isFinished: boolean;
 }
 
+export interface CheckToolUpdatesRequest {
+  readonly force: boolean;
+}
+
 export interface PotDiagnosticStatus {
   readonly denoReady: boolean;
   readonly serverRunning: boolean;
@@ -1414,14 +1407,9 @@ export interface PotProbeStepRecord {
   readonly detail: string;
 }
 
-export interface ToolDownloadProgressPayload {
-  readonly kind: ExternalToolKind;
-  readonly phase: string;
-  readonly downloadedBytes: number;
-  readonly totalBytes: number | null;
-  readonly progressRatio: number | null;
-  readonly speedBytesPerSec: number | null;
-  readonly ytDlpCore: YtDlpChannelKind | null;
+export interface StartToolUpdatesRequest {
+  readonly targets: readonly (ToolUpdateTarget)[];
+  readonly wait: boolean;
 }
 
 export interface ToolReleaseCheckResult {
@@ -1455,6 +1443,33 @@ export interface ToolStatusRecord {
   readonly pendingVersion: string | null;
   readonly channel: string | null;
   readonly ytDlpCore: YtDlpChannelKind | null;
+  readonly releaseTag: string | null;
+}
+
+export interface ToolUpdateState {
+  readonly target: ToolUpdateTarget;
+  readonly phase: ToolUpdatePhase;
+  readonly step: number;
+  readonly stepCount: number;
+  readonly downloadedBytes: number;
+  readonly totalBytes: number | null;
+  readonly speedBytesPerSec: number | null;
+  readonly canCancel: boolean;
+  readonly release: ToolReleaseCheckResult | null;
+  readonly errorCode: string | null;
+  readonly errorParameters: Readonly<Record<string, string>> | null;
+}
+
+export interface ToolUpdateTarget {
+  readonly kind: ExternalToolKind;
+  readonly ytDlpCore: YtDlpChannelKind | null;
+}
+
+export interface ToolUpdatesSnapshot {
+  readonly checking: boolean;
+  readonly checkedAtUtc: string | null;
+  readonly updateCount: number;
+  readonly items: readonly (ToolUpdateState)[];
 }
 
 // ---- Backend code catalog (FluentYTDL.Contracts.Diagnostics.ContractCodeCatalog) ----
@@ -1710,6 +1725,9 @@ export const IPC_ERROR_CODES = [
   'pot_ytdlp_missing',
   'request_cancelled',
   'settings_backup_invalid',
+  'tool_check_failed',
+  'tool_download_failed',
+  'tool_install_failed',
   'unknown_command',
   'webview_host_unavailable',
 ] as const;
@@ -1819,6 +1837,9 @@ export const IPC_ERROR_PARAMETERS: Readonly<Record<string, readonly string[]>> =
   'pot_ytdlp_missing': ['message'],
   'request_cancelled': [],
   'settings_backup_invalid': [],
+  'tool_check_failed': ['message'],
+  'tool_download_failed': ['message'],
+  'tool_install_failed': ['message'],
   'unknown_command': ['command'],
   'webview_host_unavailable': [],
 };
@@ -1829,4 +1850,4 @@ export const CONTAINER_UPGRADED_DIAGNOSTIC_PREFIX = 'container_upgraded_';
 export const DEGRADED_STATUS_DETAIL_PREFIX = 'degraded';
 export const ACCOUNTS_CHANGED_PUSH_TOPIC = 'accounts.changed';
 export const SYSTEM_ACCENT_PUSH_TOPIC = 'system.accent';
-export const TOOLCHAIN_PROGRESS_PUSH_TOPIC = 'toolchain.progress';
+export const TOOL_UPDATES_PUSH_TOPIC = 'toolchain.updates_changed';

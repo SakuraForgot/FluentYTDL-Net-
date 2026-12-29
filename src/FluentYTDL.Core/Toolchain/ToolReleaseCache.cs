@@ -41,6 +41,19 @@ internal sealed class ToolReleaseCache(AppPaths paths)
         WriteIndented = true,
     };
 
+    private readonly Lock _writeLock = new();
+
+    /// <summary>Several tools are checked at once and share the file.</summary>
+    public void Put(string key, CachedReleaseEntry entry)
+    {
+        lock (_writeLock)
+        {
+            ReleaseCacheStore store = Load();
+            store.Entries[key] = entry;
+            Save(store);
+        }
+    }
+
     public ReleaseCacheStore Load()
     {
         if (File.Exists(paths.UpdateCacheFilePath))
@@ -63,7 +76,7 @@ internal sealed class ToolReleaseCache(AppPaths paths)
         return new ReleaseCacheStore(new Dictionary<string, CachedReleaseEntry>(StringComparer.OrdinalIgnoreCase));
     }
 
-    public void Save(ReleaseCacheStore cache)
+    private void Save(ReleaseCacheStore cache)
     {
         Directory.CreateDirectory(paths.ConfigDir);
         string json = JsonSerializer.Serialize(cache, CacheJsonOpts);

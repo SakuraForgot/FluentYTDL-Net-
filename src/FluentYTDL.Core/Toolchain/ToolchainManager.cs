@@ -118,6 +118,8 @@ public sealed class ToolchainManager
 
     public string? PendingPotVersion { get; private set; }
 
+    public bool IsInstalled(ToolUpdateTarget target) => File.Exists(_toolPaths.GetExecutablePath(target.Kind, target.YtDlpCore ?? default));
+
     public string GetFfmpegPath() => _toolPaths.GetFfmpegPath();
     public string GetFfprobePath() => _toolPaths.GetFfprobePath();
     public string GetDenoPath() => _toolPaths.GetDenoPath();
@@ -507,6 +509,7 @@ public sealed class ToolchainManager
                         catch (Exception ex)
                         {
                             _observability?.Log(TraceLogLevel.Error, "toolchain.deferred", $"Deferred {kind} commit failed: {ex.Message}");
+                            EmitDownloadProgress(new ToolDownloadProgressPayload(kind, "failed", 0, null, null, null), core);
                         }
                         finally
                         {
@@ -833,9 +836,8 @@ public sealed class ToolchainManager
 
             _observability?.Log(TraceLogLevel.Info, "pot.download", $"Downloading plugin asset {pluginUrl}");
             ComponentHttpDownloader downloader = CreateDownloader();
-            await downloader.DownloadFileAsync(ExternalToolKind.PotProvider, new Uri(pluginUrl), downloadedPluginZip, EmitDownloadProgress, ct).ConfigureAwait(false);
+            await downloader.DownloadFileAsync(ExternalToolKind.PotProvider, new Uri(pluginUrl), downloadedPluginZip, onProgress: null, ct).ConfigureAwait(false);
 
-            EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "verifying", 0, null, null, null));
             string actualPluginSha = PotBundleManager.ComputeSha256Hex(downloadedPluginZip);
             if (!string.IsNullOrWhiteSpace(expectedPluginSha)
                 && !string.Equals(actualPluginSha, expectedPluginSha, StringComparison.OrdinalIgnoreCase))
@@ -874,6 +876,7 @@ public sealed class ToolchainManager
 
             PotBundleManager.VerifyAndCopyReleasePlugin(downloadedPluginZip, extractedSourceDir, candidatePluginZip);
 
+            EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "preparing", 0, null, null, null));
             await BuildAndPreAcceptCandidateAsync(
                 deno,
                 stageRoot,
@@ -1303,6 +1306,7 @@ public sealed class ToolchainManager
             catch (Exception ex)
             {
                 _observability?.Log(TraceLogLevel.Error, "pot.deferred", $"Deferred POT commit failed: {ex.Message}");
+                EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "failed", 0, null, null, null));
             }
             finally
             {
@@ -1726,9 +1730,7 @@ public sealed class ToolchainManager
             string? firstLine = res.OutputLines.FirstOrDefault(l => !string.IsNullOrWhiteSpace(l))?.Trim();
             bool ok = res.ExitCode == 0 && !string.IsNullOrWhiteSpace(firstLine);
             string? parsedVer = ToolVersions.ParseVersionLine(kind, firstLine);
-            string? installedChannel = kind == ExternalToolKind.YtDlp
-                ? ToolInstallManifest.TryRead(Path.GetDirectoryName(executablePath))?.Channel
-                : null;
+            ToolInstallManifest? manifest = ToolInstallManifest.TryRead(Path.GetDirectoryName(executablePath));
             return new ToolStatusRecord(
                 kind,
                 executablePath,
@@ -1738,8 +1740,10 @@ public sealed class ToolchainManager
                 ok ? null : $"Exit code {res.ExitCode}",
                 StatusCode: pendingVersion is not null ? "tool_pending_apply" : null,
                 PendingVersion: pendingVersion,
-                Channel: installedChannel,
-                YtDlpCore: core);
+                Channel: kind == ExternalToolKind.YtDlp ? manifest?.Channel : null,
+                YtDlpCore: core,
+                // The record only counts for the file it was written for.
+                ReleaseTag: string.Equals(manifest?.Version, parsedVer, StringComparison.OrdinalIgnoreCase) ? manifest?.ReleaseTag : null);
         }
         catch (Exception ex)
         {

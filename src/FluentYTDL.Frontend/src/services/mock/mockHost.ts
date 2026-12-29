@@ -1,12 +1,10 @@
 import {
-  TOOLCHAIN_PROGRESS_PUSH_TOPIC,
   type AccountAuthStatus,
   type AppBootstrapSnapshot,
-  type ApplyOnlineYtDlpUpdateRequest,
   type AppSettings,
   type AuthOperationResponse,
   type BatchParseResult,
-  type CheckToolUpdateRequest,
+  type CheckToolUpdatesRequest,
   type CustomArgsValidationResult,
   type EnqueueBatchItem,
   type EnqueueBatchRequest,
@@ -20,7 +18,6 @@ import {
   type ExportPathResponse,
   type ExtractSingleRequest,
   type ExtractSingleResponse,
-  type ExternalToolKind,
   type GatekeeperStatusDto,
   type ImportCookieTextRequest,
   type ImportLegacyDataRequest,
@@ -58,9 +55,9 @@ import {
   type TaskPageResult,
   type TaskRecord,
   type ToggleSabrFlagRequest,
-  type ToolDownloadProgressPayload,
-  type ToolReleaseCheckResult,
   type ToolStatusRecord,
+  type StartToolUpdatesRequest,
+  type ToolUpdateTarget,
   type TraceLogEntry,
   type ChangeDownloadPresetRequest,
   type DeleteNotificationsRequest,
@@ -88,6 +85,7 @@ import {
 } from './mockData'
 import { changePresets, syncPresets } from './mockPresets'
 import { cascade, resolvePlan } from './mockPlanner'
+import { createMockToolUpdates } from './mockToolUpdates'
 
 type PushCallback = (topic: string, data: unknown) => void
 
@@ -104,6 +102,7 @@ let stateNotifs: NotificationRecord[] = initialNotifications()
 const stateLogs: TraceLogEntry[] = initialLogs()
 let tickerStarted = false
 const cancelledRequests = new Set<string>()
+const mockToolUpdates = createMockToolUpdates({ get: () => stateTools, set: (tools) => { stateTools = tools }, push })
 const mediaCache = new Map<string, ReturnType<typeof mediaForSummary>>()
 let uid = 200
 
@@ -824,139 +823,12 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
     case 'toolchain.inspect':
       return stateTools as TRes
 
-    case 'toolchain.check_ytdlp':
-    case 'toolchain.check_tool': {
-      const req = payload as CheckToolUpdateRequest
-      await wait(240)
-      const kind = req.toolKind ?? 'yt_dlp'
-      const current = stateTools.find((t) => t.kind === kind && (kind !== 'yt_dlp' || t.ytDlpCore === req.channel))?.version ?? null
-      if (kind === 'yt_dlp') {
-        const latestMap: Record<string, string> = { sabr: '2026.11.12', stable: '2026.10.24', nightly: '2026.11.18', master: '2026.11.19' }
-        const latest = latestMap[req.channel] ?? '2026.11.12'
-        const res: ToolReleaseCheckResult = {
-          kind,
-          channel: req.channel,
-          currentVersion: current,
-          latestVersion: latest,
-          updateAvailable: latest !== current,
-          downloadUrl: 'https://example.invalid/yt-dlp.exe',
-          releaseNotesUrl: null,
-          rateLimited: false,
-          rateLimitResetSeconds: null,
-          fromCache: false,
-          checkedAtUtc: new Date().toISOString(),
-          latestIncompatible: false,
-          statusCode: null,
-          expectedSha256: null,
-          verdict: latest === current ? 'up_to_date' : 'update',
-          latestReleaseTag: latest,
-          latestPublishedAtUtc: null,
-        }
-        return res as TRes
-      }
-      const companionLatest: Partial<Record<ExternalToolKind, { latest: string; url: string }>> = {
-        ffmpeg: { latest: '20261115', url: 'https://example.invalid/ffmpeg-win64-gpl.zip' },
-        deno: { latest: '2.9.8', url: 'https://example.invalid/deno-x86_64-pc-windows-msvc.zip' },
-        atomic_parsley: { latest: '20240608.083822', url: 'https://example.invalid/AtomicParsleyWindows.zip' },
-        pot_provider: { latest: '2.0.3', url: 'https://example.invalid/bgutil-ytdlp-pot-provider.zip' },
-      }
-      const meta = companionLatest[kind] ?? { latest: current ?? '1.0.0', url: 'https://example.invalid/tool.zip' }
-      const res: ToolReleaseCheckResult = {
-        kind,
-        channel: 'stable',
-        currentVersion: current,
-        latestVersion: meta.latest,
-        updateAvailable: current !== meta.latest,
-        downloadUrl: meta.url,
-        releaseNotesUrl: null,
-        rateLimited: false,
-        rateLimitResetSeconds: null,
-        fromCache: false,
-        checkedAtUtc: new Date().toISOString(),
-        latestIncompatible: false,
-        statusCode: null,
-        expectedSha256: null,
-        verdict: current === meta.latest ? 'up_to_date' : 'update',
-        latestReleaseTag: meta.latest,
-        latestPublishedAtUtc: null,
-      }
-      return res as TRes
-    }
-
-    case 'toolchain.update_ytdlp_online':
-    case 'toolchain.update_tool_online': {
-      const req = payload as ApplyOnlineYtDlpUpdateRequest
-      const kind = req.toolKind ?? 'yt_dlp'
-      const totalBytes = kind === 'ffmpeg' ? 201_948_482 : 18_432_000
-      for (const ratio of [0.25, 0.55, 0.85, 1.0]) {
-        await wait(140)
-        if (cancelledRequests.has(requestId)) {
-          cancelledRequests.delete(requestId)
-          throw new HostRpcError('request_cancelled')
-        }
-        push(TOOLCHAIN_PROGRESS_PUSH_TOPIC, {
-          kind,
-          phase: 'downloading',
-          downloadedBytes: Math.round(totalBytes * ratio),
-          totalBytes,
-          progressRatio: ratio,
-          speedBytesPerSec: 12_800_000,
-          ytDlpCore: kind === 'yt_dlp' ? req.channel : null,
-        } satisfies ToolDownloadProgressPayload)
-      }
-      push(TOOLCHAIN_PROGRESS_PUSH_TOPIC, {
-        kind,
-        phase: 'verifying',
-        downloadedBytes: totalBytes,
-        totalBytes,
-        progressRatio: 1,
-        speedBytesPerSec: null,
-        ytDlpCore: kind === 'yt_dlp' ? req.channel : null,
-      } satisfies ToolDownloadProgressPayload)
-      await wait(100)
-      push(TOOLCHAIN_PROGRESS_PUSH_TOPIC, {
-        kind,
-        phase: 'installing',
-        downloadedBytes: totalBytes,
-        totalBytes,
-        progressRatio: 1,
-        speedBytesPerSec: null,
-        ytDlpCore: kind === 'yt_dlp' ? req.channel : null,
-      } satisfies ToolDownloadProgressPayload)
-      await wait(100)
-      if (cancelledRequests.has(requestId)) {
-        cancelledRequests.delete(requestId)
-        throw new HostRpcError('request_cancelled')
-      }
-      const ytVerMap: Record<string, string> = { sabr: '2026.11.12', stable: '2026.10.24', nightly: '2026.11.18', master: '2026.11.19' }
-      const companionVerMap: Partial<Record<ExternalToolKind, string>> = {
-        ffmpeg: '20261115',
-        deno: '2.9.8',
-        atomic_parsley: '20240608.083822',
-        pot_provider: '2.0.3',
-      }
-      const ver = kind === 'yt_dlp'
-        ? (ytVerMap[req.channel] ?? '2026.11.12')
-        : (companionVerMap[kind] ?? '1.0.0')
-      stateTools = stateTools.map((t) => (
-        t.kind === kind && (kind !== 'yt_dlp' || t.ytDlpCore === req.channel)
-          ? {
-              ...t,
-              exists: true,
-              version: ver,
-              compatible: true,
-              statusCode: kind === 'pot_provider' ? 'pot_healthy' : null,
-              channel: kind === 'yt_dlp' ? req.channel : null,
-            }
-          : t
-      ))
-      push('toolchain.updated', stateTools)
-      if (kind === 'pot_provider') {
-        statePot = { ...statePot, serverRunning: true, denoReady: true, version: ver, statusCode: 'pot_healthy' }
-        push('pot.updated', statePot)
-      }
-      return stateTools.find((t) => t.kind === kind && (kind !== 'yt_dlp' || t.ytDlpCore === req.channel)) as TRes
-    }
+    case 'toolchain.check_updates':
+      return (await mockToolUpdates.check(payload as CheckToolUpdatesRequest)) as TRes
+    case 'toolchain.start_updates':
+      return (await mockToolUpdates.start(payload as StartToolUpdatesRequest)) as TRes
+    case 'toolchain.cancel_update':
+      return mockToolUpdates.cancel(payload as ToolUpdateTarget) as TRes
 
     case 'toolchain.import_local': {
       const req = payload as ImportLocalToolRequest

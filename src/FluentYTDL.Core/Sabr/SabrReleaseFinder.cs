@@ -42,8 +42,7 @@ internal sealed class SabrReleaseFinder(
             if (resp.StatusCode == HttpStatusCode.NotModified && prev is not null)
             {
                 DateTimeOffset now = DateTimeOffset.UtcNow;
-                cache.Entries[cacheKey] = prev with { CheckedAtUtc = now };
-                releaseCache.Save(cache);
+                releaseCache.Put(cacheKey, prev with { CheckedAtUtc = now });
                 return prev.ToLookup(now);
             }
 
@@ -159,8 +158,7 @@ internal sealed class SabrReleaseFinder(
                 chosen.RawTag,
                 expectedSha,
                 chosen.BuildTimeUtc == DateTimeOffset.MinValue ? null : chosen.BuildTimeUtc);
-            cache.Entries[cacheKey] = found;
-            releaseCache.Save(cache);
+            releaseCache.Put(cacheKey, found);
 
             observability?.Log(
                 TraceLogLevel.Info,
