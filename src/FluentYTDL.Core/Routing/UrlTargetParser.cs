@@ -212,14 +212,7 @@ public static partial class UrlTargetParser
             ListId: null,
             ListKind: PlaylistKind.None,
             ChannelIdentifier: null,
-            ChannelTab: null,
-            SearchQuery: query,
-            StartTimestampSeconds: null,
-            IsShortsPath: false,
-            IsLivePath: false,
-            NeedsRemoteProbe: false,
-            CookiePlatform: PlatformKind.Youtube,
-            SuggestedDefaultScope: DisambiguationScope.Playlist);
+            ChannelTab: null);
     }
 
     private static ParsedUrlTarget ParseTcoShortlink(string original, Uri uri)
@@ -237,14 +230,7 @@ public static partial class UrlTargetParser
             ListId: null,
             ListKind: PlaylistKind.None,
             ChannelIdentifier: null,
-            ChannelTab: null,
-            SearchQuery: null,
-            StartTimestampSeconds: null,
-            IsShortsPath: false,
-            IsLivePath: false,
-            NeedsRemoteProbe: validSlug,
-            CookiePlatform: PlatformKind.Twitter,
-            SuggestedDefaultScope: DisambiguationScope.SingleVideo);
+            ChannelTab: null);
     }
 
     private static bool IsYouTubeHost(string host) =>
@@ -287,8 +273,7 @@ public static partial class UrlTargetParser
                     normalized,
                     PlatformKind.Twitter,
                     UrlTargetKind.Unsupported,
-                    code,
-                    CookiePlatform: PlatformKind.Twitter);
+                    code);
             }
         }
 
@@ -306,14 +291,7 @@ public static partial class UrlTargetParser
                 ListId: null,
                 ListKind: PlaylistKind.None,
                 ChannelIdentifier: null,
-                ChannelTab: null,
-                SearchQuery: null,
-                StartTimestampSeconds: null,
-                IsShortsPath: false,
-                IsLivePath: false,
-                NeedsRemoteProbe: false,
-                CookiePlatform: PlatformKind.Twitter,
-                SuggestedDefaultScope: DisambiguationScope.SingleVideo);
+                ChannelTab: null);
         }
 
         return CreateRejected(
@@ -321,8 +299,7 @@ public static partial class UrlTargetParser
             normalized,
             PlatformKind.Twitter,
             UrlTargetKind.Unsupported,
-            "x_unknown_page",
-            CookiePlatform: PlatformKind.Twitter);
+            "x_unknown_page");
     }
 
     private static ParsedUrlTarget ParseYouTubeUri(string original, Uri uri)
@@ -344,7 +321,6 @@ public static partial class UrlTargetParser
         }
 
         string normalized = BuildUri("https", PreserveYouTubeHost(host), uri.AbsolutePath, queryPairs);
-        int? timestamp = TryParseYouTubeTimestamp(queryMap);
         string? listId = queryMap.GetValueOrDefault("list");
         if (string.IsNullOrWhiteSpace(listId))
         {
@@ -358,13 +334,13 @@ public static partial class UrlTargetParser
         {
             if (segments.Length == 0 || string.IsNullOrWhiteSpace(segments[0]))
             {
-                return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_missing_video_id", PlatformKind.Youtube);
+                return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_missing_video_id");
             }
 
             string vid = segments[0];
             if (!IsValidVideoId(vid))
             {
-                return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_invalid_video_id", PlatformKind.Youtube);
+                return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_invalid_video_id");
             }
 
             // youtu.be/<id> must become a /watch?v=<id> URL; keeping the bare path on
@@ -384,14 +360,7 @@ public static partial class UrlTargetParser
                 ListId: listId,
                 ListKind: listKind,
                 ChannelIdentifier: null,
-                ChannelTab: null,
-                SearchQuery: null,
-                StartTimestampSeconds: timestamp,
-                IsShortsPath: false,
-                IsLivePath: false,
-                NeedsRemoteProbe: false,
-                CookiePlatform: PlatformKind.Youtube,
-                SuggestedDefaultScope: DisambiguationScope.SingleVideo);
+                ChannelTab: null);
         }
 
         // 2. /watch?v=... or /watch?list=...
@@ -402,7 +371,7 @@ public static partial class UrlTargetParser
             {
                 if (!IsValidVideoId(v))
                 {
-                    return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_invalid_video_id", PlatformKind.Youtube);
+                    return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_invalid_video_id");
                 }
 
                 bool hasList = listId is not null;
@@ -417,14 +386,7 @@ public static partial class UrlTargetParser
                     ListId: listId,
                     ListKind: listKind,
                     ChannelIdentifier: null,
-                    ChannelTab: null,
-                    SearchQuery: null,
-                    StartTimestampSeconds: timestamp,
-                    IsShortsPath: false,
-                    IsLivePath: false,
-                    NeedsRemoteProbe: false,
-                    CookiePlatform: PlatformKind.Youtube,
-                    SuggestedDefaultScope: DisambiguationScope.SingleVideo);
+                    ChannelTab: null);
             }
 
             if (listId is not null)
@@ -432,7 +394,7 @@ public static partial class UrlTargetParser
                 return CreatePlaylistTarget(original, normalized, listId, listKind);
             }
 
-            return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_missing_video_id", PlatformKind.Youtube);
+            return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_missing_video_id");
         }
 
         // 3. /playlist?list=...
@@ -440,7 +402,7 @@ public static partial class UrlTargetParser
         {
             if (listId is null)
             {
-                return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_missing_list_id", PlatformKind.Youtube);
+                return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_missing_list_id");
             }
 
             if (listKind == PlaylistKind.MixRadio && TryExtractMixSeedVideoId(listId, out string seedVideoId))
@@ -457,14 +419,7 @@ public static partial class UrlTargetParser
                     ListId: listId,
                     ListKind: listKind,
                     ChannelIdentifier: null,
-                    ChannelTab: null,
-                    SearchQuery: null,
-                    StartTimestampSeconds: null,
-                    IsShortsPath: false,
-                    IsLivePath: false,
-                    NeedsRemoteProbe: false,
-                    CookiePlatform: PlatformKind.Youtube,
-                    SuggestedDefaultScope: DisambiguationScope.Playlist);
+                    ChannelTab: null);
             }
 
             return CreatePlaylistTarget(original, normalized, listId, listKind);
@@ -479,7 +434,7 @@ public static partial class UrlTargetParser
             {
                 if (!IsValidVideoId(targetId))
                 {
-                    return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_invalid_video_id", PlatformKind.Youtube);
+                    return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Invalid, "yt_invalid_video_id");
                 }
 
                 return new ParsedUrlTarget(
@@ -493,27 +448,20 @@ public static partial class UrlTargetParser
                     ListId: listId,
                     ListKind: listKind,
                     ChannelIdentifier: null,
-                    ChannelTab: null,
-                    SearchQuery: null,
-                    StartTimestampSeconds: timestamp,
-                    IsShortsPath: head == "shorts",
-                    IsLivePath: head == "live",
-                    NeedsRemoteProbe: false,
-                    CookiePlatform: PlatformKind.Youtube,
-                    SuggestedDefaultScope: DisambiguationScope.SingleVideo);
+                    ChannelTab: null);
             }
         }
 
         // 5. Explicitly addressed channel routes: /@handle[/tab], /channel/UC...[/tab], /c/<name>[/tab], /user/<name>[/tab]
         if (segments.Length >= 1 && segments[0].StartsWith('@'))
         {
-            return CreateChannelOrReject(original, normalized, host, segments[0], segments.Length >= 2 ? segments[1] : null, needsRemoteProbe: false);
+            return CreateChannelOrReject(original, normalized, host, segments[0], segments.Length >= 2 ? segments[1] : null);
         }
 
         if (segments.Length >= 2 && segments[0].ToLowerInvariant() is "channel" or "c" or "user")
         {
             string channelId = $"{segments[0].ToLowerInvariant()}/{segments[1]}";
-            return CreateChannelOrReject(original, normalized, host, channelId, segments.Length >= 3 ? segments[2] : null, needsRemoteProbe: false);
+            return CreateChannelOrReject(original, normalized, host, channelId, segments.Length >= 3 ? segments[2] : null);
         }
 
         // 5b. /attribution_link?u=/watch%3Fv%3D... wraps a regular YouTube path.
@@ -534,8 +482,7 @@ public static partial class UrlTargetParser
                 normalized,
                 PlatformKind.Youtube,
                 UrlTargetKind.Unsupported,
-                "yt_non_content_page",
-                CookiePlatform: PlatformKind.Youtube);
+                "yt_non_content_page");
         }
 
         // 7. Single-segment custom path (e.g. youtube.com/LinusTechTips or /LinusTechTips/videos)
@@ -543,7 +490,7 @@ public static partial class UrlTargetParser
         {
             if (!TryParseChannelTab(segments.Length == 2 ? segments[1] : null, out ChannelTabKind tab))
             {
-                return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Unsupported, "yt_channel_tab_no_media", PlatformKind.Youtube);
+                return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Unsupported, "yt_channel_tab_no_media");
             }
 
             return new ParsedUrlTarget(
@@ -557,14 +504,7 @@ public static partial class UrlTargetParser
                 ListId: listId,
                 ListKind: listKind,
                 ChannelIdentifier: segments[0],
-                ChannelTab: tab,
-                SearchQuery: null,
-                StartTimestampSeconds: null,
-                IsShortsPath: false,
-                IsLivePath: false,
-                NeedsRemoteProbe: true,
-                CookiePlatform: PlatformKind.Youtube,
-                SuggestedDefaultScope: DisambiguationScope.Playlist);
+                ChannelTab: tab);
         }
 
         return CreateRejected(
@@ -572,8 +512,7 @@ public static partial class UrlTargetParser
             normalized,
             PlatformKind.Youtube,
             UrlTargetKind.Unsupported,
-            "yt_unrecognized_path",
-            CookiePlatform: PlatformKind.Youtube);
+            "yt_unrecognized_path");
     }
 
     private static string PreserveYouTubeHost(string host) =>
@@ -594,26 +533,18 @@ public static partial class UrlTargetParser
             ListId: listId,
             ListKind: listKind,
             ChannelIdentifier: null,
-            ChannelTab: null,
-            SearchQuery: null,
-            StartTimestampSeconds: null,
-            IsShortsPath: false,
-            IsLivePath: false,
-            NeedsRemoteProbe: false,
-            CookiePlatform: PlatformKind.Youtube,
-            SuggestedDefaultScope: DisambiguationScope.Playlist);
+            ChannelTab: null);
 
     private static ParsedUrlTarget CreateChannelOrReject(
         string original,
         string normalized,
         string host,
         string channelIdentifier,
-        string? rawTab,
-        bool needsRemoteProbe)
+        string? rawTab)
     {
         if (!TryParseChannelTab(rawTab, out ChannelTabKind tab))
         {
-            return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Unsupported, "yt_channel_tab_no_media", PlatformKind.Youtube);
+            return CreateRejected(original, normalized, PlatformKind.Youtube, UrlTargetKind.Unsupported, "yt_channel_tab_no_media");
         }
 
         // The channel home (bare handle/id or explicit "featured") is not a downloadable list;
@@ -623,15 +554,14 @@ public static partial class UrlTargetParser
             normalized = BuildUri("https", PreserveYouTubeHost(host), $"/{channelIdentifier}/videos", []);
         }
 
-        return CreateChannelTarget(original, normalized, channelIdentifier, tab, needsRemoteProbe);
+        return CreateChannelTarget(original, normalized, channelIdentifier, tab);
     }
 
     private static ParsedUrlTarget CreateChannelTarget(
         string original,
         string normalized,
         string channelIdentifier,
-        ChannelTabKind tab,
-        bool needsRemoteProbe) => new(
+        ChannelTabKind tab) => new(
             OriginalInput: original,
             NormalizedUrl: normalized,
             Platform: PlatformKind.Youtube,
@@ -642,23 +572,14 @@ public static partial class UrlTargetParser
             ListId: null,
             ListKind: PlaylistKind.None,
             ChannelIdentifier: channelIdentifier,
-            ChannelTab: tab,
-            SearchQuery: null,
-            StartTimestampSeconds: null,
-            IsShortsPath: tab == ChannelTabKind.Shorts,
-            // The streams tab lists past broadcasts (downloadable VODs); it is not a live path.
-            IsLivePath: false,
-            NeedsRemoteProbe: needsRemoteProbe,
-            CookiePlatform: PlatformKind.Youtube,
-            SuggestedDefaultScope: DisambiguationScope.Playlist);
+            ChannelTab: tab);
 
     private static ParsedUrlTarget CreateRejected(
         string originalInput,
         string normalizedUrl,
         PlatformKind platform,
         UrlTargetKind targetKind,
-        string rejectionCode,
-        PlatformKind? CookiePlatform = null) => new(
+        string rejectionCode) => new(
             OriginalInput: originalInput,
             NormalizedUrl: normalizedUrl,
             Platform: platform,
@@ -669,14 +590,7 @@ public static partial class UrlTargetParser
             ListId: null,
             ListKind: PlaylistKind.None,
             ChannelIdentifier: null,
-            ChannelTab: null,
-            SearchQuery: null,
-            StartTimestampSeconds: null,
-            IsShortsPath: false,
-            IsLivePath: false,
-            NeedsRemoteProbe: false,
-            CookiePlatform: CookiePlatform,
-            SuggestedDefaultScope: DisambiguationScope.SingleVideo);
+            ChannelTab: null);
 
     public static PlaylistKind ClassifyPlaylistKind(string? listId)
     {
@@ -748,36 +662,6 @@ public static partial class UrlTargetParser
     private static bool IsValidVideoId(string? id) =>
         id is not null && VideoIdRegex().IsMatch(id);
 
-    private static int? TryParseYouTubeTimestamp(IReadOnlyDictionary<string, string> queryMap)
-    {
-        if (!queryMap.TryGetValue("t", out string? raw) && !queryMap.TryGetValue("start", out raw))
-        {
-            return null;
-        }
-
-        raw = raw.Trim().ToLowerInvariant();
-        if (raw.Length == 0)
-        {
-            return null;
-        }
-
-        if (int.TryParse(raw.TrimEnd('s'), out int plainSeconds) && plainSeconds >= 0)
-        {
-            return plainSeconds;
-        }
-
-        Match m = YouTubeDurationTokenRegex().Match(raw);
-        if (!m.Success)
-        {
-            return null;
-        }
-
-        int h = m.Groups["h"].Success ? int.Parse(m.Groups["h"].Value) : 0;
-        int min = m.Groups["m"].Success ? int.Parse(m.Groups["m"].Value) : 0;
-        int sec = m.Groups["s"].Success ? int.Parse(m.Groups["s"].Value) : 0;
-        return (h * 3600) + (min * 60) + sec;
-    }
-
     private static IEnumerable<KeyValuePair<string, string>> ParseQuery(string query)
     {
         if (string.IsNullOrEmpty(query))
@@ -830,9 +714,6 @@ public static partial class UrlTargetParser
 
     [GeneratedRegex(@"^ytsearch(?:all|[1-9][0-9]*)$", RegexOptions.CultureInvariant)]
     private static partial Regex YtSearchPrefixRegex();
-
-    [GeneratedRegex(@"^(?:(?<h>\d+)h)?(?:(?<m>\d+)m)?(?:(?<s>\d+)s)?$", RegexOptions.CultureInvariant)]
-    private static partial Regex YouTubeDurationTokenRegex();
 
     [GeneratedRegex(@"^https?://x\.com/(?:\w+|i(?:/web)?)/(?:status|statuses)/(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex XStatusRegex();

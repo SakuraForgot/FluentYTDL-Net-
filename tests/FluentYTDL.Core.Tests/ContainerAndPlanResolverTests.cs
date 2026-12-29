@@ -99,7 +99,7 @@ public sealed class ContainerAndPlanResolverTests
                     KeepExternal: true),
             });
 
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, HasAccountCredential: true));
 
         Assert.True(plan.IsExecutable);
         Assert.Equal(SubtitleResolutionMode.ExactTracks, plan.Subtitles.ResolutionMode);
@@ -123,7 +123,7 @@ public sealed class ContainerAndPlanResolverTests
                 Video = new VideoSelectionExplicit("nonexistent-999"),
             });
 
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, HasAccountCredential: true));
         Assert.False(plan.IsExecutable);
         Assert.Equal("explicit_stream_missing", plan.BlockedReasonCode);
     }
@@ -140,7 +140,7 @@ public sealed class ContainerAndPlanResolverTests
                 MinAcceptableNominalTier = new IntSettingExplicit(1080),
             });
 
-        RuntimeCapabilities restrictedEnv = new(PotEnabled: false, IsAnonymousMode: true, AccountSabrRestricted: false, HasAccountCredential: false);
+        RuntimeCapabilities restrictedEnv = new(PotEnabled: false, IsAnonymousMode: true, HasAccountCredential: false);
 
         // Step 1: Deferred blind plan builds -S res:1080 + language filters
         ExecutionPlan blindPlan = PlanResolver.ResolvePlan(null, intent, restrictedEnv);
@@ -166,7 +166,7 @@ public sealed class ContainerAndPlanResolverTests
         GlobalDefaultsConfig global = GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL");
         EffectiveIntent defaultIntent = IntentCascade.Collapse(global);
 
-        ExecutionPlan blockedLive = PlanResolver.ResolvePlan(live, defaultIntent, new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true));
+        ExecutionPlan blockedLive = PlanResolver.ResolvePlan(live, defaultIntent, new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, HasAccountCredential: true));
         Assert.False(blockedLive.IsExecutable);
         Assert.Equal("live_stream_not_supported", blockedLive.BlockedReasonCode);
 
@@ -180,7 +180,7 @@ public sealed class ContainerAndPlanResolverTests
                 LoudnessNormalize = new BoolSettingExplicit(true),
             });
 
-        ExecutionPlan audioPlan = PlanResolver.ResolvePlan(ultrawide, audioIntent, new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true));
+        ExecutionPlan audioPlan = PlanResolver.ResolvePlan(ultrawide, audioIntent, new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, HasAccountCredential: true));
         Assert.True(audioPlan.IsExecutable);
         Assert.True(audioPlan.CliSpec.ExtractAudio);
         Assert.Equal("mp3", audioPlan.Container.ResolvedExtension);
@@ -194,14 +194,14 @@ public sealed class ContainerAndPlanResolverTests
         CanonicalMedia baseMedia = LoadMedia("yt_ultrawide_hdr_multiaudio.json");
         GlobalDefaultsConfig global = GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL");
         EffectiveIntent defaultIntent = IntentCascade.Collapse(global);
-        var healthyEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: false, HasAccountCredential: false, PotReady: true);
+        var healthyEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, HasAccountCredential: false, PotReady: true);
 
         // 1. Clean 720p beats 1080p maybe-DRM and 1080p MISSING POT.
-        VideoStreamFact maybe1080 = new("m1080", "mp4", 1920, 1080, 1080, 1080, 1080, 30, DynamicRangeKind.Sdr, "SDR", VideoCodecFamily.Avc1, "avc1", 4000, 4000, false, null, FileSizeKind.Unknown, "m3u8_native", null, HasMaybeDrm: true);
-        VideoStreamFact pot1080 = new("p1080", "mp4", 1920, 1080, 1080, 1080, 1080, 30, DynamicRangeKind.Sdr, "SDR", VideoCodecFamily.Avc1, "avc1", 4000, 4000, false, null, FileSizeKind.Unknown, "https", "1080p MISSING POT", IsMissingPot: true);
-        VideoStreamFact clean720 = new("c720", "mp4", 1280, 720, 720, 720, 720, 30, DynamicRangeKind.Sdr, "SDR", VideoCodecFamily.Avc1, "avc1", 2000, 2000, false, null, FileSizeKind.Unknown, "https", null);
+        VideoStreamFact maybe1080 = new("m1080", "mp4", 1920, 1080, 1080, 30, DynamicRangeKind.Sdr, VideoCodecFamily.Avc1, "avc1", 4000, 4000, false, null, FileSizeKind.Unknown, "m3u8_native", HasMaybeDrm: true);
+        VideoStreamFact pot1080 = new("p1080", "mp4", 1920, 1080, 1080, 30, DynamicRangeKind.Sdr, VideoCodecFamily.Avc1, "avc1", 4000, 4000, false, null, FileSizeKind.Unknown, "https", IsMissingPot: true);
+        VideoStreamFact clean720 = new("c720", "mp4", 1280, 720, 720, 30, DynamicRangeKind.Sdr, VideoCodecFamily.Avc1, "avc1", 2000, 2000, false, null, FileSizeKind.Unknown, "https");
 
-        CanonicalMedia rankedMedia = baseMedia with { VideoStreams = [maybe1080, pot1080, clean720], MaxNominalVideoTier = 720, HasMissingPotStreams = true };
+        CanonicalMedia rankedMedia = baseMedia with { VideoStreams = [maybe1080, pot1080, clean720], MaxNominalVideoTier = 720};
         ExecutionPlan rankedPlan = PlanResolver.ResolvePlan(rankedMedia, defaultIntent, healthyEnv);
         Assert.Equal("c720", rankedPlan.Video.SelectedFormatId);
         Assert.DoesNotContain(rankedPlan.Diagnostics, d => d.Code == "degraded_stream_fallback_used");
@@ -212,8 +212,8 @@ public sealed class ContainerAndPlanResolverTests
         Assert.Equal("m1080", maybeOnlyPlan.Video.SelectedFormatId);
 
         // 3. When only degraded streams remain, pick the least-broken one and emit degraded warning.
-        VideoStreamFact damaged720 = clean720 with { FormatId = "d720", IsDamagedOrBroken = true, FormatNote = "DAMAGED" };
-        ExecutionPlan degradedPlan = PlanResolver.ResolvePlan(baseMedia with { VideoStreams = [pot1080, damaged720], MaxNominalVideoTier = 1080, HasMissingPotStreams = true }, defaultIntent, healthyEnv);
+        VideoStreamFact damaged720 = clean720 with { FormatId = "d720", IsDamagedOrBroken = true};
+        ExecutionPlan degradedPlan = PlanResolver.ResolvePlan(baseMedia with { VideoStreams = [pot1080, damaged720], MaxNominalVideoTier = 1080}, defaultIntent, healthyEnv);
         Assert.Equal("p1080", degradedPlan.Video.SelectedFormatId);
         Assert.Contains(degradedPlan.Diagnostics, d => d.Code == "degraded_stream_fallback_used" && d.Severity == PlanDiagnosticSeverity.Warning);
     }
@@ -226,20 +226,20 @@ public sealed class ContainerAndPlanResolverTests
         EffectiveIntent intent = IntentCascade.Collapse(global);
 
         // 1. POT server not ready, but nothing says that YouTube holds anything back: the video may just be 720p.
-        var brokenPotEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: false, HasAccountCredential: false, PotReady: false);
+        var brokenPotEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, HasAccountCredential: false, PotReady: false);
         ExecutionPlan brokenPotPlan = PlanResolver.ResolvePlan(native720, intent, brokenPotEnv);
         Assert.Null(brokenPotPlan.QualityCheck.Restriction);
         Assert.DoesNotContain(brokenPotPlan.Diagnostics, d => d.Code == "quality_restricted_hint");
 
         // 2. Guest with ready POT and native 720p (no SABR/MISSING POT markers) -> no false-positive warning.
-        var healthyGuestEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: false, HasAccountCredential: false, PotReady: true);
+        var healthyGuestEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, HasAccountCredential: false, PotReady: true);
         ExecutionPlan healthyGuestPlan = PlanResolver.ResolvePlan(native720, intent, healthyGuestEnv);
         Assert.Null(healthyGuestPlan.QualityCheck.Restriction);
         Assert.DoesNotContain(healthyGuestPlan.Diagnostics, d => d.Code == "quality_restricted_hint");
 
         // 3. Temporary guest with saved account when SABR/MISSING POT restriction appears -> suggests exit_guest_mode.
         CanonicalMedia restrictedGuest720 = native720 with { SabrRestrictedSuspected = true };
-        var tempGuestWithAccountEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: false, HasAccountCredential: true, PotReady: true);
+        var tempGuestWithAccountEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, HasAccountCredential: true, PotReady: true);
         ExecutionPlan tempGuestPlan = PlanResolver.ResolvePlan(restrictedGuest720, intent, tempGuestWithAccountEnv);
         Assert.Equal(QualityRestrictionKind.SabrForced, tempGuestPlan.QualityCheck.Restriction);
         Assert.Contains(tempGuestPlan.Diagnostics, d => d.Code == "quality_restricted_hint" && d.SuggestedActionCode == "exit_guest_mode");
@@ -266,18 +266,14 @@ public sealed class ContainerAndPlanResolverTests
             FormatId: "140",
             Ext: "m4a",
             CodecFamily: AudioCodecFamily.Aac,
-            RawAudioCodec: "mp4a.40.2",
             LanguageCode: "en",
             DisplayLanguage: "English",
             Role: AudioTrackRole.Original,
-            LanguagePreference: 10,
             AudioBitrateKbps: 128,
-            SampleRateHz: 44100,
             Channels: 2,
             SizeBytes: 2_000_000,
-            SizeKind: FileSizeKind.Exact,
-            FormatNote: "medium");
-        AudioStreamFact separateAudio2 = separateAudio1 with { FormatId = "251", Ext = "webm", CodecFamily = AudioCodecFamily.Opus, RawAudioCodec = "opus", LanguageCode = "ja" };
+            SizeKind: FileSizeKind.Exact);
+        AudioStreamFact separateAudio2 = separateAudio1 with { FormatId = "251", Ext = "webm", CodecFamily = AudioCodecFamily.Opus, LanguageCode = "ja" };
 
         CanonicalMedia muxedMedia = baseMedia with
         {
@@ -297,7 +293,7 @@ public sealed class ContainerAndPlanResolverTests
         ExecutionPlan plan = PlanResolver.ResolvePlan(
             muxedMedia,
             intent,
-            new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true, PotReady: true));
+            new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, HasAccountCredential: true, PotReady: true));
 
         Assert.True(plan.IsExecutable);
         Assert.False(plan.Audio.Enabled);

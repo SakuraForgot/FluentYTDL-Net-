@@ -31,7 +31,6 @@ public static class TypeScriptContractEmitter
         typeof(EffectiveIntent),
         typeof(RuntimeCapabilities),
         typeof(ExecutionPlan),
-        typeof(PlanReceipt),
         typeof(VideoSelectionOverride),
         typeof(AudioSelectionOverride),
         typeof(SubtitleSelectionOverride),

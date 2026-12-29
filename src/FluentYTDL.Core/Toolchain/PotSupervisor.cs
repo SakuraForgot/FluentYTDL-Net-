@@ -318,11 +318,8 @@ public sealed class PotSupervisor : IDisposable
             denoCheck.Compatible,
             pingVersionMatch,
             Port,
-            pingVersionMatch ? pingVersion : bundleCheck.Version,
-            pingVersionMatch ? uptimeSec : null,
             steps,
-            statusCode,
-            pendingVer);
+            statusCode);
     }
 
     public void Stop()

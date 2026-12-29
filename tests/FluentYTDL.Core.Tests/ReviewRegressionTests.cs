@@ -16,7 +16,6 @@ public sealed class ReviewRegressionTests
     private static readonly RuntimeCapabilities LoggedIn = new(
         PotEnabled: true,
         IsAnonymousMode: false,
-        AccountSabrRestricted: false,
         HasAccountCredential: true);
 
     private static CanonicalMedia LoadMedia(string fixtureName)
@@ -71,13 +70,12 @@ public sealed class ReviewRegressionTests
     // ---------- URL routing ----------
 
     [Fact]
-    public void YoutuBeShortLink_NormalizesToWatchUrlAndKeepsTimestamp()
+    public void YoutuBeShortLink_NormalizesToWatchUrl()
     {
         ParsedUrlTarget t = UrlTargetParser.ParseSingle("https://youtu.be/dQw4w9WgXcQ?si=abc&t=1m30s");
 
         Assert.True(t.Accepted);
         Assert.Equal("dQw4w9WgXcQ", t.VideoId);
-        Assert.Equal(90, t.StartTimestampSeconds);
         Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s", t.NormalizedUrl);
     }
 
@@ -118,13 +116,12 @@ public sealed class ReviewRegressionTests
     }
 
     [Fact]
-    public void StreamsTab_IsNotTreatedAsLivePath()
+    public void StreamsTab_IsAChannelTab()
     {
         ParsedUrlTarget t = UrlTargetParser.ParseSingle("https://www.youtube.com/@MrBeast/streams");
 
         Assert.True(t.Accepted);
         Assert.Equal(ChannelTabKind.Streams, t.ChannelTab);
-        Assert.False(t.IsLivePath);
     }
 
     [Fact]
@@ -150,7 +147,7 @@ public sealed class ReviewRegressionTests
         Assert.Equal("dQw4w9WgXcQ", b.Targets[0].VideoId);
         Assert.Equal("aaaaaaaaaaa", b.Targets[1].VideoId);
         Assert.Equal(UrlTargetKind.YtSearch, b.Targets[2].TargetKind);
-        Assert.Equal("lofi hip hop", b.Targets[2].SearchQuery);
+        Assert.EndsWith(":lofi hip hop", b.Targets[2].NormalizedUrl);
     }
 
     // ---------- Blind (fact-less) plans ----------
@@ -162,9 +159,7 @@ public sealed class ReviewRegressionTests
         ExecutionPlan resolved = PlanResolver.ResolvePlan(LoadMedia("yt_shorts_portrait_1080.json"), DefaultIntent(), LoggedIn);
 
         Assert.True(blind.RequiresFactsBeforeExecution);
-        Assert.True(blind.Receipt.RequiresFactsBeforeExecution);
         Assert.False(resolved.RequiresFactsBeforeExecution);
-        Assert.False(resolved.Receipt.RequiresFactsBeforeExecution);
     }
 
     [Fact]
@@ -363,9 +358,7 @@ public sealed class ReviewRegressionTests
         Assert.True(channelIdOnly.Accepted);
         Assert.Equal("https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA/videos", channelIdOnly.NormalizedUrl);
 
-        // Single-segment custom paths still need remote probing before assuming a channel tab.
         ParsedUrlTarget customPath = UrlTargetParser.ParseSingle("https://www.youtube.com/LinusTechTips");
-        Assert.True(customPath.NeedsRemoteProbe);
         Assert.Equal(UrlTargetKind.YtCustomPath, customPath.TargetKind);
         Assert.Equal("https://www.youtube.com/LinusTechTips", customPath.NormalizedUrl);
     }
@@ -374,8 +367,8 @@ public sealed class ReviewRegressionTests
     public void AutoMultistream_DoesNotGrabMacroVariantWhenPreferenceAlreadySatisfied()
     {
         CanonicalMedia baseMedia = LoadMedia("yt_ultrawide_hdr_multiaudio.json");
-        AudioStreamFact zhHans = new("251-zh-hans", "webm", AudioCodecFamily.Opus, "opus", "zh-Hans", "Chinese (Simplified)", AudioTrackRole.Dub, -1, 160, 48000, 2, null, FileSizeKind.Unknown, null);
-        AudioStreamFact zhHant = new("251-zh-hant", "webm", AudioCodecFamily.Opus, "opus", "zh-Hant", "Chinese (Traditional)", AudioTrackRole.Dub, -1, 160, 48000, 2, null, FileSizeKind.Unknown, null);
+        AudioStreamFact zhHans = new("251-zh-hans", "webm", AudioCodecFamily.Opus, "zh-Hans", "Chinese (Simplified)", AudioTrackRole.Dub, 160, 2, null, FileSizeKind.Unknown);
+        AudioStreamFact zhHant = new("251-zh-hant", "webm", AudioCodecFamily.Opus, "zh-Hant", "Chinese (Traditional)", AudioTrackRole.Dub, 160, 2, null, FileSizeKind.Unknown);
         AudioStreamFact enUs = baseMedia.AudioStreams.Single(a => a.FormatId == "140-def-en");
         CanonicalMedia media = baseMedia with { AudioStreams = [zhHans, zhHant, enUs] };
 

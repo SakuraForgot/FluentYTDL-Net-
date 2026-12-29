@@ -78,16 +78,6 @@ public enum ChannelTabKind
     Playlists,
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter<DisambiguationScope>))]
-public enum DisambiguationScope
-{
-    [JsonStringEnumMemberName("single_video")]
-    SingleVideo,
-
-    [JsonStringEnumMemberName("playlist")]
-    Playlist,
-}
-
 public sealed record ParsedUrlTarget(
     string OriginalInput,
     string NormalizedUrl,
@@ -99,14 +89,7 @@ public sealed record ParsedUrlTarget(
     string? ListId,
     PlaylistKind ListKind,
     string? ChannelIdentifier,
-    ChannelTabKind? ChannelTab,
-    string? SearchQuery,
-    int? StartTimestampSeconds,
-    bool IsShortsPath,
-    bool IsLivePath,
-    bool NeedsRemoteProbe,
-    PlatformKind? CookiePlatform,
-    DisambiguationScope SuggestedDefaultScope);
+    ChannelTabKind? ChannelTab);
 
 public sealed record BatchParseResult(
     IReadOnlyList<ParsedUrlTarget> Targets);

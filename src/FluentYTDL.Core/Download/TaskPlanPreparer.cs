@@ -184,10 +184,7 @@ internal sealed class TaskPlanPreparer(
         RuntimeCapabilities caps = new(
             PotEnabled: settings.PotEnabled,
             IsAnonymousMode: AccountPlatform(work.Target) == AccountPlatformKind.YouTube && authState.IsEffectiveGuest,
-            AccountSabrRestricted: authState.EffectiveSabrOnly,
             HasAccountCredential: authState.SavedProfile is not null,
-            ConcurrentFragments: settings.ConcurrentFragments,
-            Retries: settings.RetryBudget,
             PotReady: potReady);
         return PlanResolver.ResolvePlan(media, work.Intent, caps, auth.Sabr.Policy);
     }

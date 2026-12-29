@@ -342,7 +342,7 @@ public sealed class AuthService
         List<CookieEntryData> allowed = FilterUsable(platform, cookies);
         if (!HasValidCoreMarker(platform, allowed))
         {
-            return new CookieImportResult(false, null, 0, "cookie_import_missing_core_marker", "Required domain authentication cookies were not found.");
+            return new CookieImportResult(false, null, 0, "cookie_import_missing_core_marker");
         }
 
         string formatted = FormatNetscapeCookies(allowed);
@@ -537,7 +537,7 @@ public sealed class AuthService
         (IReadOnlyList<CookieEntryData> parsed, string? errCode) = ParseAndFilterNetscapeCookies(platform, rawNetscapeText);
         if (errCode is not null)
         {
-            return new CookieImportResult(false, null, 0, errCode, errCode);
+            return new CookieImportResult(false, null, 0, errCode);
         }
 
         string formatted = FormatNetscapeCookies(parsed);
@@ -562,26 +562,21 @@ public sealed class AuthService
             })
             .ToList();
         AccountProfileRecord? active = profiles.FirstOrDefault(p => p.IsActive) ?? profiles.FirstOrDefault();
-        bool anon = platform == AccountPlatformKind.YouTube && _settings.GetSnapshot().TemporaryAnonymousMode;
 
         if (active is null)
         {
-            return new AccountAuthStatus(null, platform, false, 0, false, false, anon, null, null, profiles);
+            return new AccountAuthStatus(null, platform, false, false, false, profiles);
         }
 
-        (bool ok, string? text, string? err) = TryDecryptProfile(active);
+        (bool ok, string? text, _) = TryDecryptProfile(active);
         if (!ok || text is null)
         {
             return new AccountAuthStatus(
                 active.ProfileId,
                 platform,
                 HasSavedCookie: File.Exists(Path.Combine(_paths.AuthDir, active.DpapiFileName)),
-                0,
                 HasValidAuthMarker: false,
                 active.SabrOnly,
-                anon,
-                active.UpdatedAtUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                err,
                 profiles);
         }
 
@@ -590,12 +585,8 @@ public sealed class AuthService
             active.ProfileId,
             platform,
             HasSavedCookie: true,
-            parsed.Count,
             HasValidAuthMarker: HasValidCoreMarker(platform, parsed),
             active.SabrOnly,
-            anon,
-            active.UpdatedAtUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-            null,
             profiles);
     }
 
@@ -788,7 +779,7 @@ public sealed class AuthService
     {
         if (!OperatingSystem.IsWindows())
         {
-            return new CookieImportResult(false, null, 0, "dpapi_windows_required", "Windows DPAPI required.");
+            return new CookieImportResult(false, null, 0, "dpapi_windows_required");
         }
 
         string profileId = string.IsNullOrWhiteSpace(existingProfileId)
@@ -825,7 +816,7 @@ public sealed class AuthService
             await _pot.InvalidateCachesAsync(ct).ConfigureAwait(false);
         }
 
-        return new CookieImportResult(true, profileId, cookieCount, null, null);
+        return new CookieImportResult(true, profileId, cookieCount, null);
     }
 
     private (bool Ok, string? PlainText, string? ErrorCode) TryDecryptProfile(AccountProfileRecord profile)

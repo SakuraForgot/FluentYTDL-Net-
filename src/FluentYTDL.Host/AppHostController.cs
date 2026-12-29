@@ -341,7 +341,7 @@ internal sealed class AppHostController : IAsyncDisposable
 
             if (urls.Count > 0)
             {
-                BroadcastPush("external.url", new ExternalUrlNotificationPayload(urls, "cli"), AppJsonContext.Default.ExternalUrlNotificationPayload);
+                BroadcastPush("external.url", new ExternalUrlNotificationPayload(urls), AppJsonContext.Default.ExternalUrlNotificationPayload);
             }
         });
     }
@@ -353,7 +353,7 @@ internal sealed class AppHostController : IAsyncDisposable
             return;
         }
 
-        BroadcastPush("clipboard.detected", new ExternalUrlNotificationPayload(urls, "clipboard"), AppJsonContext.Default.ExternalUrlNotificationPayload);
+        BroadcastPush("clipboard.detected", new ExternalUrlNotificationPayload(urls), AppJsonContext.Default.ExternalUrlNotificationPayload);
     }
 
     public void OpenOrFocusDetachedWindow(string route)
@@ -542,7 +542,6 @@ internal sealed class AppHostController : IAsyncDisposable
             AppRoot: Paths.AppRoot,
             DataRoot: Paths.DataRoot,
             DefaultDownloadDir: Paths.ResolveDefaultDownloadDirectory(),
-            EffectiveLanguage: ResolveEffectiveLanguage(settings.Language),
             IsWindowMaximized: maximized,
             WindowRoute: callerForm.Route,
             Settings: settings,
@@ -598,7 +597,7 @@ internal sealed class AppHostController : IAsyncDisposable
             forceGuestMode: media.ResolvedAsGuest).ConfigureAwait(false);
         ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, caps, SabrPolicy);
 
-        return Ok(req.RequestId, new ExtractSingleResponse(target, media, intent, plan), AppJsonContext.Default.ExtractSingleResponse);
+        return Ok(req.RequestId, new ExtractSingleResponse(target, media, plan), AppJsonContext.Default.ExtractSingleResponse);
     }
 
     private async Task<IpcResponseEnvelope> HandleVideoPreviewAsync(IpcRequestEnvelope req, CancellationToken ct)
@@ -650,8 +649,6 @@ internal sealed class AppHostController : IAsyncDisposable
                                 body.StreamId,
                                 chunk,
                                 IsComplete: false,
-                                TotalSoFar: totalCount,
-                                null,
                                 null,
                                 playlistTitle,
                                 playlistUploader),
@@ -676,8 +673,6 @@ internal sealed class AppHostController : IAsyncDisposable
                     body.StreamId,
                     tail,
                     IsComplete: true,
-                    TotalSoFar: totalCount,
-                    null,
                     null,
                     playlistTitle,
                     playlistUploader),
@@ -694,9 +689,7 @@ internal sealed class AppHostController : IAsyncDisposable
                     body.StreamId,
                     tail,
                     IsComplete: true,
-                    TotalSoFar: totalCount,
                     "cancelled",
-                    "Playlist enumeration cancelled",
                     playlistTitle,
                     playlistUploader),
                 AppJsonContext.Default.PlaylistStreamBatchPayload);
@@ -710,9 +703,7 @@ internal sealed class AppHostController : IAsyncDisposable
                     body.StreamId,
                     buffer.ToArray(),
                     IsComplete: true,
-                    TotalSoFar: totalCount,
                     ex.Diagnosis.Code,
-                    ex.Message,
                     playlistTitle,
                     playlistUploader,
                     ex.Diagnosis.RouteFailures),
@@ -766,7 +757,7 @@ internal sealed class AppHostController : IAsyncDisposable
             ct,
             forceGuestMode: body.Media?.ResolvedAsGuest).ConfigureAwait(false);
         ExecutionPlan plan = PlanResolver.ResolvePlan(body.Media, intent, caps, SabrPolicy);
-        return Ok(req.RequestId, new ResolvePlanResponse(intent, plan), AppJsonContext.Default.ResolvePlanResponse);
+        return Ok(req.RequestId, new ResolvePlanResponse(plan), AppJsonContext.Default.ResolvePlanResponse);
     }
 
     private async Task<IpcResponseEnvelope> HandleEnqueueSingleAsync(IpcRequestEnvelope req, CancellationToken ct)
@@ -922,11 +913,11 @@ internal sealed class AppHostController : IAsyncDisposable
                 }
 
                 await Downloads.AbortForRemovalAsync(body.TaskId, outputDirHint, ct).ConfigureAwait(false);
-                (bool removed, int deleted, int _) = await Database.RemoveTaskAsync(body.TaskId, body.DeleteFiles, ct).ConfigureAwait(false);
+                (bool removed, _, _) = await Database.RemoveTaskAsync(body.TaskId, body.DeleteFiles, ct).ConfigureAwait(false);
                 TaskPageResult reloaded = Downloads.OverlayActiveTaskSnapshots(
                     await Database.QueryTasksPageAsync(100, ct: ct).ConfigureAwait(false));
                 BroadcastPush("tasks.reloaded", reloaded, AppJsonContext.Default.TaskPageResult);
-                return Ok(req.RequestId, new TaskControlResponse(removed, DeletedFiles: deleted), AppJsonContext.Default.TaskControlResponse);
+                return Ok(req.RequestId, new TaskControlResponse(removed), AppJsonContext.Default.TaskControlResponse);
             }
             case "open_file":
             {
@@ -1387,10 +1378,7 @@ internal sealed class AppHostController : IAsyncDisposable
         return new RuntimeCapabilities(
             PotEnabled: settings.PotEnabled,
             IsAnonymousMode: acctPlatform == AccountPlatformKind.YouTube && auth.IsEffectiveGuest,
-            AccountSabrRestricted: auth.EffectiveSabrOnly,
             HasAccountCredential: auth.SavedProfile is not null,
-            ConcurrentFragments: settings.ConcurrentFragments,
-            Retries: settings.RetryBudget,
             PotReady: potReady);
     }
 

@@ -17,7 +17,7 @@ public sealed class DownloadListExpanderTests
 
     private static MediaSummary Entry(string id) => new(
         id, PlatformKind.Youtube, $"https://www.youtube.com/watch?v={id}", $"Title {id}",
-        null, null, null, LiveBroadcastState.NotLive, null, null, null);
+        null, null, null, LiveBroadcastState.NotLive, null, null);
 
     private static DownloadListExpander.ListReader Reader(int count, Action<int>? onRead = null) =>
         async (target, maxEntries, onEntry, ct) =>

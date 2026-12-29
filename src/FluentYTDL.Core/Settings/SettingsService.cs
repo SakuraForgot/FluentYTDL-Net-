@@ -15,22 +15,6 @@ public sealed class SettingsService
 {
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-    private static readonly HashSet<string> LegacyDeadKeys = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "subtitle_quality_check",
-        "subtitle_remove_ads",
-        "subtitle_fallback_to_english",
-        "subtitle_max_languages",
-        "subtitle_type_preference",
-        "subtitle_enable_auto_captions",
-        "auth_mode",
-        "oauth2_status",
-        "cookie_auto_sync_enabled",
-        "cookie_managed_path",
-        "audio_multistream_default_count",
-        "remove_task_ask_delete_source",
-    };
-
     private readonly AppPaths _paths;
     private readonly Lock _gate = new();
     private AppSettings _current;
@@ -81,10 +65,9 @@ public sealed class SettingsService
     }
 
     /// <summary>
-    /// Best-effort importer for legacy FluentYTDL Python <c>config.json</c> (ignores all 12 dead keys,
-    /// <c>*_migrated</c> flags, and legacy <c>quality_guard_*</c> keys).
+    /// Best-effort importer for legacy FluentYTDL Python <c>config.json</c> (keys the app no longer has are skipped).
     /// </summary>
-    public (AppSettings Imported, IReadOnlyList<string> IgnoredLegacyKeys) ImportLegacyConfigJson(string legacyJsonText)
+    public AppSettings ImportLegacyConfigJson(string legacyJsonText)
     {
         using JsonDocument doc = JsonDocument.Parse(legacyJsonText);
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
@@ -92,25 +75,14 @@ public sealed class SettingsService
             throw new InvalidDataException("Legacy config root must be a JSON object.");
         }
 
-        List<string> ignored = [];
         AppSettings s = GetSnapshot();
 
         foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
         {
-            if (LegacyDeadKeys.Contains(prop.Name) ||
-                prop.Name.EndsWith("_migrated", StringComparison.OrdinalIgnoreCase) ||
-                prop.Name.StartsWith("remove_task_ask_", StringComparison.OrdinalIgnoreCase) ||
-                prop.Name.StartsWith("quality_guard_", StringComparison.OrdinalIgnoreCase))
-            {
-                ignored.Add(prop.Name);
-                continue;
-            }
-
             s = ApplyLegacyProperty(s, prop.Name, prop.Value);
         }
 
-        AppSettings saved = Save(s);
-        return (saved, ignored);
+        return Save(s);
     }
 
     private AppSettings ApplyLegacyProperty(AppSettings s, string key, JsonElement value)

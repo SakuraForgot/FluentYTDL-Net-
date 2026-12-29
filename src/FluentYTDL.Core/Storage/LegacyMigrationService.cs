@@ -26,7 +26,6 @@ public static class LegacyMigrationService
         CancellationToken ct = default)
     {
         bool importedSettings = false;
-        List<string> ignoredKeys = [];
         int importedTasks = 0;
         int skippedTasks = 0;
 
@@ -39,8 +38,7 @@ public static class LegacyMigrationService
             }
 
             string rawJson = await File.ReadAllTextAsync(fullCfg, ct).ConfigureAwait(false);
-            (_, IReadOnlyList<string> ignored) = settings.ImportLegacyConfigJson(rawJson);
-            ignoredKeys.AddRange(ignored);
+            settings.ImportLegacyConfigJson(rawJson);
             importedSettings = true;
         }
 
@@ -181,7 +179,6 @@ public static class LegacyMigrationService
 
         return new LegacyImportResult(
             ImportedSettings: importedSettings,
-            IgnoredLegacyKeys: ignoredKeys,
             ImportedTaskCount: importedTasks,
             SkippedTaskCount: skippedTasks,
             Settings: settings.GetSnapshot());

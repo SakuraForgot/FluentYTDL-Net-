@@ -444,8 +444,5 @@ public sealed record EffectiveIntent(
 public sealed record RuntimeCapabilities(
     bool PotEnabled,
     bool IsAnonymousMode,
-    bool AccountSabrRestricted,
     bool HasAccountCredential,
-    int ConcurrentFragments = 4,
-    int Retries = 10,
     bool PotReady = true);

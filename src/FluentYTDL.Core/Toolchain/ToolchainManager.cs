@@ -872,7 +872,6 @@ public sealed class ToolchainManager
 
             EmitDownloadProgress(new ToolDownloadProgressPayload(ExternalToolKind.PotProvider, "preparing", 0, null, null));
             await BuildAndPreAcceptCandidateAsync(
-                deno,
                 stageRoot,
                 candidatePotDir,
                 candidatePluginRoot,
@@ -931,7 +930,6 @@ public sealed class ToolchainManager
             if (ext == ".zip" && PotBundleManager.TryReadPluginArchiveVersion(sourcePackagePath, out string? pluginOnlyVer, out string? _))
             {
                 return await PreparePluginOnlyImportAsync(
-                    deno,
                     stageRoot,
                     sourcePackagePath,
                     pluginOnlyVer!,
@@ -968,7 +966,6 @@ public sealed class ToolchainManager
                     }
 
                     return await PreparePluginOnlyImportAsync(
-                        deno,
                         stageRoot,
                         packedZip,
                         packedVer!,
@@ -1036,7 +1033,7 @@ public sealed class ToolchainManager
                     PotBundleManager.WritePotManifest(candidatePotDir, candidatePluginZip, fullPluginVer);
                 }
 
-                await RunPreAcceptanceStepAsync(deno, candidatePotDir, candidatePluginRoot, fullPluginVer, ct).ConfigureAwait(false);
+                await RunPreAcceptanceStepAsync(candidatePotDir, candidatePluginRoot, fullPluginVer, ct).ConfigureAwait(false);
                 (ToolStatusRecord res1, bool tr1) = await ActivatePreparedPotBundleAsync(stageRoot, candidatePotDir, candidatePluginZip, fullPluginVer, ct).ConfigureAwait(false);
                 transferredOwnership = tr1;
                 return res1;
@@ -1074,7 +1071,6 @@ public sealed class ToolchainManager
                 }
 
                 await BuildAndPreAcceptCandidateAsync(
-                    deno,
                     stageRoot,
                     candidatePotDir,
                     candidatePluginRoot,
@@ -1103,7 +1099,6 @@ public sealed class ToolchainManager
     }
 
     private async Task<ToolStatusRecord> PreparePluginOnlyImportAsync(
-        DenoValidationResult deno,
         string stageRoot,
         string pluginZipPath,
         string pluginVersion,
@@ -1163,7 +1158,7 @@ public sealed class ToolchainManager
         File.Copy(AppPaths.EnsureExtendedLengthPrefix(pluginZipPath), AppPaths.EnsureExtendedLengthPrefix(candidatePluginZip), overwrite: true);
         PotBundleManager.WritePotManifest(candidatePotDir, candidatePluginZip, pluginVersion);
 
-        await RunPreAcceptanceStepAsync(deno, candidatePotDir, candidatePluginRoot, pluginVersion, ct).ConfigureAwait(false);
+        await RunPreAcceptanceStepAsync(candidatePotDir, candidatePluginRoot, pluginVersion, ct).ConfigureAwait(false);
 
         (ToolStatusRecord res, bool transferred) = await ActivatePreparedPotBundleAsync(
             stageRoot,
@@ -1176,7 +1171,6 @@ public sealed class ToolchainManager
     }
 
     private async Task BuildAndPreAcceptCandidateAsync(
-        DenoValidationResult deno,
         string stageRoot,
         string candidatePotDir,
         string candidatePluginRoot,
@@ -1214,11 +1208,10 @@ public sealed class ToolchainManager
         }
 
         PotBundleManager.WritePotManifest(candidatePotDir, candidatePluginZip, version, rawTag, sourceUrl, pluginUrl);
-        await RunPreAcceptanceStepAsync(deno, candidatePotDir, candidatePluginRoot, version, ct).ConfigureAwait(false);
+        await RunPreAcceptanceStepAsync(candidatePotDir, candidatePluginRoot, version, ct).ConfigureAwait(false);
     }
 
     private async Task RunPreAcceptanceStepAsync(
-        DenoValidationResult deno,
         string candidatePotDir,
         string candidatePluginRoot,
         string version,

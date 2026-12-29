@@ -69,8 +69,6 @@ export type SubtitleSourcePolicy = 'manual_only' | 'manual_and_asr' | 'all';
 
 export type ChannelTabKind = 'videos' | 'shorts' | 'streams' | 'releases' | 'playlists';
 
-export type DisambiguationScope = 'single_video' | 'playlist';
-
 export type PlatformKind = 'youtube' | 'twitter' | 'unknown';
 
 export type PlaylistKind = 'none' | 'standard' | 'mix_radio';
@@ -319,12 +317,8 @@ export interface AccountAuthStatus {
   readonly activeProfileId: string | null;
   readonly platform: AccountPlatformKind;
   readonly hasSavedCookie: boolean;
-  readonly cookieCount: number;
   readonly hasValidAuthMarker: boolean;
   readonly sabrOnly: boolean;
-  readonly temporaryAnonymousActive: boolean;
-  readonly updatedAtText: string | null;
-  readonly errorMessage: string | null;
   readonly profiles: readonly (AccountProfileRecord)[];
 }
 
@@ -333,7 +327,6 @@ export interface CookieImportResult {
   readonly profileId: string | null;
   readonly importedCookieCount: number;
   readonly errorCode: string | null;
-  readonly errorDetail: string | null;
 }
 
 export interface DiagnosisResult {
@@ -393,7 +386,6 @@ export interface AppBootstrapSnapshot {
   readonly appRoot: string;
   readonly dataRoot: string;
   readonly defaultDownloadDir: string;
-  readonly effectiveLanguage: string;
   readonly isWindowMaximized: boolean;
   readonly windowRoute: string;
   readonly settings: AppSettings;
@@ -482,7 +474,6 @@ export interface ExportPathResponse {
 
 export interface ExternalUrlNotificationPayload {
   readonly urls: readonly (string)[];
-  readonly source: string;
 }
 
 export interface ExtractSingleRequest {
@@ -495,7 +486,6 @@ export interface ExtractSingleRequest {
 export interface ExtractSingleResponse {
   readonly target: ParsedUrlTarget;
   readonly media: CanonicalMedia;
-  readonly intent: EffectiveIntent;
   readonly plan: ExecutionPlan;
 }
 
@@ -563,7 +553,6 @@ export interface IpcResponseEnvelope {
 
 export interface LegacyImportResult {
   readonly importedSettings: boolean;
-  readonly ignoredLegacyKeys: readonly (string)[];
   readonly importedTaskCount: number;
   readonly skippedTaskCount: number;
   readonly settings: AppSettings;
@@ -603,9 +592,7 @@ export interface PlaylistStreamBatchPayload {
   readonly streamId: string;
   readonly items: readonly (MediaSummary)[];
   readonly isComplete: boolean;
-  readonly totalSoFar: number;
   readonly errorCode: string | null;
-  readonly errorMessage: string | null;
   readonly playlistTitle: string | null;
   readonly playlistUploader: string | null;
   readonly routeFailures: readonly (RouteFailure)[] | null;
@@ -652,7 +639,6 @@ export interface ResolvePlanRequest {
 }
 
 export interface ResolvePlanResponse {
-  readonly intent: EffectiveIntent;
   readonly plan: ExecutionPlan;
 }
 
@@ -681,7 +667,6 @@ export interface TaskControlRequest {
 export interface TaskControlResponse {
   readonly accepted: boolean;
   readonly updatedTask: TaskRecord | null;
-  readonly deletedFiles: number;
   readonly errorMessage: string | null;
 }
 
@@ -737,17 +722,13 @@ export interface AudioStreamFact {
   readonly formatId: string;
   readonly ext: string;
   readonly codecFamily: AudioCodecFamily;
-  readonly rawAudioCodec: string | null;
   readonly languageCode: string | null;
   readonly displayLanguage: string | null;
   readonly role: AudioTrackRole;
-  readonly languagePreference: number | null;
   readonly audioBitrateKbps: number | null;
-  readonly sampleRateHz: number | null;
   readonly channels: number | null;
   readonly sizeBytes: number | null;
   readonly sizeKind: FileSizeKind;
-  readonly formatNote: string | null;
   readonly isMissingPot: boolean;
   readonly isDamagedOrBroken: boolean;
   readonly hasMaybeDrm: boolean;
@@ -766,7 +747,6 @@ export interface CanonicalMedia {
   readonly fetchedAtUtc: string;
   readonly accountScopeKey: string;
   readonly resolvedAsGuest: boolean;
-  readonly hasMissingPotStreams: boolean;
   readonly ytDlpCore: YtDlpChannelKind | null;
   readonly missingPotVideoTier: number | null;
   readonly tags: MediaTagFacts | null;
@@ -821,7 +801,6 @@ export interface MediaSummary {
   readonly liveState: LiveBroadcastState;
   readonly previewThumbnailUrl: string | null;
   readonly playlistIndex: number | null;
-  readonly availabilityCode: string | null;
 }
 
 export interface MediaTagFacts {
@@ -847,20 +826,13 @@ export interface MediaTagFacts {
   readonly keywords: readonly (string)[];
 }
 
-export interface SubtitleRepresentation {
-  readonly ext: string;
-  readonly name: string | null;
-}
-
 export interface SubtitleTrackFact {
   readonly trackId: string;
   readonly extractorLangKey: string;
   readonly targetLanguage: string;
-  readonly sourceLanguage: string | null;
   readonly displayName: string;
   readonly sourceKind: SubtitleSourceKind;
   readonly qualityRank: number;
-  readonly representations: readonly (SubtitleRepresentation)[];
 }
 
 export interface ThumbnailCandidate {
@@ -879,12 +851,9 @@ export interface VideoStreamFact {
   readonly ext: string;
   readonly width: number;
   readonly height: number;
-  readonly shortEdge: number;
-  readonly effectiveShortEdge: number;
   readonly nominalTier: number;
   readonly fps: number | null;
   readonly dynamicRange: DynamicRangeKind;
-  readonly rawDynamicRange: string | null;
   readonly codecFamily: VideoCodecFamily;
   readonly rawVideoCodec: string | null;
   readonly videoBitrateKbps: number | null;
@@ -893,7 +862,6 @@ export interface VideoStreamFact {
   readonly sizeBytes: number | null;
   readonly sizeKind: FileSizeKind;
   readonly protocol: string | null;
-  readonly formatNote: string | null;
   readonly isMissingPot: boolean;
   readonly isDamagedOrBroken: boolean;
   readonly hasMaybeDrm: boolean;
@@ -923,11 +891,9 @@ export interface BlindPlaylistExpandSettings {
 export interface ContainerResolution {
   readonly requestedContainer: string | null;
   readonly resolvedContainer: string | null;
-  readonly resolvedAudioFormat: string | null;
   readonly resolvedExtension: string | null;
   readonly overridden: boolean;
   readonly reasonCode: string | null;
-  readonly needsAudioMultistreams: boolean;
 }
 
 export interface CoverPlan {
@@ -977,7 +943,6 @@ export interface ExecutionPlan {
   readonly cliSpec: YtDlpCliSpec;
   readonly postProcessSteps: readonly (PostProcessStepPlan)[];
   readonly diagnostics: readonly (PlanDiagnostic)[];
-  readonly receipt: PlanReceipt;
 }
 
 export interface GlobalDefaultsConfig {
@@ -1023,26 +988,9 @@ export interface PlanDiagnostic {
   readonly suggestedActionCode: string | null;
 }
 
-export interface PlanReceipt {
-  readonly isExecutable: boolean;
-  readonly requiresFactsBeforeExecution: boolean;
-  readonly factsState: PlanFactsState;
-  readonly deliveryMode: DeliveryMode;
-  readonly primaryVideoLabel: string | null;
-  readonly primaryAudioLabel: string | null;
-  readonly resolvedExtension: string | null;
-  readonly subtitleCount: number;
-  readonly embedSubtitles: boolean;
-  readonly saveExternalSubtitles: boolean;
-  readonly embedCover: boolean;
-  readonly saveExternalCover: boolean;
-  readonly warningsAndBlocks: readonly (PlanDiagnostic)[];
-}
-
 export interface PostProcessStepPlan {
   readonly stepKey: string;
   readonly owner: ActionOwner;
-  readonly targetScope: string;
 }
 
 export interface QualityCheckResult {
@@ -1056,10 +1004,7 @@ export interface QualityCheckResult {
 export interface RuntimeCapabilities {
   readonly potEnabled: boolean;
   readonly isAnonymousMode: boolean;
-  readonly accountSabrRestricted: boolean;
   readonly hasAccountCredential: boolean;
-  readonly concurrentFragments: number;
-  readonly retries: number;
   readonly potReady: boolean;
 }
 
@@ -1117,7 +1062,6 @@ export interface YtDlpCliSpec {
   readonly convertThumbnails: string | null;
   readonly embedChapters: boolean;
   readonly noEmbedMetadata: boolean;
-  readonly noEmbedInfoJson: boolean;
   readonly rateLimitArg: string | null;
 }
 
@@ -1137,13 +1081,6 @@ export interface ParsedUrlTarget {
   readonly listKind: PlaylistKind;
   readonly channelIdentifier: string | null;
   readonly channelTab: ChannelTabKind | null;
-  readonly searchQuery: string | null;
-  readonly startTimestampSeconds: number | null;
-  readonly isShortsPath: boolean;
-  readonly isLivePath: boolean;
-  readonly needsRemoteProbe: boolean;
-  readonly cookiePlatform: PlatformKind | null;
-  readonly suggestedDefaultScope: DisambiguationScope;
 }
 
 export interface AppSettings {
@@ -1199,12 +1136,8 @@ export interface ChangeDownloadPresetRequest {
 }
 
 export interface CustomArgsValidationResult {
-  readonly discoveryAcceptedTokens: readonly (string)[];
   readonly discoveryWarnings: readonly (string)[];
-  readonly downloadAcceptedTokens: readonly (string)[];
   readonly downloadWarnings: readonly (string)[];
-  readonly redactedDiscoveryPreview: string;
-  readonly redactedDownloadPreview: string;
 }
 
 export interface DownloadPreset {
@@ -1306,9 +1239,6 @@ export interface TaskRecord {
 export interface TaskStreamProgress {
   readonly kind: TaskStreamKind;
   readonly index: number | null;
-  readonly downloadedBytes: number | null;
-  readonly totalBytes: number | null;
-  readonly totalBytesIsEstimate: boolean;
   readonly ratio: number;
   readonly isStarted: boolean;
   readonly isFinished: boolean;
@@ -1322,11 +1252,8 @@ export interface PotDiagnosticStatus {
   readonly denoReady: boolean;
   readonly serverRunning: boolean;
   readonly port: number;
-  readonly version: string | null;
-  readonly uptimeSeconds: number | null;
   readonly probeSteps: readonly (PotProbeStepRecord)[];
   readonly statusCode: string | null;
-  readonly pendingVersion: string | null;
 }
 
 export interface PotProbeStepRecord {
@@ -1345,14 +1272,11 @@ export interface ToolReleaseCheckResult {
   readonly channel: string;
   readonly currentVersion: string | null;
   readonly latestVersion: string | null;
-  readonly updateAvailable: boolean;
   readonly downloadUrl: string | null;
   readonly releaseNotesUrl: string | null;
   readonly rateLimited: boolean;
   readonly rateLimitResetSeconds: number | null;
-  readonly fromCache: boolean;
   readonly checkedAtUtc: string;
-  readonly latestIncompatible: boolean;
   readonly statusCode: string | null;
   readonly expectedSha256: string | null;
   readonly verdict: ToolUpdateVerdict;

@@ -29,14 +29,11 @@ internal static class ToolUpdateDecision
             channelKey,
             installed.Version,
             release.LatestVersion,
-            UpdateAvailable: false,
             release.DownloadUrl,
             release.HtmlUrl,
             RateLimited: false,
             RateLimitResetSeconds: null,
-            release.FromCache,
             release.CheckedAtUtc,
-            LatestIncompatible: false,
             StatusCode: installed.PotStatusCode,
             ReleaseAssets.NormalizeSha256OrNull(release.ExpectedSha256),
             ToolUpdateVerdict.Unknown,
@@ -58,7 +55,7 @@ internal static class ToolUpdateDecision
             && !string.IsNullOrWhiteSpace(release.LatestVersion)
             && !PotBundleManager.IsDenoVersionInPotRange(release.LatestVersion))
         {
-            return result with { DownloadUrl = null, LatestIncompatible = true, StatusCode = "deno_release_incompatible", ExpectedSha256 = null };
+            return result with { DownloadUrl = null, StatusCode = "deno_release_incompatible", ExpectedSha256 = null };
         }
 
         if (installed.PendingApply)
@@ -153,6 +150,5 @@ internal static class ToolUpdateDecision
     {
         // Nothing to download is no update, whatever the numbers say.
         Verdict = string.IsNullOrWhiteSpace(result.DownloadUrl) && verdict != ToolUpdateVerdict.UpToDate ? ToolUpdateVerdict.Unknown : verdict,
-        UpdateAvailable = verdict == ToolUpdateVerdict.Update && !string.IsNullOrWhiteSpace(result.DownloadUrl),
     };
 }

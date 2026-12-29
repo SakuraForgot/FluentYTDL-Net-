@@ -75,8 +75,8 @@ public sealed class ToolchainManagerTests
         Assert.Equal("stable", res.Channel);
         Assert.Equal("20240608.083822.1ed9031", res.LatestVersion);
         Assert.Equal("https://example.invalid/AtomicParsleyWindows.zip", res.DownloadUrl);
-        Assert.True(res.UpdateAvailable);
-        Assert.False(res.RateLimited);
+        Assert.Equal(ToolUpdateVerdict.Update, res.Verdict);
+        Assert.NotEqual("toolchain_rate_limited", res.StatusCode);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class ToolchainManagerTests
         Assert.Equal(ExternalToolKind.Ffmpeg, res.Kind);
         Assert.Equal("20260618", res.LatestVersion);
         Assert.Equal("https://example.invalid/ffmpeg-master-latest-win64-gpl.zip", res.DownloadUrl);
-        Assert.True(res.UpdateAvailable);
+        Assert.Equal(ToolUpdateVerdict.Update, res.Verdict);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class ToolchainManagerTests
             YtDlpChannelKind.Stable,
             forceRefresh: true);
         Assert.Equal("stable", stableCheck.Channel);
-        Assert.True(stableCheck.UpdateAvailable);
+        Assert.Equal(ToolUpdateVerdict.Update, stableCheck.Verdict);
         Assert.Null(stableCheck.CurrentVersion);
 
         // Matching SABR SHA-256 and channel does not report spurious update despite 2026.10.21 vs 2026.10.22 mismatch.
@@ -219,7 +219,7 @@ public sealed class ToolchainManagerTests
             YtDlpChannelKind.Sabr,
             forceRefresh: true);
         Assert.Equal("sabr", sabrCheck.Channel);
-        Assert.False(sabrCheck.UpdateAvailable);
+        Assert.NotEqual(ToolUpdateVerdict.Update, sabrCheck.Verdict);
         Assert.Equal("2026.10.22", sabrCheck.LatestVersion);
     }
 
@@ -341,7 +341,7 @@ public sealed class ToolchainManagerTests
         // Even though local version (2026.10.22) > BUILD_INFO version (2026.10.21), hash differs => updateAvailable == true!
         ToolReleaseCheckResult updateCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.YtDlp, YtDlpChannelKind.Sabr, forceRefresh: true);
         Assert.False(hitLatest);
-        Assert.True(updateCheck.UpdateAvailable);
+        Assert.Equal(ToolUpdateVerdict.Update, updateCheck.Verdict);
         Assert.Equal("2026.10.21", updateCheck.LatestVersion);
         Assert.Equal("https://example.invalid/new/yt-dlp.exe", updateCheck.DownloadUrl);
         Assert.Equal(newSha, updateCheck.ExpectedSha256);
@@ -349,7 +349,7 @@ public sealed class ToolchainManagerTests
         // Writing matching binary clears updateAvailable on next forceRefresh even with 2026.10.22 > 2026.10.21.
         await File.WriteAllBytesAsync(Path.Combine(ytDir, "yt-dlp.exe"), newExe);
         ToolReleaseCheckResult matchedCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.YtDlp, YtDlpChannelKind.Sabr, forceRefresh: true);
-        Assert.False(matchedCheck.UpdateAvailable);
+        Assert.NotEqual(ToolUpdateVerdict.Update, matchedCheck.Verdict);
         Assert.Equal("2026.10.22", matchedCheck.LatestVersion);
     }
 
@@ -381,8 +381,8 @@ public sealed class ToolchainManagerTests
         })
         {
             ToolReleaseCheckResult result = await manager.CheckToolUpdateAsync(kind, core, forceRefresh: true);
-            Assert.True(result.RateLimited);
-            Assert.False(result.UpdateAvailable);
+            Assert.Equal("toolchain_rate_limited", result.StatusCode);
+            Assert.NotEqual(ToolUpdateVerdict.Update, result.Verdict);
             Assert.Equal("toolchain_rate_limited", result.StatusCode);
             Assert.True(result.RateLimitResetSeconds is > 0);
         }
@@ -439,18 +439,18 @@ public sealed class ToolchainManagerTests
 
         ToolReleaseCheckResult ffMissingCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);
         Assert.Equal("ffmpeg_ffprobe_missing", ffMissingCheck.StatusCode);
-        Assert.True(ffMissingCheck.UpdateAvailable);
+        Assert.Equal(ToolUpdateVerdict.Update, ffMissingCheck.Verdict);
 
         // 2. Restore ffprobe.exe; older than 30 days (20261010 vs 20261116 = 37 days) -> update available.
         await File.WriteAllBytesAsync(ffprobeExe, "MZ-ffprobe"u8.ToArray());
         ToolReleaseCheckResult staleCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);
-        Assert.True(staleCheck.UpdateAvailable);
+        Assert.Equal(ToolUpdateVerdict.Update, staleCheck.Verdict);
         Assert.Equal("ffmpeg_source_unconfirmed", staleCheck.StatusCode);
 
         // 3. Within 30-day window (20261101 vs 20261116 = 15 days) -> optional, no update prompt.
         currentFfLine = "ffmpeg version N-125100-g10e9f273ee-20261101 Copyright (c) 2000-2026";
         ToolReleaseCheckResult freshCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);
-        Assert.False(freshCheck.UpdateAvailable);
+        Assert.NotEqual(ToolUpdateVerdict.Update, freshCheck.Verdict);
         Assert.Equal(ToolUpdateVerdict.OptionalUpdate, freshCheck.Verdict);
 
         // 4. Same build date with matching packageSha256 in manifest -> up to date.
@@ -458,7 +458,7 @@ public sealed class ToolchainManagerTests
             Path.Combine(ffDir, "manifest.json"),
             $$"""{"version":"N-125100-g10e9f273ee-20261101","channel":"stable","source":"yt-dlp/FFmpeg-Builds","packageSha256":"{{remoteZipDigest}}"}""");
         ToolReleaseCheckResult manifestMatched = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);
-        Assert.False(manifestMatched.UpdateAvailable);
+        Assert.NotEqual(ToolUpdateVerdict.Update, manifestMatched.Verdict);
         Assert.Null(manifestMatched.StatusCode);
         File.Delete(Path.Combine(ffDir, "manifest.json"));
 
@@ -473,7 +473,7 @@ public sealed class ToolchainManagerTests
             IReadOnlyList<ToolStatusRecord> tools = await manager.InspectAllToolsAsync();
             Assert.Equal("ffmpeg_third_party_build", tools.Single(t => t.Kind == ExternalToolKind.Ffmpeg).StatusCode);
             ToolReleaseCheckResult thirdCheck = await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg, forceRefresh: true);
-            Assert.False(thirdCheck.UpdateAvailable);
+            Assert.NotEqual(ToolUpdateVerdict.Update, thirdCheck.Verdict);
             Assert.Equal("ffmpeg_third_party_build", thirdCheck.StatusCode);
         }
     }

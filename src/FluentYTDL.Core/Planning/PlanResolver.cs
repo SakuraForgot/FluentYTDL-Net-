@@ -252,9 +252,7 @@ public static class PlanResolver
 
         YtDlpCliSpec cliSpec = BuildCliSpec(
             intent,
-            env,
             media is not null,
-            videoPlan,
             audioPlan,
             subtitlePlan,
             coverPlan,
@@ -264,16 +262,6 @@ public static class PlanResolver
             preferredAudioLangs);
 
         bool isExecutable = qBlocked is null;
-        PlanReceipt receipt = BuildReceipt(
-            isExecutable,
-            factsState,
-            intent.DeliveryMode,
-            videoPlan,
-            selectedAudios.FirstOrDefault(),
-            container.ResolvedExtension,
-            subtitlePlan,
-            coverPlan,
-            diagnostics);
 
         return new ExecutionPlan(
             IsExecutable: isExecutable,
@@ -289,8 +277,7 @@ public static class PlanResolver
             QualityCheck: qualityCheck,
             CliSpec: cliSpec,
             PostProcessSteps: postSteps,
-            Diagnostics: diagnostics,
-            Receipt: receipt);
+            Diagnostics: diagnostics);
     }
 
     private static ExecutionPlan BuildCoverOnlyPlan(
@@ -317,7 +304,7 @@ public static class PlanResolver
         string ext = cover.OutputFormat == CoverOutputFormat.Original
             ? ResolveOriginalCoverExt(media, cover.SelectedCandidateId)
             : cover.OutputFormat.ToString().ToLowerInvariant();
-        ContainerResolution container = new(ext, null, null, ext, false, null, false);
+        ContainerResolution container = new(ext, null, ext, false, null);
         VideoPlan video = new(false, null, null, null, null, null);
         AudioPlan audio = new(false, [], AudioSelectionStrategy.OriginalFirst, false, []);
         SubtitlePlan subs = CreateDisabledSubtitlePlan(intent.Subtitles);
@@ -325,8 +312,8 @@ public static class PlanResolver
 
         List<PostProcessStepPlan> steps =
         [
-            new PostProcessStepPlan("cover_head_5kb_and_fetch", ActionOwner.AppDirectHttp, "cover_payload"),
-            new PostProcessStepPlan("verify_and_commit", ActionOwner.AppStagingVerifier, "cover_payload"),
+            new PostProcessStepPlan("cover_head_5kb_and_fetch", ActionOwner.AppDirectHttp),
+            new PostProcessStepPlan("verify_and_commit", ActionOwner.AppStagingVerifier),
         ];
 
         YtDlpCliSpec cli = new(
@@ -347,11 +334,9 @@ public static class PlanResolver
             ConvertThumbnails: !cover.FetchSelectedCandidateDirectly && cover.OutputFormat != CoverOutputFormat.Original ? ext : null,
             EmbedChapters: false,
             NoEmbedMetadata: true,
-            NoEmbedInfoJson: true,
             RateLimitArg: FormatRateLimitArg(intent.RateLimitKiBps));
 
-        PlanReceipt receipt = BuildReceipt(true, factsState, DeliveryMode.CoverOnly, video, null, ext, subs, cover, diagnostics);
-        return new ExecutionPlan(true, factsState == PlanFactsState.DeferredBlindPreset, null, factsState, DeliveryMode.CoverOnly, container, video, audio, subs, cover, qc, cli, steps, diagnostics, receipt);
+        return new ExecutionPlan(true, factsState == PlanFactsState.DeferredBlindPreset, null, factsState, DeliveryMode.CoverOnly, container, video, audio, subs, cover, qc, cli, steps, diagnostics);
     }
 
     private static ExecutionPlan BuildSubtitleOnlyPlan(
@@ -369,7 +354,7 @@ public static class PlanResolver
         string ext = subs.OutputFormat == SubtitleOutputFormat.Original
             ? "vtt"
             : subs.OutputFormat.ToString().ToLowerInvariant();
-        ContainerResolution container = new(ext, null, null, ext, false, null, false);
+        ContainerResolution container = new(ext, null, ext, false, null);
         VideoPlan video = new(false, null, null, null, null, null);
         AudioPlan audio = new(false, [], AudioSelectionStrategy.OriginalFirst, false, []);
         CoverPlan cover = new(false, null, null, CoverOutputFormat.Original, false, false);
@@ -378,8 +363,8 @@ public static class PlanResolver
         List<PostProcessStepPlan> steps = subs.Enabled
             ?
             [
-                new PostProcessStepPlan("subtitle_acquire", ActionOwner.YtDlpNative, "subtitle_payload"),
-                new PostProcessStepPlan("subtitle_utf8_and_cue_verify", ActionOwner.AppStagingVerifier, "subtitle_payload"),
+                new PostProcessStepPlan("subtitle_acquire", ActionOwner.YtDlpNative),
+                new PostProcessStepPlan("subtitle_utf8_and_cue_verify", ActionOwner.AppStagingVerifier),
             ]
             : [];
 
@@ -402,11 +387,9 @@ public static class PlanResolver
             ConvertThumbnails: null,
             EmbedChapters: false,
             NoEmbedMetadata: true,
-            NoEmbedInfoJson: true,
             RateLimitArg: FormatRateLimitArg(intent.RateLimitKiBps));
 
-        PlanReceipt receipt = BuildReceipt(true, factsState, DeliveryMode.SubtitleOnly, video, null, ext, subs, cover, diagnostics);
-        return new ExecutionPlan(true, factsState == PlanFactsState.DeferredBlindPreset, null, factsState, DeliveryMode.SubtitleOnly, container, video, audio, subs, cover, qc, cli, steps, diagnostics, receipt);
+        return new ExecutionPlan(true, factsState == PlanFactsState.DeferredBlindPreset, null, factsState, DeliveryMode.SubtitleOnly, container, video, audio, subs, cover, qc, cli, steps, diagnostics);
     }
 
     private static bool TrySelectVideoStream(
@@ -1099,50 +1082,48 @@ public static class PlanResolver
 
         if (mode == DeliveryMode.VideoWithAudio && !videoHasBundledAudio)
         {
-            steps.Add(new PostProcessStepPlan("merge_mux", ActionOwner.YtDlpNative, resolvedExt));
+            steps.Add(new PostProcessStepPlan("merge_mux", ActionOwner.YtDlpNative));
         }
 
         if (subtitles.Enabled && subtitles.ResolutionMode is SubtitleResolutionMode.ExactTracks or SubtitleResolutionMode.PatternFallback)
         {
-            steps.Add(new PostProcessStepPlan("subtitle_acquire_or_embed", ActionOwner.YtDlpNative, "subtitle_payload"));
+            steps.Add(new PostProcessStepPlan("subtitle_acquire_or_embed", ActionOwner.YtDlpNative));
             if (subtitles.Embed && !subtitles.KeepExternal)
             {
-                steps.Add(new PostProcessStepPlan("cleanup_external_subtitles_after_verified_embed", ActionOwner.AppStagingVerifier, "subtitle_payload"));
+                steps.Add(new PostProcessStepPlan("cleanup_external_subtitles_after_verified_embed", ActionOwner.AppStagingVerifier));
             }
         }
 
         if (embedChapters)
         {
-            steps.Add(new PostProcessStepPlan("embed_chapters", ActionOwner.YtDlpNative, resolvedExt));
+            steps.Add(new PostProcessStepPlan("embed_chapters", ActionOwner.YtDlpNative));
         }
 
         if (cover.Enabled)
         {
             steps.Add(cover.FetchSelectedCandidateDirectly
-                ? new PostProcessStepPlan("fetch_selected_cover_candidate", ActionOwner.AppDirectHttp, "cover_payload")
-                : new PostProcessStepPlan("acquire_thumbnail", ActionOwner.YtDlpNative, "cover_payload"));
+                ? new PostProcessStepPlan("fetch_selected_cover_candidate", ActionOwner.AppDirectHttp)
+                : new PostProcessStepPlan("acquire_thumbnail", ActionOwner.YtDlpNative));
         }
 
         if (mode == DeliveryMode.AudioOnly && loudnorm)
         {
-            steps.Add(new PostProcessStepPlan("loudnorm_r128", ActionOwner.AppFfmpegLoudnorm, resolvedExt));
+            steps.Add(new PostProcessStepPlan("loudnorm_r128", ActionOwner.AppFfmpegLoudnorm));
         }
 
         if (embedMetadata || cover.Embed)
         {
             ActionOwner metaOwner = MediaTagWriter.WriterFor("." + resolvedExt) ?? ActionOwner.AppAtlNet;
-            steps.Add(new PostProcessStepPlan("embed_cover_and_metadata", metaOwner, resolvedExt));
+            steps.Add(new PostProcessStepPlan("embed_cover_and_metadata", metaOwner));
         }
 
-        steps.Add(new PostProcessStepPlan("commit_manifest", ActionOwner.AppStagingVerifier, resolvedExt));
+        steps.Add(new PostProcessStepPlan("commit_manifest", ActionOwner.AppStagingVerifier));
         return steps;
     }
 
     private static YtDlpCliSpec BuildCliSpec(
         EffectiveIntent intent,
-        RuntimeCapabilities env,
         bool hasResolvedMedia,
-        VideoPlan video,
         AudioPlan audio,
         SubtitlePlan subtitles,
         CoverPlan cover,
@@ -1269,7 +1250,6 @@ public static class PlanResolver
                 : null,
             EmbedChapters: intent.EmbedChapters,
             NoEmbedMetadata: true,
-            NoEmbedInfoJson: true,
             RateLimitArg: FormatRateLimitArg(intent.RateLimitKiBps));
     }
 
@@ -1341,14 +1321,13 @@ public static class PlanResolver
         string blockedReasonCode,
         IReadOnlyList<PlanDiagnostic> diagnostics)
     {
-        ContainerResolution emptyContainer = new(null, null, null, null, false, null, false);
+        ContainerResolution emptyContainer = new(null, null, null, false, null);
         VideoPlan emptyVideo = new(false, null, null, null, null, null);
         AudioPlan emptyAudio = new(false, [], AudioSelectionStrategy.OriginalFirst, false, []);
         SubtitlePlan emptySub = CreateDisabledSubtitlePlan(intent.Subtitles);
         CoverPlan emptyCover = new(false, null, null, CoverOutputFormat.Jpg, false, false);
         QualityCheckResult qc = new(null, null, intent.MinAcceptableNominalTier, PassedFloor: false);
-        YtDlpCliSpec emptyCli = new(false, null, [], null, false, false, null, null, false, false, [], false, null, false, null, false, true, true, null);
-        PlanReceipt receipt = BuildReceipt(false, factsState, intent.DeliveryMode, emptyVideo, null, null, emptySub, emptyCover, diagnostics);
+        YtDlpCliSpec emptyCli = new(false, null, [], null, false, false, null, null, false, false, [], false, null, false, null, false, true, null);
 
         return new ExecutionPlan(
             IsExecutable: false,
@@ -1364,46 +1343,6 @@ public static class PlanResolver
             QualityCheck: qc,
             CliSpec: emptyCli,
             PostProcessSteps: [],
-            Diagnostics: diagnostics,
-            Receipt: receipt);
-    }
-
-    private static PlanReceipt BuildReceipt(
-        bool isExecutable,
-        PlanFactsState factsState,
-        DeliveryMode mode,
-        VideoPlan video,
-        AudioStreamFact? primaryAudio,
-        string? resolvedExt,
-        SubtitlePlan subtitles,
-        CoverPlan cover,
-        IReadOnlyList<PlanDiagnostic> diagnostics)
-    {
-        string? videoLabel = video.Enabled && video.SelectedNominalTier is int tier
-            ? $"{tier}p {video.SelectedCodecLabel ?? string.Empty}".Trim()
-            : null;
-
-        string? audioLabel = primaryAudio is not null
-            ? $"{primaryAudio.LanguageCode ?? "und"} · {primaryAudio.CodecFamily.ToString().ToLowerInvariant()}"
-            : null;
-
-        IReadOnlyList<PlanDiagnostic> nonInfo = diagnostics
-            .Where(d => d.Severity != PlanDiagnosticSeverity.Info)
-            .ToList();
-
-        return new PlanReceipt(
-            IsExecutable: isExecutable,
-            RequiresFactsBeforeExecution: factsState == PlanFactsState.DeferredBlindPreset,
-            FactsState: factsState,
-            DeliveryMode: mode,
-            PrimaryVideoLabel: videoLabel,
-            PrimaryAudioLabel: audioLabel,
-            ResolvedExtension: resolvedExt,
-            SubtitleCount: subtitles.Enabled ? subtitles.SubLangsArgs.Count : 0,
-            EmbedSubtitles: subtitles.Enabled && subtitles.Embed,
-            SaveExternalSubtitles: subtitles.Enabled && subtitles.KeepExternal,
-            EmbedCover: cover.Enabled && cover.Embed,
-            SaveExternalCover: cover.Enabled && cover.SaveExternal,
-            WarningsAndBlocks: nonInfo);
+            Diagnostics: diagnostics);
     }
 }

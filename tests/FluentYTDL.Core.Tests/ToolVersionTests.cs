@@ -73,8 +73,10 @@ public sealed class ToolVersionTests
         Assert.Equal("autobuild-2026-12-29-02-25", res.LatestReleaseTag);
         Assert.Equal(DateTimeOffset.Parse("2026-12-29T02:25:50Z"), res.LatestPublishedAtUtc);
 
-        // The cached answer says the same.
-        Assert.Equal(res with { FromCache = true }, await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg) with { CheckedAtUtc = res.CheckedAtUtc });
+        // The cached answer says the same, without asking again.
+        asked = null;
+        Assert.Equal(res, await manager.CheckToolUpdateAsync(ExternalToolKind.Ffmpeg) with { CheckedAtUtc = res.CheckedAtUtc });
+        Assert.Null(asked);
     }
 
     [Theory]
@@ -87,7 +89,6 @@ public sealed class ToolVersionTests
         ToolReleaseCheckResult res = Decide(ExternalToolKind.Ffmpeg, installed, null, "N-131086-gad382e70c0-20261229");
 
         Assert.Equal(expected, res.Verdict);
-        Assert.Equal(expected == ToolUpdateVerdict.Update, res.UpdateAvailable);
     }
 
     [Fact]

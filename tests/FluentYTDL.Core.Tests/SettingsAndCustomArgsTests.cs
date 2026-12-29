@@ -61,15 +61,11 @@ public sealed class SettingsAndCustomArgsTests
             }
             """;
 
-        (AppSettings imported, IReadOnlyList<string> ignored) = svc.ImportLegacyConfigJson(legacyJson);
+        AppSettings imported = svc.ImportLegacyConfigJson(legacyJson);
         Assert.Equal("D:\\Videos\\YT", imported.DefaultPreset.OutputDirectory);
         Assert.False(imported.PotEnabled);
         Assert.Equal(BlindPlaylistExpandPolicy.AlwaysInspectList, imported.DefaultPreset.BlindPlaylistExpand.Policy);
         Assert.Equal(80, imported.DefaultPreset.BlindPlaylistExpand.AutoThreshold);
-        Assert.Contains("subtitle_quality_check", ignored);
-        Assert.Contains("auth_mode", ignored);
-        Assert.Contains("parse_cache_ttl_migrated", ignored);
-        Assert.Contains("quality_guard_mode", ignored);
 
         var reloaded = new SettingsService(sb.Paths);
         Assert.Equal("D:\\Videos\\YT", reloaded.GetSnapshot().DefaultPreset.OutputDirectory);
@@ -86,6 +82,9 @@ public sealed class SettingsAndCustomArgsTests
         JsonObject root = JsonNode.Parse(JsonSerializer.Serialize(older, AppJsonContext.Default.AppSettings))!.AsObject();
         Assert.True(root.Remove("developerMode"));
         Assert.True(root["defaultPreset"]!["audio"]!.AsObject().Remove("quality"));
+        // Settings the app no longer has.
+        root["allowUnsafeCustomArgs"] = true;
+        root["maxConcurrentExtractions"] = 4;
         Directory.CreateDirectory(sb.Paths.ConfigDir);
         File.WriteAllText(sb.Paths.SettingsFilePath, root.ToJsonString());
 

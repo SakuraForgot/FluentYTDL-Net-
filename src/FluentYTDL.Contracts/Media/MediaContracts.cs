@@ -161,12 +161,9 @@ public sealed record VideoStreamFact(
     string Ext,
     int Width,
     int Height,
-    int ShortEdge,
-    int EffectiveShortEdge,
     int NominalTier,
     double? Fps,
     DynamicRangeKind DynamicRange,
-    string? RawDynamicRange,
     VideoCodecFamily CodecFamily,
     string? RawVideoCodec,
     double? VideoBitrateKbps,
@@ -175,7 +172,6 @@ public sealed record VideoStreamFact(
     long? SizeBytes,
     FileSizeKind SizeKind,
     string? Protocol,
-    string? FormatNote,
     bool IsMissingPot = false,
     bool IsDamagedOrBroken = false,
     bool HasMaybeDrm = false);
@@ -184,34 +180,24 @@ public sealed record AudioStreamFact(
     string FormatId,
     string Ext,
     AudioCodecFamily CodecFamily,
-    string? RawAudioCodec,
     string? LanguageCode,
     string? DisplayLanguage,
     AudioTrackRole Role,
-    int? LanguagePreference,
     double? AudioBitrateKbps,
-    int? SampleRateHz,
     int? Channels,
     long? SizeBytes,
     FileSizeKind SizeKind,
-    string? FormatNote,
     bool IsMissingPot = false,
     bool IsDamagedOrBroken = false,
     bool HasMaybeDrm = false);
-
-public sealed record SubtitleRepresentation(
-    string Ext,
-    string? Name);
 
 public sealed record SubtitleTrackFact(
     string TrackId,
     string ExtractorLangKey,
     string TargetLanguage,
-    string? SourceLanguage,
     string DisplayName,
     SubtitleSourceKind SourceKind,
-    int QualityRank,
-    IReadOnlyList<SubtitleRepresentation> Representations);
+    int QualityRank);
 
 public sealed record ThumbnailCandidate(
     string CandidateId,
@@ -233,8 +219,7 @@ public sealed record MediaSummary(
     double? DurationSeconds,
     LiveBroadcastState LiveState,
     string? PreviewThumbnailUrl,
-    int? PlaylistIndex,
-    string? AvailabilityCode);
+    int? PlaylistIndex);
 
 /// <param name="MissingPotVideoTier">The best tier YouTube has but did not hand out, because a verification token was missing.</param>
 public sealed record CanonicalMedia(
@@ -250,7 +235,6 @@ public sealed record CanonicalMedia(
     DateTimeOffset FetchedAtUtc,
     string AccountScopeKey,
     bool ResolvedAsGuest = false,
-    bool HasMissingPotStreams = false,
     YtDlpChannelKind? YtDlpCore = null,
     int? MissingPotVideoTier = null,
     MediaTagFacts? Tags = null);

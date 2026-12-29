@@ -83,11 +83,9 @@ public static class ContainerResolver
             return new ContainerResolution(
                 RequestedContainer: audioExtResolved,
                 ResolvedContainer: null,
-                ResolvedAudioFormat: audioExtResolved,
                 ResolvedExtension: audioExtResolved,
                 Overridden: false,
-                ReasonCode: null,
-                NeedsAudioMultistreams: false);
+                ReasonCode: null);
         }
 
         string? requested = ContainerKindToString(userContainer);
@@ -111,11 +109,9 @@ public static class ContainerResolver
         return new ContainerResolution(
             RequestedContainer: requested,
             ResolvedContainer: finalContainer,
-            ResolvedAudioFormat: null,
             ResolvedExtension: finalContainer,
             Overridden: overridden,
-            ReasonCode: reason,
-            NeedsAudioMultistreams: needsMulti);
+            ReasonCode: reason);
     }
 
     public static IReadOnlyList<PlanDiagnostic> CheckCodecCompatWarnings(

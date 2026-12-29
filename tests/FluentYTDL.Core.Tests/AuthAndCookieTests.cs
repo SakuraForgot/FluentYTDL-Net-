@@ -86,7 +86,6 @@ public sealed class AuthAndCookieTests
         Assert.Null(anonLease);
         Assert.Null(anonErr);
         AccountAuthStatus anonStatus = await auth.GetAuthStatusAsync(AccountPlatformKind.YouTube);
-        Assert.True(anonStatus.TemporaryAnonymousActive);
         Assert.True(anonStatus.HasSavedCookie);
 
         // Tampered DPAPI payload degrades cleanly with dpapi_decrypt_failed.

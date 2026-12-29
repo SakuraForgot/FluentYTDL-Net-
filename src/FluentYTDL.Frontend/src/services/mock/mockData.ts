@@ -33,31 +33,31 @@ function thumb(seed: string): string {
 
 function v(formatId: string, w: number, h: number, tier: number, fps: number, codec: VideoStreamFact['codecFamily'], hdr: boolean, kbps: number, size: number): VideoStreamFact {
   return {
-    formatId, ext: codec === 'avc1' ? 'mp4' : 'webm', width: w, height: h, shortEdge: Math.min(w, h), effectiveShortEdge: tier, nominalTier: tier,
-    fps, dynamicRange: hdr ? 'hdr10' : 'sdr', rawDynamicRange: hdr ? 'HDR10' : 'SDR', codecFamily: codec,
+    formatId, ext: codec === 'avc1' ? 'mp4' : 'webm', width: w, height: h, nominalTier: tier,
+    fps, dynamicRange: hdr ? 'hdr10' : 'sdr', codecFamily: codec,
     rawVideoCodec: codec === 'avc1' ? 'avc1.640028' : codec === 'av1' ? 'av01.0.12M.10' : 'vp09.00.51.08', videoBitrateKbps: kbps, totalBitrateKbps: kbps,
-    hasBundledAudio: false, sizeBytes: size, sizeKind: 'estimated', protocol: 'https', formatNote: null,
+    hasBundledAudio: false, sizeBytes: size, sizeKind: 'estimated', protocol: 'https',
     isMissingPot: false, isDamagedOrBroken: false, hasMaybeDrm: false,
   }
 }
 
 function a(formatId: string, lang: string, role: AudioStreamFact['role'], codec: AudioStreamFact['codecFamily'], kbps: number, size: number): AudioStreamFact {
   return {
-    formatId, ext: codec === 'aac' ? 'm4a' : 'webm', codecFamily: codec, rawAudioCodec: codec === 'aac' ? 'mp4a.40.2' : 'opus', languageCode: lang,
-    displayLanguage: null, role, languagePreference: null, audioBitrateKbps: kbps, sampleRateHz: 48000, channels: 2,
-    sizeBytes: size, sizeKind: 'estimated', formatNote: null,
+    formatId, ext: codec === 'aac' ? 'm4a' : 'webm', codecFamily: codec, languageCode: lang,
+    displayLanguage: null, role, audioBitrateKbps: kbps, channels: 2,
+    sizeBytes: size, sizeKind: 'estimated',
     isMissingPot: false, isDamagedOrBroken: false, hasMaybeDrm: false,
   }
 }
 
 function sub(trackId: string, lang: string, kind: SubtitleTrackFact['sourceKind'], name: string): SubtitleTrackFact {
-  return { trackId, extractorLangKey: lang, targetLanguage: lang, sourceLanguage: kind === 'auto_translated' ? 'en' : null, displayName: name, sourceKind: kind, qualityRank: kind === 'manual' ? 0 : 1, representations: [{ ext: 'vtt', name }] }
+  return { trackId, extractorLangKey: lang, targetLanguage: lang, displayName: name, sourceKind: kind, qualityRank: kind === 'manual' ? 0 : 1 }
 }
 
 export function summary(id: string, title: string, duration: number, idx: number | null, channel = 'Arctic Frames'): MediaSummary {
   return {
     mediaId: id, platform: 'youtube', canonicalUrl: `https://www.youtube.com/watch?v=${id}`, title, channelName: channel, channelId: 'UCarcticframes',
-    durationSeconds: duration, liveState: 'not_live', previewThumbnailUrl: thumb(id), playlistIndex: idx, availabilityCode: null,
+    durationSeconds: duration, liveState: 'not_live', previewThumbnailUrl: thumb(id), playlistIndex: idx,
   }
 }
 
@@ -103,7 +103,6 @@ export const AURORA: CanonicalMedia = {
   fetchedAtUtc: new Date().toISOString(),
   accountScopeKey: 'main',
   resolvedAsGuest: false,
-  hasMissingPotStreams: false,
   missingPotVideoTier: null,
   tags: null,
   ytDlpCore: 'stable',
@@ -223,12 +222,8 @@ export function authStatus(platform: 'youtube' | 'x'): AccountAuthStatus {
     activeProfileId: yt ? 'main' : null,
     platform,
     hasSavedCookie: yt,
-    cookieCount: yt ? 34 : 0,
     hasValidAuthMarker: yt,
     sabrOnly: false,
-    temporaryAnonymousActive: false,
-    updatedAtText: yt ? new Date(Date.now() - 3 * 86400000).toISOString() : null,
-    errorMessage: null,
     profiles: yt
       ? [
           mockAccount({ profileId: 'main', platform, label: 'Alice Chen', displayName: 'Alice Chen', handle: '@alicechen', avatarDataUri: MOCK_AVATAR, isActive: true, lastRenewedAtUtc: new Date(Date.now() - 3 * 3600000).toISOString() }),
@@ -252,7 +247,7 @@ export const TOOLS: ToolStatusRecord[] = [
 ]
 
 export const POT: PotDiagnosticStatus = {
-  denoReady: true, serverRunning: true, port: 4416, version: '2.0.2', uptimeSeconds: 5400, statusCode: 'pot_healthy', pendingVersion: null,
+  denoReady: true, serverRunning: true, port: 4416, statusCode: 'pot_healthy',
   probeSteps: [
     { stepKey: 'deno_binary', passed: true, detail: 'C:\\FluentYTDL\\tools\\deno\\deno.exe (v2.9.7)' },
     { stepKey: 'pot_bundle', passed: true, detail: 'Bundle 2.0.2 verified' },
@@ -279,7 +274,7 @@ export function mockStreams(totalBytes: number, ratio: number): TaskStreamProgre
   const audioDone = Math.min(audioTotal, Math.round(audioTotal * ratio * 1.8))
   const videoDone = Math.min(videoTotal, Math.max(0, Math.round(done - audioDone)))
   const part = (kind: 'video' | 'audio', downloadedBytes: number, total: number): TaskStreamProgress => ({
-    kind, index: null, downloadedBytes, totalBytes: total, totalBytesIsEstimate: false,
+    kind, index: null,
     ratio: downloadedBytes / total, isStarted: true, isFinished: downloadedBytes >= total,
   })
   return [part('video', videoDone, videoTotal), part('audio', audioDone, audioTotal)]

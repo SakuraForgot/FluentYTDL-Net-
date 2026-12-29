@@ -189,9 +189,7 @@ public sealed class StagingTransaction : IDisposable
     /// <summary>
     /// Resolves a collision-free base filename ONCE so video + external subtitles + external cover share the exact stem.
     /// </summary>
-    public IReadOnlyList<ArtifactManifestEntry> Commit(
-        IReadOnlyList<StagedArtifactCandidate> candidates,
-        bool preserveRelativeExtensions = true)
+    public IReadOnlyList<ArtifactManifestEntry> Commit(IReadOnlyList<StagedArtifactCandidate> candidates)
     {
         Directory.CreateDirectory(OutputDirectory);
         if (candidates.Count == 0)

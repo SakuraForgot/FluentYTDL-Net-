@@ -878,7 +878,6 @@ const zhCN = {
       app_staging_verifier: '文件完整性校验',
     },
     ChannelTabKind: { videos: '视频', shorts: 'Shorts', streams: '直播回放', releases: '发行版', playlists: '播放列表' },
-    DisambiguationScope: { single_video: '单个视频', playlist: '整个播放列表' },
     PlatformKind: { youtube: 'YouTube', twitter: 'X', unknown: '未知平台' },
     PlaylistKind: { none: '非列表', standard: '播放列表', mix_radio: '合辑' },
     UrlTargetKind: {

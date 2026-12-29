@@ -878,7 +878,6 @@ const enUS = {
       app_staging_verifier: 'Integrity verifier',
     },
     ChannelTabKind: { videos: 'Videos', shorts: 'Shorts', streams: 'Live', releases: 'Releases', playlists: 'Playlists' },
-    DisambiguationScope: { single_video: 'Single video', playlist: 'Whole playlist' },
     PlatformKind: { youtube: 'YouTube', twitter: 'X', unknown: 'Unknown' },
     PlaylistKind: { none: 'Single', standard: 'Playlist', mix_radio: 'Mix' },
     UrlTargetKind: {

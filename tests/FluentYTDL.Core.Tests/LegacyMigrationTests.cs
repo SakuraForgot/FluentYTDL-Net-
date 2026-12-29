@@ -62,8 +62,6 @@ public sealed class LegacyMigrationTests
         Assert.True(result.ImportedSettings);
         Assert.Equal(1, result.ImportedTaskCount);
         Assert.Equal(0, result.SkippedTaskCount);
-        Assert.Contains("remove_task_ask_always", result.IgnoredLegacyKeys);
-        Assert.Contains("pot_auto_update_migrated", result.IgnoredLegacyKeys);
         Assert.Equal(ProxyModeKind.Socks5, result.Settings.ProxyMode);
 
         TaskPageResult page = await db.QueryTasksPageAsync(limit: 20);

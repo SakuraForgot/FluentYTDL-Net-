@@ -24,14 +24,11 @@ public sealed class CanonicalMediaMapperTests
         Assert.DoesNotContain(ultrawide.VideoStreams, v => v.FormatId == "sb0");
 
         VideoStreamFact v1080 = ultrawide.VideoStreams.Single(v => v.FormatId == "137");
-        Assert.Equal(800, v1080.ShortEdge);
-        Assert.Equal(1080, v1080.EffectiveShortEdge);
         Assert.Equal(1080, v1080.NominalTier);
         Assert.Equal(FileSizeKind.Exact, v1080.SizeKind);
         Assert.Equal(DynamicRangeKind.Sdr, v1080.DynamicRange);
 
         VideoStreamFact v4k = ultrawide.VideoStreams.Single(v => v.FormatId == "313");
-        Assert.Equal(1608, v4k.ShortEdge);
         Assert.Equal(2160, v4k.NominalTier);
         Assert.Equal(FileSizeKind.Estimated, v4k.SizeKind);
         Assert.Equal(DynamicRangeKind.Hdr10, v4k.DynamicRange);
@@ -45,14 +42,13 @@ public sealed class CanonicalMediaMapperTests
         JsonElement shortsJson = LoadFixture("yt_shorts_portrait_1080.json");
         CanonicalMedia shorts = CanonicalMediaMapper.MapCanonicalMedia(shortsJson, "yt:anon");
         VideoStreamFact vert1080 = shorts.VideoStreams.Single(v => v.FormatId == "137-vert");
-        Assert.Equal(1080, vert1080.ShortEdge);
         Assert.Equal(1080, vert1080.NominalTier);
         // Missing dynamic_range must remain Unknown, never coerced to SDR
         Assert.Equal(DynamicRangeKind.Unknown, vert1080.DynamicRange);
     }
 
     [Fact]
-    public void SubtitlesAndAudioRoles_RetainDistinctIdsAndAllRepresentations()
+    public void SubtitlesAndAudioRoles_RetainDistinctIds()
     {
         JsonElement json = LoadFixture("yt_ultrawide_hdr_multiaudio.json");
         CanonicalMedia media = CanonicalMediaMapper.MapCanonicalMedia(json, "yt:acc1");
@@ -62,12 +58,10 @@ public sealed class CanonicalMediaMapperTests
         SubtitleTrackFact asrEn = media.SubtitleTracks.Single(t => t.TrackId == "asr:en-GB");
         Assert.Equal(SubtitleSourceKind.Manual, manualEn.SourceKind);
         Assert.Equal(SubtitleSourceKind.Asr, asrEn.SourceKind);
-        Assert.Equal(3, manualEn.Representations.Count);
 
         SubtitleTrackFact zhHansTrans = media.SubtitleTracks.Single(t => t.ExtractorLangKey == "zh-Hans-ja");
         Assert.Equal(SubtitleSourceKind.AutoTranslated, zhHansTrans.SourceKind);
         Assert.Equal("zh-Hans", zhHansTrans.TargetLanguage);
-        Assert.Equal("ja", zhHansTrans.SourceLanguage);
 
         Assert.Equal(AudioTrackRole.Original, media.AudioStreams.Single(a => a.FormatId == "251-orig-ja").Role);
         Assert.Equal(AudioTrackRole.Default, media.AudioStreams.Single(a => a.FormatId == "140-def-en").Role);
@@ -90,7 +84,6 @@ public sealed class CanonicalMediaMapperTests
         CanonicalMedia sabrMedia = CanonicalMediaMapper.MapCanonicalMedia(sabr, "yt:anon", sabrDetectedInStderr: true);
         VideoStreamFact futureHdr = sabrMedia.VideoStreams.Single(v => v.FormatId == "18");
         Assert.Equal(DynamicRangeKind.Unknown, futureHdr.DynamicRange);
-        Assert.Equal("CUSTOM_FUTURE_HDR", futureHdr.RawDynamicRange);
         Assert.True(sabrMedia.SabrRestrictedSuspected);
     }
 
@@ -175,7 +168,6 @@ public sealed class CanonicalMediaMapperTests
         CanonicalMedia media = CanonicalMediaMapper.MapCanonicalMedia(doc.RootElement, "anon", resolvedAsGuest: true);
 
         Assert.True(media.ResolvedAsGuest);
-        Assert.True(media.HasMissingPotStreams);
 
         // Only has_drm === true is dropped; has_drm === "maybe" and "no" remain.
         Assert.DoesNotContain(media.VideoStreams, v => v.FormatId == "drm-true");
@@ -224,7 +216,6 @@ public sealed class CanonicalMediaMapperTests
         using JsonDocument docCeiling = JsonDocument.Parse(jsonPotOnly1080);
         CanonicalMedia ceilingMedia = CanonicalMediaMapper.MapCanonicalMedia(docCeiling.RootElement, "anon", resolvedAsGuest: true);
         Assert.Equal(720, ceilingMedia.MaxNominalVideoTier);
-        Assert.True(ceilingMedia.HasMissingPotStreams);
     }
 
     [Fact]

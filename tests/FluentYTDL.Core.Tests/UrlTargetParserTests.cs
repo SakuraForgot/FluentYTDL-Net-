@@ -20,7 +20,7 @@ public sealed class UrlTargetParserTests
     }
 
     [Fact]
-    public void CompositeWatchAndPlaylistLink_PreservesBothIdsAndDefaultsToSingleVideo()
+    public void CompositeWatchAndPlaylistLink_PreservesBothIds()
     {
         ParsedUrlTarget std = UrlTargetParser.ParseSingle(
             "https://www.youtube.com/watch?v=WhWc3b3KhnY&list=PL1234567890&t=1m35s&si=abc");
@@ -31,8 +31,6 @@ public sealed class UrlTargetParserTests
         Assert.Equal("WhWc3b3KhnY", std.VideoId);
         Assert.Equal("PL1234567890", std.ListId);
         Assert.Equal(PlaylistKind.Standard, std.ListKind);
-        Assert.Equal(95, std.StartTimestampSeconds);
-        Assert.Equal(DisambiguationScope.SingleVideo, std.SuggestedDefaultScope);
         Assert.DoesNotContain("si=", std.NormalizedUrl, StringComparison.Ordinal);
 
         ParsedUrlTarget mix = UrlTargetParser.ParseSingle(
@@ -40,7 +38,6 @@ public sealed class UrlTargetParserTests
         Assert.True(mix.Accepted);
         Assert.Equal(UrlTargetKind.YtVideoInPlaylist, mix.TargetKind);
         Assert.Equal(PlaylistKind.MixRadio, mix.ListKind);
-        Assert.Equal(DisambiguationScope.SingleVideo, mix.SuggestedDefaultScope);
     }
 
     [Fact]
@@ -51,13 +48,10 @@ public sealed class UrlTargetParserTests
         Assert.Equal(UrlTargetKind.YtChannel, shortsTab.TargetKind);
         Assert.Equal("@Google", shortsTab.ChannelIdentifier);
         Assert.Equal(ChannelTabKind.Shorts, shortsTab.ChannelTab);
-        Assert.True(shortsTab.IsShortsPath);
-        Assert.False(shortsTab.NeedsRemoteProbe);
 
         ParsedUrlTarget custom = UrlTargetParser.ParseSingle("https://www.youtube.com/LinusTechTips");
         Assert.True(custom.Accepted);
         Assert.Equal(UrlTargetKind.YtCustomPath, custom.TargetKind);
-        Assert.True(custom.NeedsRemoteProbe);
         Assert.Equal("LinusTechTips", custom.ChannelIdentifier);
     }
 
@@ -82,7 +76,6 @@ public sealed class UrlTargetParserTests
 
         ParsedUrlTarget tco = UrlTargetParser.ParseSingle("https://t.co/xyz123");
         Assert.False(tco.Accepted);
-        Assert.True(tco.NeedsRemoteProbe);
         Assert.Equal("tco_requires_expansion", tco.RejectionCode);
     }
 
@@ -95,6 +88,6 @@ public sealed class UrlTargetParserTests
         Assert.Equal(2, batch.Targets.Count);
         Assert.Equal(UrlTargetKind.YtVideo, batch.Targets[0].TargetKind);
         Assert.Equal(UrlTargetKind.YtSearch, batch.Targets[1].TargetKind);
-        Assert.Equal("fluent design", batch.Targets[1].SearchQuery);
+        Assert.EndsWith(":fluent design", batch.Targets[1].NormalizedUrl);
     }
 }

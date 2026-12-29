@@ -296,9 +296,9 @@ public sealed class AccountProfileTests
             $"# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t4102444800\tLOGIN_INFO\t{value}\n.youtube.com\tTRUE\t/\tTRUE\t4102444800\tSAPISID\tsap\n";
 
         CookieImportResult first = await auth.ImportCookieTextAsync(YouTube, "File", Netscape("v1"));
-        Assert.True(first.Success, first.ErrorDetail);
+        Assert.True(first.Success, first.ErrorCode);
         CookieImportResult second = await auth.ImportCookieTextAsync(YouTube, "File", Netscape("v2"), first.ProfileId);
-        Assert.True(second.Success, second.ErrorDetail);
+        Assert.True(second.Success, second.ErrorCode);
 
         AccountProfileRecord only = Assert.Single(await db.ListAccountProfilesAsync(YouTube));
         Assert.Equal(first.ProfileId, only.ProfileId);

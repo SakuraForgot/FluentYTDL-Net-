@@ -51,10 +51,10 @@ public sealed class Bcp47AndScoringTests
     [Fact]
     public void AudioFormatScorer_RespectsStrategyAffinityAndDescriptiveFloor()
     {
-        AudioStreamFact origOpus = new("251", "webm", AudioCodecFamily.Opus, "opus", "ja", "Japanese", AudioTrackRole.Original, 10, 155, 48000, 2, null, FileSizeKind.Unknown, null);
-        AudioStreamFact origAac = new("140", "m4a", AudioCodecFamily.Aac, "mp4a.40.2", "ja", "Japanese", AudioTrackRole.Original, 10, 128, 44100, 2, null, FileSizeKind.Unknown, null);
-        AudioStreamFact dubZh = new("251-zh", "webm", AudioCodecFamily.Opus, "opus", "zh-Hans", "Chinese", AudioTrackRole.Dub, -1, 160, 48000, 2, null, FileSizeKind.Unknown, null);
-        AudioStreamFact descOnly = new("233", "m4a", AudioCodecFamily.Aac, "mp4a.40.2", "en-desc", "Descriptive", AudioTrackRole.Descriptive, -10, 128, 44100, 2, null, FileSizeKind.Unknown, null);
+        AudioStreamFact origOpus = new("251", "webm", AudioCodecFamily.Opus, "ja", "Japanese", AudioTrackRole.Original, 155, 2, null, FileSizeKind.Unknown);
+        AudioStreamFact origAac = new("140", "m4a", AudioCodecFamily.Aac, "ja", "Japanese", AudioTrackRole.Original, 128, 2, null, FileSizeKind.Unknown);
+        AudioStreamFact dubZh = new("251-zh", "webm", AudioCodecFamily.Opus, "zh-Hans", "Chinese", AudioTrackRole.Dub, 160, 2, null, FileSizeKind.Unknown);
+        AudioStreamFact descOnly = new("233", "m4a", AudioCodecFamily.Aac, "en-desc", "Descriptive", AudioTrackRole.Descriptive, 128, 2, null, FileSizeKind.Unknown);
 
         // With mp4 container + original_first: origAac wins via +2000 affinity over origOpus
         AudioScoringContext mp4OrigCtx = new("mp4", ["zh-Hans"], AudioSelectionStrategy.OriginalFirst, AllowDescriptive: false);

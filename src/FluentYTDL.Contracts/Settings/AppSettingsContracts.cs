@@ -168,12 +168,8 @@ public enum AmbientModeKind
 }
 
 public sealed record CustomArgsValidationResult(
-    IReadOnlyList<string> DiscoveryAcceptedTokens,
     IReadOnlyList<string> DiscoveryWarnings,
-    IReadOnlyList<string> DownloadAcceptedTokens,
-    IReadOnlyList<string> DownloadWarnings,
-    string RedactedDiscoveryPreview,
-    string RedactedDownloadPreview);
+    IReadOnlyList<string> DownloadWarnings);
 
 /// <summary>What to do with a video when YouTube holds back a better picture and no other route gets it.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<RestrictedQualityAction>))]

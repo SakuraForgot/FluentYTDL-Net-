@@ -479,7 +479,7 @@ public sealed class DownloadEngineControlTests
             EmbedChapters = false,
             LoudnessNormalize = false,
         };
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(false, true, false, false, PotReady: false));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(false, true, false, PotReady: false));
         Assert.False(plan.RequiresFactsBeforeExecution);
         Assert.True(plan.IsExecutable, plan.BlockedReasonCode);
 

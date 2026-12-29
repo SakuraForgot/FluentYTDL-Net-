@@ -1871,13 +1871,9 @@ public sealed class StreamDownloadTracker
                 continue;
             }
 
-            (long? total, bool estimated) = b.ResolveTotal();
             list.Add(new TaskStreamProgress(
                 b.Kind.Value,
                 b.Kind == TaskStreamKind.Audio && audioTotal > 1 ? b.Index : null,
-                b.DownloadedBytes,
-                total,
-                estimated,
                 b.DisplayRatio(),
                 b.IsStarted,
                 b.IsFinished));

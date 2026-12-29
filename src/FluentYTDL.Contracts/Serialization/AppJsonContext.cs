@@ -27,7 +27,6 @@ namespace FluentYTDL.Contracts.Serialization;
 [JsonSerializable(typeof(EffectiveIntent))]
 [JsonSerializable(typeof(RuntimeCapabilities))]
 [JsonSerializable(typeof(ExecutionPlan))]
-[JsonSerializable(typeof(PlanReceipt))]
 [JsonSerializable(typeof(VideoSelectionOverride))]
 [JsonSerializable(typeof(AudioSelectionOverride))]
 [JsonSerializable(typeof(SubtitleSelectionOverride))]

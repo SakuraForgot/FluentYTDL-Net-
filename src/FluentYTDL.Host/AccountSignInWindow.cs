@@ -91,7 +91,7 @@ internal sealed class AccountSignInWindow : ModernChromeForm
     private readonly Footer _footer;
     private bool _sizing;
 
-    public AccountSignInWindow(Form owner, AccountPlatformKind platform, bool again, SignInTexts texts, SignInPalette palette, bool glass)
+    public AccountSignInWindow(Form owner, AccountPlatformKind platform, bool again, SignInTexts texts, SignInPalette palette)
     {
         string site = platform == AccountPlatformKind.X ? "X" : "YouTube";
         Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, again ? texts.TitleAgain : texts.TitleAdd, site);

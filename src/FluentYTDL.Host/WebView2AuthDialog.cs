@@ -43,7 +43,7 @@ internal static class WebView2AuthDialog
         SignInPalette palette = SignInPalette.For(SystemAppearance.ResolveIsDark(settings.Theme), glass);
 
         // Shown before the browser is ready: a background renewal may hold it for some seconds.
-        var window = new AccountSignInWindow(owner, platform, requested is not null, texts, palette, glass);
+        var window = new AccountSignInWindow(owner, platform, requested is not null, texts, palette);
         using var closed = new CancellationTokenSource();
         var outcome = new TaskCompletionSource<SignInOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         window.FormClosed += (_, _) => closed.Cancel();

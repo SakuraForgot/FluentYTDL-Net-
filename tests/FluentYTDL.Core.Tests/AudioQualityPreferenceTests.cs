@@ -9,7 +9,7 @@ namespace FluentYTDL.Core.Tests;
 
 public sealed class AudioQualityPreferenceTests
 {
-    private static readonly RuntimeCapabilities Env = new(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true);
+    private static readonly RuntimeCapabilities Env = new(PotEnabled: true, IsAnonymousMode: false, HasAccountCredential: true);
 
     private static CanonicalMedia LoadMedia(string fixtureName)
     {

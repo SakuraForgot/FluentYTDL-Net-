@@ -182,7 +182,7 @@ public sealed class GuestModeExtractionTests
         ExecutionPlan accountPlan = PlanResolver.ResolvePlan(
             accountMedia,
             intent,
-            new RuntimeCapabilities(PotEnabled: false, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true, PotReady: false));
+            new RuntimeCapabilities(PotEnabled: false, IsAnonymousMode: false, HasAccountCredential: true, PotReady: false));
         Assert.True(accountPlan.IsExecutable);
 
         List<IReadOnlyList<string>> recordedArgs = [];

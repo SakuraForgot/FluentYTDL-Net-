@@ -22,7 +22,7 @@ public sealed class QualityRestrictionTests
         + "YouTube may have enabled the SABR-only streaming experiment for your account.";
 
     private static readonly RuntimeCapabilities NoPot = new(
-        PotEnabled: false, IsAnonymousMode: true, AccountSabrRestricted: false, HasAccountCredential: false, PotReady: false);
+        PotEnabled: false, IsAnonymousMode: true, HasAccountCredential: false, PotReady: false);
 
     private static readonly string[] Ids = ["WhWc3b3KhnY", "aqz-KE-bpKQ", "jNQXAC9IVRw", "dQw4w9WgXcQ", "9bZkp7q19f0"];
 

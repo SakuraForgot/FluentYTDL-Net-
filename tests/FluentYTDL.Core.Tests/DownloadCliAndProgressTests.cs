@@ -42,7 +42,7 @@ public sealed class DownloadCliAndProgressTests
         {
             Subtitles = new SubtitleSelectionAuto(["en", "zh-Hans"], SubtitleSourcePolicy.ManualOnly, null, SubtitleOutputFormat.Srt, Embed: true, KeepExternal: false),
         };
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, false, true));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, true));
 
         using StagingTransaction staging = StagingTransaction.Create("t1", intent.OutputDirectory);
         IReadOnlyList<string> dlArgs = DownloadCommandBuilder.BuildDownloadArguments(
@@ -167,7 +167,7 @@ public sealed class DownloadCliAndProgressTests
             Audio = new AudioSelectionExplicit(["140-orig", "140-ja"], EnableMultistreams: true),
         };
         EffectiveIntent splitIntent = IntentCascade.Collapse(global, splitLayer);
-        ExecutionPlan splitPlan = PlanResolver.ResolvePlan(media, splitIntent, new RuntimeCapabilities(true, true, false, false, PotReady: true));
+        ExecutionPlan splitPlan = PlanResolver.ResolvePlan(media, splitIntent, new RuntimeCapabilities(true, true, false, PotReady: true));
 
         var splitTracker = new StreamDownloadTracker(splitPlan, media);
         Assert.Equal(TaskStreamKind.Video, splitTracker.InitialStreamKind);
@@ -210,7 +210,7 @@ public sealed class DownloadCliAndProgressTests
         // Muxed video stream spans 0..0.95 cleanly without split audio.
         IntentLayer muxedLayer = IntentLayer.Empty with { Video = new VideoSelectionExplicit("22") };
         EffectiveIntent muxedIntent = IntentCascade.Collapse(global, muxedLayer);
-        ExecutionPlan muxedPlan = PlanResolver.ResolvePlan(media, muxedIntent, new RuntimeCapabilities(true, true, false, false, PotReady: true));
+        ExecutionPlan muxedPlan = PlanResolver.ResolvePlan(media, muxedIntent, new RuntimeCapabilities(true, true, false, PotReady: true));
 
         var muxedTracker = new StreamDownloadTracker(muxedPlan, media);
         Assert.Equal(TaskStreamKind.Muxed, muxedTracker.InitialStreamKind);
@@ -245,7 +245,7 @@ public sealed class DownloadCliAndProgressTests
             Audio = new AudioSelectionExplicit(["140-1"]),
         };
         EffectiveIntent intent = IntentCascade.Collapse(global, layer);
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, false, true, PotReady: true));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, true, PotReady: true));
 
         var tracker = new StreamDownloadTracker(plan, media);
 
@@ -306,7 +306,7 @@ public sealed class DownloadCliAndProgressTests
         CanonicalMedia media = CanonicalMediaMapper.MapCanonicalMedia(doc.RootElement, "yt:acct");
         ParsedUrlTarget ytTarget = UrlTargetParser.ParseSingle("https://www.youtube.com/watch?v=WhWc3b3KhnY");
         EffectiveIntent intent = IntentCascade.Collapse(settings.DefaultPreset);
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, false, true));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, true));
 
         using StagingTransaction staging = StagingTransaction.Create("t_tpl", intent.OutputDirectory);
         IReadOnlyList<string> dlArgs = DownloadCommandBuilder.BuildDownloadArguments(
@@ -351,7 +351,7 @@ public sealed class DownloadCliAndProgressTests
             Audio = new AudioSelectionExplicit(["140"]),
         };
         EffectiveIntent intent = IntentCascade.Collapse(global, layer);
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, false, true, PotReady: true));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, true, PotReady: true));
         var tracker = new StreamDownloadTracker(plan, media);
 
         long baseTicks = Stopwatch.Frequency * 100;
@@ -423,7 +423,7 @@ public sealed class DownloadCliAndProgressTests
             Audio = new AudioSelectionExplicit(["251"]),
         };
         EffectiveIntent intent = IntentCascade.Collapse(GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL"), layer);
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, false, true, PotReady: true));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, true, PotReady: true));
         return new StreamDownloadTracker(plan, media);
     }
 

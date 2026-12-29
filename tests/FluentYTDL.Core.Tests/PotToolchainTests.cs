@@ -61,15 +61,13 @@ public sealed class PotToolchainTests
 
         if (expectedCompatible)
         {
-            Assert.False(check.LatestIncompatible);
-            Assert.True(check.UpdateAvailable);
+            Assert.Equal(ToolUpdateVerdict.Update, check.Verdict);
             Assert.Equal($"https://example.invalid/deno-v{candidateVersion}.zip", check.DownloadUrl);
             Assert.Null(check.StatusCode);
         }
         else
         {
-            Assert.True(check.LatestIncompatible);
-            Assert.False(check.UpdateAvailable);
+            Assert.NotEqual(ToolUpdateVerdict.Update, check.Verdict);
             Assert.Null(check.DownloadUrl);
             Assert.Equal("deno_release_incompatible", check.StatusCode);
 
@@ -389,7 +387,7 @@ public sealed class PotToolchainTests
         CanonicalMedia media = CanonicalMediaMapper.MapCanonicalMedia(doc.RootElement, "yt:acct");
         ParsedUrlTarget ytTarget = UrlTargetParser.ParseSingle("https://www.youtube.com/watch?v=WhWc3b3KhnY");
         EffectiveIntent intent = IntentCascade.Collapse(settings.DefaultPreset);
-        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, false, potReady));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, new RuntimeCapabilities(true, false, potReady));
 
         using StagingTransaction staging = StagingTransaction.Create("pot-inject-test", intent.OutputDirectory);
         IReadOnlyList<string> dlArgs = DownloadCommandBuilder.BuildDownloadArguments(

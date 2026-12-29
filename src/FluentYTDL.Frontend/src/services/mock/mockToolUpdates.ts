@@ -63,8 +63,8 @@ export function createMockToolUpdates(tools: Tools) {
     const same = tool.version === latest.version
     return {
       kind: target.kind, channel: target.ytDlpCore ?? 'stable', currentVersion: tool.version, latestVersion: latest.version,
-      updateAvailable: !same && !latest.optional, downloadUrl: 'https://example.invalid/tool.zip', releaseNotesUrl: 'https://example.invalid/notes',
-      rateLimited: false, rateLimitResetSeconds: null, fromCache: false, checkedAtUtc: new Date().toISOString(), latestIncompatible: false,
+      downloadUrl: 'https://example.invalid/tool.zip', releaseNotesUrl: 'https://example.invalid/notes',
+      rateLimited: false, rateLimitResetSeconds: null, checkedAtUtc: new Date().toISOString(), 
       statusCode: null, expectedSha256: null, verdict: same ? 'up_to_date' : latest.optional ? 'optional_update' : 'update',
       latestReleaseTag: latest.tag ?? latest.version, latestPublishedAtUtc: '2026-12-13T02:00:00Z',
     }

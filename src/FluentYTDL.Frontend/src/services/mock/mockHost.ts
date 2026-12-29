@@ -281,30 +281,23 @@ function parseSingleUrl(raw: string): ParsedUrlTarget {
     listKind: 'none',
     channelIdentifier: null,
     channelTab: null,
-    searchQuery: null,
-    startTimestampSeconds: null,
-    isShortsPath: false,
-    isLivePath: false,
-    needsRemoteProbe: false,
-    cookiePlatform: 'youtube',
-    suggestedDefaultScope: 'single_video',
     ...partial,
   })
 
-  if (!trimmed) return base({ platform: 'unknown', targetKind: 'invalid', accepted: false, rejectionCode: 'empty_input', cookiePlatform: null })
-  if (/\s/.test(trimmed)) return base({ platform: 'unknown', targetKind: 'invalid', accepted: false, rejectionCode: 'contains_whitespace', cookiePlatform: null })
+  if (!trimmed) return base({ platform: 'unknown', targetKind: 'invalid', accepted: false, rejectionCode: 'empty_input' })
+  if (/\s/.test(trimmed)) return base({ platform: 'unknown', targetKind: 'invalid', accepted: false, rejectionCode: 'contains_whitespace' })
 
   if (trimmed.startsWith('ytsearch:')) {
     const q = trimmed.slice('ytsearch:'.length).trim()
     if (!q) return base({ targetKind: 'invalid', accepted: false, rejectionCode: 'empty_search_query' })
-    return base({ targetKind: 'yt_search', searchQuery: q, suggestedDefaultScope: 'playlist' })
+    return base({ targetKind: 'yt_search' })
   }
 
   let u: URL
   try {
     u = new URL(trimmed)
   } catch {
-    return base({ platform: 'unknown', targetKind: 'invalid', accepted: false, rejectionCode: 'invalid_url', cookiePlatform: null })
+    return base({ platform: 'unknown', targetKind: 'invalid', accepted: false, rejectionCode: 'invalid_url' })
   }
 
   const host = u.hostname.toLowerCase()
@@ -312,10 +305,10 @@ function parseSingleUrl(raw: string): ParsedUrlTarget {
 
   if (host === 'x.com' || host.endsWith('.x.com') || host === 'twitter.com' || host.endsWith('.twitter.com')) {
     if (/\/status\/\d+/.test(path)) {
-      return base({ platform: 'twitter', targetKind: 'x_status', cookiePlatform: 'twitter', videoId: path.split('/').pop() ?? null })
+      return base({ platform: 'twitter', targetKind: 'x_status', videoId: path.split('/').pop() ?? null })
     }
-    if (path.includes('/bookmarks')) return base({ platform: 'twitter', targetKind: 'unsupported', accepted: false, rejectionCode: 'x_bookmarks_unsupported', cookiePlatform: 'twitter' })
-    return base({ platform: 'twitter', targetKind: 'unsupported', accepted: false, rejectionCode: 'x_non_content_page', cookiePlatform: 'twitter' })
+    if (path.includes('/bookmarks')) return base({ platform: 'twitter', targetKind: 'unsupported', accepted: false, rejectionCode: 'x_bookmarks_unsupported' })
+    return base({ platform: 'twitter', targetKind: 'unsupported', accepted: false, rejectionCode: 'x_non_content_page' })
   }
 
   if (host === 'youtu.be') {
@@ -339,25 +332,25 @@ function parseSingleUrl(raw: string): ParsedUrlTarget {
         if (listParam) return base({ targetKind: 'yt_video_in_playlist', videoId: vParam, listId: listParam, listKind })
         return base({ targetKind: 'yt_video', videoId: vParam })
       }
-      if (listParam) return base({ targetKind: 'yt_playlist', listId: listParam, listKind, suggestedDefaultScope: 'playlist' })
+      if (listParam) return base({ targetKind: 'yt_playlist', listId: listParam, listKind })
       return base({ targetKind: 'invalid', accepted: false, rejectionCode: 'yt_missing_video_id' })
     }
     if (path === '/playlist') {
       if (!listParam) return base({ targetKind: 'invalid', accepted: false, rejectionCode: 'yt_missing_list_id' })
       const isMix = listParam.toUpperCase().startsWith('RD')
-      return base({ targetKind: 'yt_playlist', listId: listParam, listKind: isMix ? 'mix_radio' : 'standard', suggestedDefaultScope: 'playlist' })
+      return base({ targetKind: 'yt_playlist', listId: listParam, listKind: isMix ? 'mix_radio' : 'standard' })
     }
     if (path.startsWith('/shorts/')) {
-      return base({ targetKind: 'yt_video', videoId: path.split('/')[2] ?? 'short', isShortsPath: true })
+      return base({ targetKind: 'yt_video', videoId: path.split('/')[2] ?? 'short' })
     }
     if (path.startsWith('/@') || path.startsWith('/channel/') || path.startsWith('/c/') || path.startsWith('/user/')) {
       const tab: ParsedUrlTarget['channelTab'] = path.endsWith('/shorts') ? 'shorts' : path.endsWith('/streams') ? 'streams' : 'videos'
-      return base({ targetKind: 'yt_channel', channelIdentifier: path.split('/')[1] ?? '@channel', channelTab: tab, suggestedDefaultScope: 'playlist' })
+      return base({ targetKind: 'yt_channel', channelIdentifier: path.split('/')[1] ?? '@channel', channelTab: tab })
     }
     return base({ targetKind: 'unsupported', accepted: false, rejectionCode: 'yt_unrecognized_path' })
   }
 
-  return base({ platform: 'unknown', targetKind: 'unsupported', accepted: false, rejectionCode: 'unsupported_platform', cookiePlatform: null })
+  return base({ platform: 'unknown', targetKind: 'unsupported', accepted: false, rejectionCode: 'unsupported_platform' })
 }
 
 function makeTaskFromMedia(
@@ -432,11 +425,10 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         appRoot: 'C:\\FluentYTDL',
         dataRoot: 'C:\\FluentYTDL\\data',
         defaultDownloadDir: MOCK_DOWNLOAD_DIR,
-        effectiveLanguage: stateSettings.language === 'auto' ? 'zh-CN' : stateSettings.language,
         isWindowMaximized: false,
         windowRoute: 'main',
         settings: stateSettings,
-        customArgsValidation: { discoveryAcceptedTokens: [], discoveryWarnings: [], downloadAcceptedTokens: [], downloadWarnings: [], redactedDiscoveryPreview: '', redactedDownloadPreview: '' },
+        customArgsValidation: { discoveryWarnings: [], downloadWarnings: [] },
         youtubeAuth: stateYtAuth,
         xAuth: stateXAuth,
         gatekeeper: stateGatekeeper,
@@ -479,7 +471,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       }
       const intent = cascade(stateSettings.defaultPreset, [req.presetOverride, req.itemOverride])
       const plan = resolvePlan(media, intent)
-      const res: ExtractSingleResponse = { target, media, intent, plan }
+      const res: ExtractSingleResponse = { target, media, plan }
       return res as TRes
     }
 
@@ -505,9 +497,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
           streamId: req.streamId,
           items: [],
           isComplete: true,
-          totalSoFar: 0,
           errorCode: null,
-          errorMessage: null,
           playlistTitle: null,
           playlistUploader: null,
           routeFailures: null,
@@ -526,7 +516,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       while (sent < total) {
         if (cancelledRequests.has(requestId)) {
           cancelledRequests.delete(requestId)
-          push('playlist.batch', { streamId: req.streamId, items: [], isComplete: true, totalSoFar: sent, errorCode: 'cancelled', errorMessage: null, playlistTitle: null, playlistUploader: null, routeFailures: null } satisfies PlaylistStreamBatchPayload)
+          push('playlist.batch', { streamId: req.streamId, items: [], isComplete: true, errorCode: 'cancelled', playlistTitle: null, playlistUploader: null, routeFailures: null } satisfies PlaylistStreamBatchPayload)
           return { streamId: req.streamId, totalItems: sent, cancelled: true } satisfies PlaylistStreamSummary as TRes
         }
         await wait(140)
@@ -545,9 +535,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
           streamId: req.streamId,
           items: batch,
           isComplete: sent >= total,
-          totalSoFar: sent,
           errorCode: null,
-          errorMessage: null,
           playlistTitle: mockTitle,
           playlistUploader: mockUploader,
           routeFailures: null,
@@ -604,7 +592,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       const req = payload as ResolvePlanRequest
       const intent = cascade(req.baseConfig ?? stateSettings.defaultPreset, [req.presetOverride, req.batchOverride, req.itemOverride])
       const plan = resolvePlan(req.media, intent)
-      const res: ResolvePlanResponse = { intent, plan }
+      const res: ResolvePlanResponse = { plan }
       return res as TRes
     }
 
@@ -642,7 +630,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
     case 'tasks.control': {
       const req = payload as TaskControlRequest
       const task = stateTasks.find((t) => t.id === req.taskId)
-      if (!task) return { accepted: false, updatedTask: null, deletedFiles: 0, errorMessage: null } satisfies TaskControlResponse as TRes
+      if (!task) return { accepted: false, updatedTask: null, errorMessage: null } satisfies TaskControlResponse as TRes
       if (req.action === 'pause') {
         const next: TaskRecord = {
           ...task,
@@ -658,7 +646,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         }
         replaceTask(next)
         push('task.updated', next)
-        return { accepted: true, updatedTask: next, deletedFiles: 0, errorMessage: null } satisfies TaskControlResponse as TRes
+        return { accepted: true, updatedTask: next, errorMessage: null } satisfies TaskControlResponse as TRes
       }
       if (req.action === 'resume' || req.action === 'retry' || req.action === 'accept_quality') {
         const next: TaskRecord = {
@@ -675,7 +663,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         }
         replaceTask(next)
         push('task.updated', next)
-        return { accepted: true, updatedTask: next, deletedFiles: 0, errorMessage: null } satisfies TaskControlResponse as TRes
+        return { accepted: true, updatedTask: next, errorMessage: null } satisfies TaskControlResponse as TRes
       }
       if (req.action === 'cancel') {
         const next: TaskRecord = {
@@ -692,14 +680,14 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
         }
         replaceTask(next)
         push('task.updated', next)
-        return { accepted: true, updatedTask: next, deletedFiles: 0, errorMessage: null } satisfies TaskControlResponse as TRes
+        return { accepted: true, updatedTask: next, errorMessage: null } satisfies TaskControlResponse as TRes
       }
       if (req.action === 'remove') {
         stateTasks = stateTasks.filter((t) => t.id !== req.taskId)
         push('tasks.reloaded', { items: stateTasks, hasMore: false, nextCursorUpdatedAtMs: null, nextCursorId: null })
-        return { accepted: true, updatedTask: null, deletedFiles: req.deleteFiles ? 1 : 0, errorMessage: null } satisfies TaskControlResponse as TRes
+        return { accepted: true, updatedTask: null, errorMessage: null } satisfies TaskControlResponse as TRes
       }
-      return { accepted: true, updatedTask: task, deletedFiles: 0, errorMessage: null } satisfies TaskControlResponse as TRes
+      return { accepted: true, updatedTask: task, errorMessage: null } satisfies TaskControlResponse as TRes
     }
 
     case 'settings.backup':
@@ -728,12 +716,8 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       const res: UpdateSettingsResponse = {
         settings: stateSettings,
         customArgsValidation: {
-          discoveryAcceptedTokens: stateSettings.customDiscoveryArgs.split(/\s+/).filter(Boolean),
           discoveryWarnings: mockArgsWarnings(stateSettings.customDiscoveryArgs),
-          downloadAcceptedTokens: stateSettings.customDownloadArgs.split(/\s+/).filter(Boolean),
           downloadWarnings: mockArgsWarnings(stateSettings.customDownloadArgs),
-          redactedDiscoveryPreview: stateSettings.customDiscoveryArgs,
-          redactedDownloadPreview: stateSettings.customDownloadArgs,
         },
         desktopShortcutExists: stateSettings.desktopShortcutEnabled,
         startMenuShortcutExists: stateSettings.startMenuShortcutEnabled,
@@ -754,10 +738,10 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       const profiles = cur.profiles.some((p) => p.profileId === id)
         ? cur.profiles.map((p) => ({ ...p, isActive: p.profileId === id, sessionState: p.profileId === id && browser ? ('ready' as const) : p.sessionState }))
         : [...cur.profiles.map((p) => ({ ...p, isActive: false })), mockAccount({ profileId: id, platform: req.platform, label, isActive: true, displayName: browser ? label : null, source: browser ? 'browser' : 'imported', sessionState: browser ? 'ready' : 'imported', lastRenewedAtUtc: browser ? new Date().toISOString() : null })]
-      const next: AccountAuthStatus = { ...cur, activeProfileId: id, hasSavedCookie: true, cookieCount: 34, hasValidAuthMarker: true, updatedAtText: new Date().toISOString(), profiles }
+      const next: AccountAuthStatus = { ...cur, activeProfileId: id, hasSavedCookie: true, hasValidAuthMarker: true, profiles }
       if (req.platform === 'youtube') stateYtAuth = next
       else stateXAuth = next
-      return { status: next, importResult: { success: true, profileId: id, importedCookieCount: 34, errorCode: null, errorDetail: null }, nextStep: null } satisfies AuthOperationResponse as TRes
+      return { status: next, importResult: { success: true, profileId: id, importedCookieCount: 34, errorCode: null }, nextStep: null } satisfies AuthOperationResponse as TRes
     }
 
     case 'auth.switch_profile': {
@@ -840,7 +824,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
       ))
       push('toolchain.updated', stateTools)
       if (req.toolKind === 'pot_provider') {
-        statePot = { ...statePot, serverRunning: true, denoReady: true, version: '2.0.3', statusCode: 'pot_healthy' }
+        statePot = { ...statePot, serverRunning: true, denoReady: true, statusCode: 'pot_healthy' }
         push('pot.updated', statePot)
       }
       return stateTools.find((t) => t.kind === req.toolKind && (req.toolKind !== 'yt_dlp' || t.ytDlpCore === req.channel)) as TRes
@@ -920,7 +904,7 @@ export async function invokeMockCommand<TRes = unknown>(command: string, payload
     case 'legacy.import': {
       const req = payload as ImportLegacyDataRequest
       void req
-      return { importedSettings: true, ignoredLegacyKeys: [], importedTaskCount: 4, skippedTaskCount: 1, settings: stateSettings } satisfies LegacyImportResult as TRes
+      return { importedSettings: true, importedTaskCount: 4, skippedTaskCount: 1, settings: stateSettings } satisfies LegacyImportResult as TRes
     }
 
     case 'dialog.pick_fs': {

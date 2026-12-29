@@ -171,21 +171,12 @@ public static class CustomArgsSanitizer
 
     public static CustomArgsValidationResult ValidateAll(AppSettings settings)
     {
-        (IReadOnlyList<string> discTokens, IReadOnlyList<string> discWarn) =
+        (_, IReadOnlyList<string> discWarn) =
             ValidateTokens(settings.CustomDiscoveryArgs);
-        (IReadOnlyList<string> dlTokens, IReadOnlyList<string> dlWarn) =
+        (_, IReadOnlyList<string> dlWarn) =
             ValidateTokens(settings.CustomDownloadArgs);
 
-        string discPreview = FormatRedactedCommandPreview("yt-dlp.exe", BuildDiscoveryBasePreview(settings).Concat(discTokens).ToArray());
-        string dlPreview = FormatRedactedCommandPreview("yt-dlp.exe", BuildDownloadBasePreview(settings).Concat(dlTokens).ToArray());
-
-        return new CustomArgsValidationResult(
-            discTokens,
-            discWarn,
-            dlTokens,
-            dlWarn,
-            discPreview,
-            dlPreview);
+        return new CustomArgsValidationResult(discWarn, dlWarn);
     }
 
     public static string FormatRedactedCommandPreview(string exeName, IReadOnlyList<string> args)
@@ -198,58 +189,4 @@ public static class CustomArgsSanitizer
         return $"{exeName} {string.Join(' ', quoted)}";
     }
 
-    private static IEnumerable<string> BuildDiscoveryBasePreview(AppSettings settings)
-    {
-        yield return "--ignore-config";
-        yield return "--no-plugin-dirs";
-        yield return "--cache-dir";
-        yield return "<AppRoot>\\data\\cache\\yt-dlp";
-        if (settings.PotEnabled)
-        {
-            yield return "--plugin-dirs";
-            yield return "<AppRoot>\\tools\\pot-provider\\...\\yt_dlp_plugins";
-        }
-        else
-        {
-            yield return "--extractor-args";
-            yield return "youtube:fetch_pot=never";
-        }
-
-        yield return "--js-runtimes";
-        yield return "deno:<AppRoot>\\tools\\deno\\deno.exe";
-        if (settings.ProxyMode == ProxyModeKind.Off)
-        {
-            yield return "--proxy";
-            yield return "";
-        }
-        else if (settings.ProxyMode is ProxyModeKind.Http or ProxyModeKind.Socks5 && !string.IsNullOrWhiteSpace(settings.ProxyAddress))
-        {
-            yield return "--proxy";
-            yield return settings.ProxyAddress;
-        }
-
-        yield return "-J";
-        yield return "<URL>";
-    }
-
-    private static IEnumerable<string> BuildDownloadBasePreview(AppSettings settings)
-    {
-        yield return "--ignore-config";
-        yield return "--no-plugin-dirs";
-        yield return "--cache-dir";
-        yield return "<AppRoot>\\data\\cache\\yt-dlp";
-        yield return "-N";
-        yield return settings.ConcurrentFragments.ToString();
-        yield return "--retries";
-        yield return settings.RetryBudget.ToString();
-        yield return "-o";
-        yield return settings.DefaultPreset.FilenameTemplate;
-        if (settings.PerTaskRateLimitKiBps is > 0)
-        {
-            yield return "-r";
-            yield return $"{settings.PerTaskRateLimitKiBps}K";
-        }
-
-        yield return "<URL>";
-    }
 }

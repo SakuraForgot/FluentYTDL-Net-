@@ -21,7 +21,6 @@ public sealed record AppBootstrapSnapshot(
     string AppRoot,
     string DataRoot,
     string DefaultDownloadDir,
-    string EffectiveLanguage,
     bool IsWindowMaximized,
     string WindowRoute,
     AppSettings Settings,
@@ -60,7 +59,6 @@ public sealed record ExtractSingleRequest(
 public sealed record ExtractSingleResponse(
     ParsedUrlTarget Target,
     CanonicalMedia Media,
-    EffectiveIntent Intent,
     ExecutionPlan Plan);
 
 public sealed record ResolvePlanRequest(
@@ -71,7 +69,6 @@ public sealed record ResolvePlanRequest(
     IntentLayer? ItemOverride = null);
 
 public sealed record ResolvePlanResponse(
-    EffectiveIntent Intent,
     ExecutionPlan Plan);
 
 public sealed record StartPlaylistStreamRequest(
@@ -83,9 +80,7 @@ public sealed record PlaylistStreamBatchPayload(
     string StreamId,
     IReadOnlyList<MediaSummary> Items,
     bool IsComplete,
-    int TotalSoFar,
     string? ErrorCode,
-    string? ErrorMessage,
     string? PlaylistTitle = null,
     string? PlaylistUploader = null,
     IReadOnlyList<RouteFailure>? RouteFailures = null);
@@ -135,7 +130,6 @@ public sealed record TaskControlRequest(
 public sealed record TaskControlResponse(
     bool Accepted,
     TaskRecord? UpdatedTask = null,
-    int DeletedFiles = 0,
     string? ErrorMessage = null);
 
 public sealed record UpdateSettingsRequest(
@@ -235,7 +229,6 @@ public sealed record ImportLegacyDataRequest(
 
 public sealed record LegacyImportResult(
     bool ImportedSettings,
-    IReadOnlyList<string> IgnoredLegacyKeys,
     int ImportedTaskCount,
     int SkippedTaskCount,
     AppSettings Settings);
@@ -262,8 +255,7 @@ public sealed record TitlebarRectsPayload(
 public sealed record PageDimPayload(double Amount);
 
 public sealed record ExternalUrlNotificationPayload(
-    IReadOnlyList<string> Urls,
-    string Source);
+    IReadOnlyList<string> Urls);
 
 public sealed record HostPushEnvelope(
     string Topic,

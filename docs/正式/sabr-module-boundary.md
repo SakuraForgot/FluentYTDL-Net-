@@ -9,7 +9,7 @@ Because upstream `yt-dlp` SABR support is still under review, all experimental S
 | Capability | Classification | Owners / Entry Points |
 | :--- | :--- | :--- |
 | Cookie-less guest mode, identity lock, `ResolvedAsGuest`, `ForceGuestMode` | **Permanent** | `AuthService`, `CanonicalMediaMapper`, `ExtractionCoordinator`, `DownloadEngine`, `AppHostController` |
-| PO Token readiness (`PotReady`), `HasMissingPotStreams`, `MissingPotVideoTier`, `enable_pot` | **Permanent** | `PotSupervisor`, `CanonicalMediaMapper`, `MissingPotStreams`, `QualityRestriction` |
+| PO Token readiness (`PotReady`), `MissingPotVideoTier`, `enable_pot` | **Permanent** | `PotSupervisor`, `CanonicalMediaMapper`, `MissingPotStreams`, `QualityRestriction` |
 | Stream DRM (`has_drm === true` drop, `"maybe"` retain) & `DAMAGED`/`BROKEN` token checks | **Permanent** | `CanonicalMediaMapper` |
 | Effective proxy detection & guest bot-wall notes (`guest_proxy_bot_wall`, `exit_guest_mode`) | **Permanent** | `EffectiveProxyDetector`, `DiagnosticsEngine`, `ContractCodeCatalog` |
 | Fork repository `SakuraForgot/yt-dlp-sabr-fix` (`YtDlpChannelKind.Sabr`) | **Experimental SABR** | `Core/Sabr/YouTubeSabrPolicy.cs`, `Core/Sabr/SabrReleaseFinder.cs` → `ToolReleaseChecker` |

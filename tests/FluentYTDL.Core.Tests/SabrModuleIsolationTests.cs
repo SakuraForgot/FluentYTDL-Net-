@@ -123,7 +123,7 @@ public sealed class SabrModuleIsolationTests
         ExecutionPlan plan = PlanResolver.ResolvePlan(
             media,
             intent,
-            new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true),
+            new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, HasAccountCredential: true),
             YouTubeSabrPolicy.Disabled);
         using StagingTransaction staging = StagingTransaction.Create("t-sabr-off", intent.OutputDirectory);
 
@@ -205,10 +205,10 @@ public sealed class SabrModuleIsolationTests
     {
         GlobalDefaultsConfig global = GlobalDefaultsConfig.CreateDefault(@"C:\Downloads\FluentYTDL");
         EffectiveIntent defaultIntent = IntentCascade.Collapse(global);
-        var healthyEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, AccountSabrRestricted: false, HasAccountCredential: true, PotReady: true);
+        var healthyEnv = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: false, HasAccountCredential: true, PotReady: true);
 
         CanonicalMedia sabrMarked720 = LoadMedia("yt_sabr_restricted_720p.json", sabrStderr: true);
-        var readyAnonWithSabrFlag = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, AccountSabrRestricted: true, HasAccountCredential: false, PotReady: true);
+        var readyAnonWithSabrFlag = new RuntimeCapabilities(PotEnabled: true, IsAnonymousMode: true, HasAccountCredential: false, PotReady: true);
 
         ExecutionPlan sabrBannerDefault = PlanResolver.ResolvePlan(sabrMarked720, defaultIntent, readyAnonWithSabrFlag, YouTubeSabrPolicy.ExperimentalDefault);
         Assert.Equal(QualityRestrictionKind.SabrForced, sabrBannerDefault.QualityCheck.Restriction);
@@ -218,7 +218,7 @@ public sealed class SabrModuleIsolationTests
         Assert.Null(sabrBannerDisabled.QualityCheck.Restriction);
         Assert.DoesNotContain(sabrBannerDisabled.Diagnostics, d => d.Code == "quality_restricted_hint");
 
-        CanonicalMedia missingPot720 = sabrMarked720 with { HasMissingPotStreams = true, MissingPotVideoTier = 2160 };
+        CanonicalMedia missingPot720 = sabrMarked720 with { MissingPotVideoTier = 2160 };
         ExecutionPlan missingPotPlan = PlanResolver.ResolvePlan(
             missingPot720,
             defaultIntent,

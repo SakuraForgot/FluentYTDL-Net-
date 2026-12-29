@@ -202,7 +202,7 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
     blockedReasonCode: blocked?.code ?? null,
     factsState: blind ? 'deferred_blind_preset' : 'resolved_from_canonical',
     deliveryMode: mode,
-    container: { requestedContainer: requested, resolvedContainer: ext, resolvedAudioFormat: mode === 'audio_only' ? ext : null, resolvedExtension: ext, overridden, reasonCode, needsAudioMultistreams: auds.length > 1 },
+    container: { requestedContainer: requested, resolvedContainer: ext, resolvedExtension: ext, overridden, reasonCode },
     video: { enabled: !!video || (blind && (mode === 'video_with_audio' || mode === 'video_only')), selectedFormatId: video?.formatId ?? null, targetNominalTier: tierCap, selectedNominalTier: video?.nominalTier ?? null, selectedCodecLabel: video?.codecFamily ?? null, dynamicRange: video?.dynamicRange ?? null },
     audio: { enabled: auds.length > 0, selectedFormatIds: auds.map((x) => x.formatId), strategy: intent.audio.state === 'auto' ? intent.audio.strategy : 'original_first', useMultistreams: auds.length > 1, audioRankingPreview: [] },
     subtitles: { enabled: subsOn, resolutionMode: !subsOn ? 'disabled' : subs.length ? 'exact_tracks' : 'no_match', selectedTrackIds: subs.map((s) => s.trackId), subLangsArgs: subs.map((s) => s.extractorLangKey), missedLanguagePrefs: [], outputFormat: intent.subtitles.state === 'auto' || intent.subtitles.state === 'explicit' ? intent.subtitles.outputFormat : 'srt', embed: !!embedSubs, keepExternal: intent.subtitles.state === 'auto' || intent.subtitles.state === 'explicit' ? intent.subtitles.keepExternal : false },
@@ -226,23 +226,16 @@ export function resolvePlan(media: CanonicalMedia | null, intent: EffectiveInten
       convertThumbnails: coverOn ? 'jpg' : null,
       embedChapters: intent.embedChapters,
       noEmbedMetadata: !intent.embedMetadata,
-      noEmbedInfoJson: true,
       rateLimitArg: intent.rateLimitKiBps ? `${intent.rateLimitKiBps}K` : null,
     },
     postProcessSteps: [
       ...(video && auds.length > 0 && !video.hasBundledAudio
-        ? [{ stepKey: 'merge_mux', owner: 'yt_dlp_native' as const, targetScope: ext ?? '' }]
+        ? [{ stepKey: 'merge_mux', owner: 'yt_dlp_native' as const }]
         : []),
       ...(video || auds.length > 0
-        ? [{ stepKey: 'embed_cover_and_metadata', owner: 'app_ffmpeg_metadata' as const, targetScope: ext ?? '' }]
+        ? [{ stepKey: 'embed_cover_and_metadata', owner: 'app_ffmpeg_metadata' as const }]
         : []),
     ],
     diagnostics,
-    receipt: {
-      isExecutable: !blocked, requiresFactsBeforeExecution: blind, factsState: blind ? 'deferred_blind_preset' : 'resolved_from_canonical', deliveryMode: mode,
-      primaryVideoLabel: video ? `${video.nominalTier}p` : null, primaryAudioLabel: auds[0] ? `${auds[0].audioBitrateKbps}k` : null, resolvedExtension: ext,
-      subtitleCount: subs.length, embedSubtitles: !!embedSubs, saveExternalSubtitles: false, embedCover: !!coverEmbed, saveExternalCover: !!coverExt,
-      warningsAndBlocks: diagnostics.filter((d) => d.severity !== 'info'),
-    },
   }
 }

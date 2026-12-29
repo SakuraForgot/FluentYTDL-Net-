@@ -121,9 +121,6 @@ public sealed record ArtifactManifestEntry(
 public sealed record TaskStreamProgress(
     TaskStreamKind Kind,
     int? Index,
-    long? DownloadedBytes,
-    long? TotalBytes,
-    bool TotalBytesIsEstimate,
     double Ratio,
     bool IsStarted,
     bool IsFinished);

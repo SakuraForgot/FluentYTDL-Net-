@@ -55,8 +55,7 @@ public enum ActionOwner
 
 public sealed record PostProcessStepPlan(
     string StepKey,
-    ActionOwner Owner,
-    string TargetScope);
+    ActionOwner Owner);
 
 [JsonConverter(typeof(JsonStringEnumConverter<PlanFactsState>))]
 public enum PlanFactsState
@@ -71,11 +70,9 @@ public enum PlanFactsState
 public sealed record ContainerResolution(
     string? RequestedContainer,
     string? ResolvedContainer,
-    string? ResolvedAudioFormat,
     string? ResolvedExtension,
     bool Overridden,
-    string? ReasonCode,
-    bool NeedsAudioMultistreams);
+    string? ReasonCode);
 
 public sealed record VideoPlan(
     bool Enabled,
@@ -172,23 +169,7 @@ public sealed record YtDlpCliSpec(
     string? ConvertThumbnails,
     bool EmbedChapters,
     bool NoEmbedMetadata,
-    bool NoEmbedInfoJson,
     string? RateLimitArg);
-
-public sealed record PlanReceipt(
-    bool IsExecutable,
-    bool RequiresFactsBeforeExecution,
-    PlanFactsState FactsState,
-    DeliveryMode DeliveryMode,
-    string? PrimaryVideoLabel,
-    string? PrimaryAudioLabel,
-    string? ResolvedExtension,
-    int SubtitleCount,
-    bool EmbedSubtitles,
-    bool SaveExternalSubtitles,
-    bool EmbedCover,
-    bool SaveExternalCover,
-    IReadOnlyList<PlanDiagnostic> WarningsAndBlocks);
 
 /// <summary>
 /// <para><see cref="IsExecutable"/> says whether the intent has no blocking problem.</para>
@@ -211,5 +192,4 @@ public sealed record ExecutionPlan(
     QualityCheckResult QualityCheck,
     YtDlpCliSpec CliSpec,
     IReadOnlyList<PostProcessStepPlan> PostProcessSteps,
-    IReadOnlyList<PlanDiagnostic> Diagnostics,
-    PlanReceipt Receipt);
+    IReadOnlyList<PlanDiagnostic> Diagnostics);

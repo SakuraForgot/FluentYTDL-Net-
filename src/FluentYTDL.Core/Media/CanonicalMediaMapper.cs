@@ -24,7 +24,6 @@ public static class CanonicalMediaMapper
         LiveBroadcastState liveState = ParseLiveState(root);
         string? previewThumb = InferPreviewThumbnailUrl(root);
         int? playlistIndex = GetInt32(root, "playlist_index") ?? playlistIndexFallback;
-        string? availability = GetString(root, "availability");
 
         return new MediaSummary(
             MediaId: mediaId,
@@ -36,8 +35,7 @@ public static class CanonicalMediaMapper
             DurationSeconds: duration,
             LiveState: liveState,
             PreviewThumbnailUrl: previewThumb,
-            PlaylistIndex: playlistIndex,
-            AvailabilityCode: availability);
+            PlaylistIndex: playlistIndex);
     }
 
     public static CanonicalMedia MapCanonicalMedia(
@@ -112,11 +110,10 @@ public static class CanonicalMediaMapper
                 {
                     int width = GetInt32(f, "width") ?? 0;
                     int height = GetInt32(f, "height") ?? 0;
-                    int shortEdge = width > 0 && height > 0 ? Math.Min(width, height) : Math.Max(width, height);
                     int effectiveShortEdge = ComputeEffectiveShortEdge(width, height);
                     int nominalTier = MapToNominalTier(effectiveShortEdge);
 
-                    if (shortEdge <= 0 && effectiveShortEdge <= 0)
+                    if (effectiveShortEdge <= 0)
                     {
                         continue;
                     }
@@ -127,12 +124,9 @@ public static class CanonicalMediaMapper
                         Ext: ext,
                         Width: width,
                         Height: height,
-                        ShortEdge: shortEdge,
-                        EffectiveShortEdge: effectiveShortEdge,
                         NominalTier: nominalTier,
                         Fps: GetDouble(f, "fps"),
                         DynamicRange: ParseDynamicRange(rawDr),
-                        RawDynamicRange: rawDr,
                         CodecFamily: ParseVideoCodecFamily(rawVcodec),
                         RawVideoCodec: rawVcodec,
                         VideoBitrateKbps: GetDouble(f, "vbr"),
@@ -141,7 +135,6 @@ public static class CanonicalMediaMapper
                         SizeBytes: sizeBytes,
                         SizeKind: sizeKind,
                         Protocol: protocol,
-                        FormatNote: formatNote,
                         IsMissingPot: isMissingPot,
                         IsDamagedOrBroken: isDamagedOrBroken,
                         HasMaybeDrm: hasMaybeDrm));
@@ -157,17 +150,13 @@ public static class CanonicalMediaMapper
                         FormatId: formatId,
                         Ext: ext,
                         CodecFamily: ParseAudioCodecFamily(rawAcodec, ext),
-                        RawAudioCodec: rawAcodec,
                         LanguageCode: lang,
                         DisplayLanguage: GetString(f, "language_name") ?? lang,
                         Role: role,
-                        LanguagePreference: langPref,
                         AudioBitrateKbps: abr,
-                        SampleRateHz: GetInt32(f, "asr"),
                         Channels: GetInt32(f, "audio_channels"),
                         SizeBytes: sizeBytes,
                         SizeKind: sizeKind,
-                        FormatNote: formatNote,
                         IsMissingPot: isMissingPot,
                         IsDamagedOrBroken: isDamagedOrBroken,
                         HasMaybeDrm: hasMaybeDrm));
@@ -190,8 +179,6 @@ public static class CanonicalMediaMapper
         int maxNominalTier = healthyVideos.Count > 0
             ? healthyVideos.Max(v => v.NominalTier)
             : (videoStreams.Count > 0 ? videoStreams.Max(v => v.NominalTier) : 0);
-        bool hasMissingPotStreams = videoStreams.Any(v => v.IsMissingPot)
-            || audioStreams.Any(a => a.IsMissingPot);
 
         List<VideoStreamFact> sortedVideos = videoStreams
             .OrderByDescending(v => !v.IsDamagedOrBroken ? 1 : 0)
@@ -231,7 +218,6 @@ public static class CanonicalMediaMapper
             FetchedAtUtc: fetchedAtUtc ?? DateTimeOffset.UtcNow,
             AccountScopeKey: accountScopeKey,
             ResolvedAsGuest: resolvedAsGuest,
-            HasMissingPotStreams: hasMissingPotStreams,
             Tags: MediaTagReader.Read(root));
     }
 
@@ -391,7 +377,7 @@ public static class CanonicalMediaMapper
                 continue;
             }
 
-            List<SubtitleRepresentation> reps = [];
+            bool hasTrack = false;
             string? firstName = null;
             foreach (JsonElement item in entry.Value.EnumerateArray())
             {
@@ -400,13 +386,11 @@ public static class CanonicalMediaMapper
                     continue;
                 }
 
-                string ext = (GetString(item, "ext") ?? "vtt").Trim().ToLowerInvariant();
-                string? name = GetString(item, "name");
-                firstName ??= name;
-                reps.Add(new SubtitleRepresentation(ext, name));
+                hasTrack = true;
+                firstName ??= GetString(item, "name");
             }
 
-            if (reps.Count == 0)
+            if (!hasTrack)
             {
                 continue;
             }
@@ -432,16 +416,14 @@ public static class CanonicalMediaMapper
                 _ => "auto_translated",
             };
 
-            (string targetLang, string? sourceLang) = Bcp47.SplitTranslatedKey(key);
+            (string targetLang, _) = Bcp47.SplitTranslatedKey(key);
             tracks.Add(new SubtitleTrackFact(
                 TrackId: $"{kindWire}:{key}",
                 ExtractorLangKey: key,
                 TargetLanguage: targetLang,
-                SourceLanguage: sourceLang,
                 DisplayName: string.IsNullOrWhiteSpace(firstName) ? key : firstName,
                 SourceKind: kind,
-                QualityRank: rank,
-                Representations: reps));
+                QualityRank: rank));
         }
     }
 

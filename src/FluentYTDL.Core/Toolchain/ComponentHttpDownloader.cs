@@ -140,7 +140,7 @@ internal sealed partial class ComponentHttpDownloader
         int usedConnections = 1;
         HttpResponseMessage? reusedInitialResponse = null;
 
-        onProgress?.Invoke(new DownloadProgress(0, null, 0, null));
+        onProgress?.Invoke(new DownloadProgress(0, null, null));
 
         try
         {
@@ -422,13 +422,9 @@ internal sealed partial class ComponentHttpDownloader
                                             && (lastEmitTicks == 0 || (nowTicks - lastEmitTicks) * 1000.0 / Stopwatch.Frequency >= ProgressEmitInterval.TotalMilliseconds))
                                         {
                                             lastEmitTicks = nowTicks;
-                                            double? ratio = knownTotalBytes is > 0
-                                                ? Math.Clamp((double)downloaded / knownTotalBytes.Value, 0.0, 1.0)
-                                                : null;
                                             onProgress(new DownloadProgress(
                                                 downloaded,
                                                 knownTotalBytes,
-                                                ratio,
                                                 speedBps));
                                         }
                                     }
@@ -469,7 +465,6 @@ internal sealed partial class ComponentHttpDownloader
                 onProgress?.Invoke(new DownloadProgress(
                     downloaded,
                     knownTotalBytes ?? downloaded,
-                    1.0,
                     avgBps));
 
                 _observability?.Log(
@@ -674,7 +669,6 @@ internal sealed partial class ComponentHttpDownloader
                                     onProgress(new DownloadProgress(
                                         totalNow,
                                         totalBytes,
-                                        Math.Clamp((double)totalNow / totalBytes, 0.0, 1.0),
                                         speedBps));
                                 }
                             }

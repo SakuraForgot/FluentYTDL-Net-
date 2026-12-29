@@ -210,7 +210,7 @@ public sealed class ToolUpdateCenterTests
         }
 
         public static ToolReleaseCheckResult Found(ToolUpdateTarget target, ToolUpdateVerdict verdict) =>
-            new(target.Kind, "stable", "1.0", "2.0", verdict == ToolUpdateVerdict.Update, "https://example.invalid/x", null, false, null, false, DateTimeOffset.UtcNow, Verdict: verdict);
+            new(target.Kind, "stable", "1.0", "2.0", "https://example.invalid/x", null, false, null, DateTimeOffset.UtcNow, Verdict: verdict);
 
         public static ToolStatusRecord Status(ToolUpdateTarget target) => new(target.Kind, "x", true, "2.0", true, null, YtDlpCore: target.YtDlpCore);
 

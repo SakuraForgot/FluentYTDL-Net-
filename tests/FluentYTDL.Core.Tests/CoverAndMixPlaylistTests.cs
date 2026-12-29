@@ -179,7 +179,7 @@ public sealed class CoverAndMixPlaylistTests
         var post = new PostProcessor(sb.Paths, toolchain, inspector, httpClient: httpClient, settings: settings);
 
         var media = new CanonicalMedia(
-            Summary: new MediaSummary("rK5TyISxZ_M", PlatformKind.Youtube, "https://www.youtube.com/watch?v=rK5TyISxZ_M", "RAYE - WHERE IS MY HUSBAND!", "RAYE", null, 198, LiveBroadcastState.NotLive, null, null, null),
+            Summary: new MediaSummary("rK5TyISxZ_M", PlatformKind.Youtube, "https://www.youtube.com/watch?v=rK5TyISxZ_M", "RAYE - WHERE IS MY HUSBAND!", "RAYE", null, 198, LiveBroadcastState.NotLive, null, null),
             OriginalLanguage: "en",
             VideoStreams: [],
             AudioStreams: [],
@@ -202,7 +202,7 @@ public sealed class CoverAndMixPlaylistTests
             Cover = new CoverSelectionAuto(CoverOutputFormat.Original, Embed: false, SaveExternal: true),
         };
         EffectiveIntent intent = IntentCascade.Collapse(defaults);
-        RuntimeCapabilities caps = new(false, true, false, false, 4, 3, false);
+        RuntimeCapabilities caps = new(false, true, false, false);
         ExecutionPlan plan = PlanResolver.ResolvePlan(media, intent, caps);
 
         Assert.True(plan.IsExecutable);
@@ -329,8 +329,7 @@ public sealed class CoverAndMixPlaylistTests
                 DurationSeconds: 180 + i,
                 LiveState: LiveBroadcastState.NotLive,
                 PreviewThumbnailUrl: $"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-                PlaylistIndex: i + 1,
-                AvailabilityCode: null);
+                PlaylistIndex: i + 1);
             specs.Add(new DownloadEngine.BatchEnqueueSpec(t, intent, null, null, summary));
         }
 

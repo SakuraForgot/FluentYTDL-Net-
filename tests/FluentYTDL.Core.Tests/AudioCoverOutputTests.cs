@@ -65,7 +65,7 @@ public sealed class AudioCoverOutputTests
     {
         GlobalDefaultsConfig defaults = GlobalDefaultsConfig.CreateDefault("out") with { DeliveryMode = DeliveryMode.AudioOnly };
 
-        ExecutionPlan plan = PlanResolver.ResolvePlan(null, IntentCascade.Collapse(defaults), new RuntimeCapabilities(true, true, true, true));
+        ExecutionPlan plan = PlanResolver.ResolvePlan(null, IntentCascade.Collapse(defaults), new RuntimeCapabilities(true, true, true));
 
         Assert.True(plan.IsExecutable);
         Assert.Equal("best", plan.CliSpec.AudioFormat);
@@ -117,7 +117,7 @@ public sealed class AudioCoverOutputTests
             AudioExtractPreset = preset,
             LoudnessNormalize = true,
         };
-        return PlanResolver.ResolvePlan(null, IntentCascade.Collapse(defaults), new RuntimeCapabilities(true, false, false, true));
+        return PlanResolver.ResolvePlan(null, IntentCascade.Collapse(defaults), new RuntimeCapabilities(true, false, true));
     }
 
     private static string ValueAfter(IReadOnlyList<string> args, string flag)
