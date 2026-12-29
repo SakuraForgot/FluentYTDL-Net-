@@ -22,6 +22,8 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        SystemErrorDialogs.Disable();
+
         if (args.Length >= 3 && string.Equals(args[0], "--export-contracts", StringComparison.Ordinal))
         {
             ContractExportRunner.WriteContracts(args[1], args[2]);
