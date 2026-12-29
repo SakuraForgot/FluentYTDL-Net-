@@ -299,6 +299,82 @@ public sealed class DownloadEngineControlTests
         }
     }
 
+    /// <summary>A paused task is a frozen program that still has the tools open, so a new version would wait for it forever.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ToolWaitingToBeReplaced_StopsPausedTask_LetsNewOnesRun_AndResumeKeepsParts(bool pausedFirst)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var sb = new TestSandbox();
+        var activity = new ComponentActivityCoordinator();
+        var (engine, db, _, intent, media, plan) = await CreateEngineAsync(sb, maxConcurrent: 1, activity);
+        await using (engine)
+        {
+            var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            int firstRuns = 0;
+            bool partWasKept = false;
+            engine.DownloadRunnerOverride = async (_, args, payloadDir, onLine, onCtrl, ct) =>
+            {
+                string part = Path.GetFullPath(Path.Combine(payloadDir, "..", ".parts", "vid.mp4.part"));
+                if (args[^1].Contains("WhWc3b3KhnY", StringComparison.Ordinal))
+                {
+                    if (Interlocked.Increment(ref firstRuns) == 1)
+                    {
+                        await File.WriteAllBytesAsync(part, new byte[5_000], ct);
+                        return await ManagedProcessRunner.RunStreamingAsync(
+                            Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                            ["/c", "echo started & ping -n 60 127.0.0.1 > nul"],
+                            payloadDir,
+                            sb.Paths,
+                            onLineReceived: _ => running.TrySetResult(),
+                            ct: ct,
+                            onControllerCreated: onCtrl);
+                    }
+
+                    partWasKept = File.Exists(part);
+                }
+
+                string outFile = Path.Combine(payloadDir, "vid.mp4");
+                await File.WriteAllBytesAsync(outFile, new byte[12_000], ct);
+                return new ProcessRunResult(0, Cancelled: false, [outFile]);
+            };
+
+            TaskRecord paused = await engine.EnqueueAsync(UrlTargetParser.ParseSingle("https://www.youtube.com/watch?v=WhWc3b3KhnY"), intent, media, plan);
+            await running.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Task idle;
+            IDisposable activation;
+            if (pausedFirst)
+            {
+                Assert.True((await engine.PauseTaskAsync(paused.Id)).Accepted);
+                activation = activity.BeginExclusiveActivation(out idle);
+            }
+            else
+            {
+                activation = activity.BeginExclusiveActivation(out idle);
+                Assert.False(idle.IsCompleted);
+                Assert.True((await engine.PauseTaskAsync(paused.Id)).Accepted);
+            }
+
+            await idle.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(TaskStatusKind.Paused, (await db.GetTaskAsync(paused.Id))!.Status);
+
+            TaskRecord added = await engine.EnqueueAsync(UrlTargetParser.ParseSingle("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), intent, media, plan);
+            activation.Dispose();
+            await WaitUntilAsync(async () => (await db.GetTaskAsync(added.Id))?.Status == TaskStatusKind.Completed, TimeSpan.FromSeconds(5));
+
+            (bool resumed, _, string? error) = await engine.ResumeTaskAsync(paused.Id);
+            Assert.True(resumed, error);
+            await WaitUntilAsync(async () => (await db.GetTaskAsync(paused.Id))?.Status == TaskStatusKind.Completed, TimeSpan.FromSeconds(5));
+            Assert.True(partWasKept);
+        }
+    }
+
     [Fact]
     public async Task DownloadEngine_SetMaxConcurrency_WakesWaitingQueuedTasksDynamically()
     {
@@ -351,7 +427,7 @@ public sealed class DownloadEngineControlTests
         SettingsService Settings,
         EffectiveIntent Intent,
         CanonicalMedia Media,
-        ExecutionPlan Plan)> CreateEngineAsync(TestSandbox sb, int maxConcurrent)
+        ExecutionPlan Plan)> CreateEngineAsync(TestSandbox sb, int maxConcurrent, ComponentActivityCoordinator? activity = null)
     {
         var settings = new SettingsService(sb.Paths);
         settings.Update(s => s with
@@ -381,7 +457,7 @@ public sealed class DownloadEngineControlTests
         };
         var inspector = new MediaInspector(sb.Paths, toolchain);
         var postProcessor = new PostProcessor(sb.Paths, toolchain, inspector, settings: settings);
-        var engine = new DownloadEngine(sb.Paths, settings, db, auth, toolchain, pot, extractor, postProcessor, diag, obs, gatekeeper);
+        var engine = new DownloadEngine(sb.Paths, settings, db, auth, toolchain, pot, extractor, postProcessor, diag, obs, gatekeeper, activity);
 
         // Stub yt-dlp binary check for BuildDownloadArguments.
         Directory.CreateDirectory(Path.GetDirectoryName(toolchain.Cores.GetPath(YtDlpChannelKind.Stable))!);

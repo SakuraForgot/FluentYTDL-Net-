@@ -46,6 +46,31 @@ internal sealed class ActiveTaskExecution(
 
     public void MarkFinished() => _finishedTcs.TrySetResult();
 
+    /// <summary>
+    /// Ends the frozen program of a paused task. The task stays paused and keeps what it downloaded, so resuming
+    /// starts a new program that carries on from there. Does nothing for a task that is not frozen.
+    /// </summary>
+    public bool StopSuspended()
+    {
+        ManagedProcessController? controller;
+        lock (StateLock)
+        {
+            if (!IsSuspended)
+            {
+                return false;
+            }
+
+            IsSuspended = false;
+            UserRequestedPause = true;
+            Staging?.PreserveForResume();
+            controller = ProcessController;
+        }
+
+        Cancel();
+        controller?.KillTree();
+        return true;
+    }
+
     public void Cancel()
     {
         try

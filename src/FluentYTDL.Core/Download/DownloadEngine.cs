@@ -94,6 +94,10 @@ public sealed class DownloadEngine : IAsyncDisposable
         int maxConcurrent = Math.Clamp(_settings.GetSnapshot().MaxConcurrentDownloads, 1, 6);
         _concurrencyLimiter = new DynamicConcurrencyLimiter(maxConcurrent);
         _dispatcherTask = Task.Run(() => DispatchLoopAsync(_shutdownCts.Token));
+        if (activity is not null)
+        {
+            activity.ActivationWaiting += StopSuspendedTasks;
+        }
     }
 
     /// <summary>Renews dead account sessions. Without it, a dead session is only reported.</summary>
@@ -360,6 +364,7 @@ public sealed class DownloadEngine : IAsyncDisposable
                         suspendedInPlace = true;
                     }
                     else if (OperatingSystem.IsWindows()
+                        && _activity?.IsActivationPending != true
                         && activeExec.ProcessController is { } controller
                         && controller.TrySuspend())
                     {
@@ -864,6 +869,22 @@ public sealed class DownloadEngine : IAsyncDisposable
             };
             exec.CurrentRecord = resumedRecord;
             return true;
+        }
+    }
+
+    /// <summary>The frozen program of a paused task keeps the tools open, so replacing one would wait for it forever.</summary>
+    private void StopSuspendedTasks()
+    {
+        foreach (ActiveTaskExecution exec in _activeTasks.Values)
+        {
+            if (exec.StopSuspended())
+            {
+                _observability.Log(
+                    TraceLogLevel.Info,
+                    "download.pause",
+                    "Paused task stopped so that a component can be replaced; resuming continues from the downloaded parts.",
+                    taskId: exec.CurrentRecord.Id);
+            }
         }
     }
 

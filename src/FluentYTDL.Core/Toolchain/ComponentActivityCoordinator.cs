@@ -23,6 +23,12 @@ public sealed class ComponentActivityCoordinator
         _activationDoneSignal.TrySetResult();
     }
 
+    /// <summary>
+    /// A component waits to be replaced while work is still active. Work that would never end by itself,
+    /// such as a paused download, has to stop now. <see cref="IsActivationPending"/> is already true.
+    /// </summary>
+    public event Action? ActivationWaiting;
+
     public int ActiveWorkCount
     {
         get
@@ -105,6 +111,7 @@ public sealed class ComponentActivityCoordinator
     /// </summary>
     public IDisposable BeginExclusiveActivation(out Task waitForIdleTask)
     {
+        bool mustWait;
         lock (_sync)
         {
             if (!_activationPending)
@@ -116,9 +123,16 @@ public sealed class ComponentActivityCoordinator
                 }
             }
 
-            waitForIdleTask = _activeWorkCount == 0 ? Task.CompletedTask : _idleSignal.Task;
-            return new ActivationGate(this);
+            mustWait = _activeWorkCount > 0;
+            waitForIdleTask = mustWait ? _idleSignal.Task : Task.CompletedTask;
         }
+
+        if (mustWait)
+        {
+            ActivationWaiting?.Invoke();
+        }
+
+        return new ActivationGate(this);
     }
 
     private void ReleaseTopLevelLease()
